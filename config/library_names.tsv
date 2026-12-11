@@ -1,0 +1,56 @@
+address	symbol	kind	evidence
+004637c0	_GetOpenFileNameA@4	stdcall	import stub: jmp [comdlg32.dll GetOpenFileNameA]
+004637c6	_GetSaveFileNameA@4	stdcall	import stub: jmp [comdlg32.dll GetSaveFileNameA]
+004637cc	_DirectDrawCreate@12	stdcall	import stub: jmp [DDRAW.dll DirectDrawCreate]
+004637d2	_DirectPlayLobbyCreateA@20	stdcall	import stub: jmp [DPLAYX.dll ordinal 4]; dplayx.lib: DirectPlayLobbyCreateA, 5 arguments
+004637d8	_DirectPlayCreate@12	stdcall	import stub: jmp [DPLAYX.dll ordinal 1]; dplayx.lib: DirectPlayCreate, 3 arguments
+004637de	_DirectSoundCreate@12	stdcall	import stub: jmp [DSOUND.dll ordinal 1]; dsound.lib: DirectSoundCreate, 3 arguments
+004637e4	_DirectSoundEnumerateA@8	stdcall	import stub: jmp [DSOUND.dll ordinal 2]; dsound.lib: DirectSoundEnumerateA, 2 arguments
+004637ea	_VerQueryValueA@16	stdcall	import stub: jmp [VERSION.dll VerQueryValueA]
+004637f0	_GetFileVersionInfoA@16	stdcall	import stub: jmp [VERSION.dll GetFileVersionInfoA]
+004637f6	_GetFileVersionInfoSizeA@8	stdcall	import stub: jmp [VERSION.dll GetFileVersionInfoSizeA]
+004637fc	_MCIWndRegisterClass	c	import stub: jmp [MSVFW32.dll MCIWndRegisterClass] (cdecl in vfw.h)
+00464d90	__mtlock	c	libmatch: _mtlock family; calls EnterCriticalSection
+00464da0	__mtunlock	c	libmatch: _mtlock family; calls LeaveCriticalSection
+00465cd0	??3@YAXPAX@Z	delete	libmatch: operator delete or lookalikes; calls free
+00465ce0	??2@YAPAXI@Z	new	libmatch: operator new or lookalikes; calls _nh_malloc
+00466140	_srand	c	libmatch: the only LIBCMT symbol with these bytes
+00466150	_rand	c	libmatch: the only LIBCMT symbol with these bytes
+004661f0	_strncpy	c	libmatch: the only LIBCMT symbol with these bytes
+00466390	_atoi	c	libmatch: 9 tiny lookalikes; this one calls atol (0x4662f0), so atoi
+004663a0	_strtok	c	libmatch: the only LIBCMT symbol with these bytes
+00466590	__stat	c	libmatch: the only LIBCMT symbol with these bytes
+00466950	__getcwd	c	libmatch: _getcwd or _wgetcwd; the game passes char strings
+00466af0	_time	c	libmatch: the only LIBCMT symbol with these bytes
+00466c70	_free	c	libmatch: the only LIBCMT symbol with these bytes
+00466d60	_sprintf	c	libmatch: the only LIBCMT symbol with these bytes
+00466de0	_strchr	c	bytes of LIBCMT strchr.obj (libmatch misses it: the section starts with the second entry point)
+00466ea0	_memmove	c	libmatch: memcpy and memmove have the same code; with /O2 memcpy is inline, so a real call is memmove (INFERRED)
+004673c0	_malloc	c	libmatch: the only LIBCMT symbol with these bytes
+00467490	_sscanf	c	libmatch: the only LIBCMT symbol with these bytes
+004674e0	_localtime	c	libmatch: the only LIBCMT symbol with these bytes
+004676d0	_strpbrk	c	libmatch: the only LIBCMT symbol with these bytes
+00467710	_toupper	c	libmatch: the only LIBCMT symbol with these bytes
+004678a0	__splitpath	c	libmatch: the only LIBCMT symbol with these bytes
+00467a20	__findfirst	c	libmatch: the only LIBCMT symbol with these bytes
+00467b50	__findnext	c	libmatch: the only LIBCMT symbol with these bytes
+00467c70	__findclose	c	libmatch: the only LIBCMT symbol with these bytes
+00467d30	_strncat	c	libmatch: the only LIBCMT symbol with these bytes
+00467e60	_strrchr	c	libmatch: the only LIBCMT symbol with these bytes
+00467ea0	__itoa	c	libmatch: the only LIBCMT symbol with these bytes
+00467fd0	__errno	c	libmatch: the only LIBCMT symbol with these bytes
+00467ff0	__snprintf	c	libmatch: the only LIBCMT symbol with these bytes
+00468060	_strstr	c	libmatch: the only LIBCMT symbol with these bytes
+00468170	_atexit	c	libmatch: the only LIBCMT symbol with these bytes
+004681d0	_fclose	c	libmatch: the only LIBCMT symbol with these bytes
+00468280	_fflush	c	libmatch: the only LIBCMT symbol with these bytes (fflush.obj); no game function calls it: for the dropped-function stand-ins
+00468480	_fopen	c	libmatch: _fopen or __wfopen; the game passes char strings
+004684d0	_exit	c	crt0dat.obj: exit (WinMainCRTStartup calls it with WinMain's result); no game function calls it: for the dropped-function stand-ins
+00468610	_fread	c	libmatch: fread or fwrite (same shape); the source says fread and it calls _read
+00468790	_fseek	c	libmatch: the only LIBCMT symbol with these bytes
+00468870	__beginthreadex	c	libmatch: the only LIBCMT symbol with these bytes
+004689a0	__endthreadex	c	libmatch: the only LIBCMT symbol with these bytes
+00470650	_fcloseall	c	libmatch: the only LIBCMT symbol with these bytes (__fcloseall); called by its old name (OLDNAMES.LIB's alias): the original loads this member late, after members only the library itself pulls, so no game object named it directly (tools/lib_order.py)
+00471480	_stricmp	c	libmatch: the only LIBCMT symbol with these bytes (__stricmp and __strcmpi, one entry); called by its old name (OLDNAMES.LIB's alias): the original loads this member late, after members only the library itself pulls, so no game object named it directly (tools/lib_order.py); stricmp or strcmpi INFERRED
+00473e70	_strnicmp	c	libmatch: the only LIBCMT symbol with these bytes (__strnicmp); called by its old name (OLDNAMES.LIB's alias): the original loads this member late, after members only the library itself pulls, so no game object named it directly (tools/lib_order.py)
+00474c70	_strupr	c	libmatch: the only LIBCMT symbol with these bytes (__strupr); called by its old name (OLDNAMES.LIB's alias): the original loads this member late, after members only the library itself pulls, so no game object named it directly (tools/lib_order.py)

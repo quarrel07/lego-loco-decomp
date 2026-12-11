@@ -1,0 +1,31 @@
+# Every compiler program, library and header the build uses (tools/toolfiles.py write).
+# Headers: what CL /E of LOCO/funcs_*.cpp reads. Libraries: what the link uses.
+484fe8959baa643d6be2150f50dea4d18935d043  reference/dx6sdk/lib/ddraw.lib
+8bbaad08fb9afa8b694e08382cb2e487f56459e8  reference/dx6sdk/lib/dplayx.lib
+9a9fd3361613f19734ba5081fd5d5d0dfea84720  reference/dx6sdk/lib/dsound.lib
+e1eb5125f645e70ef9190b092a5d0a4bf2d86d61  reference/msvc50sp3/VC/REDIST/MSVCRT.DLL
+81617006e93f8a171b2c47581c1d67fac463dc93  reference/msvc50sp3/VC/REDIST/MSVCP50.DLL
+d1794738fadd5b30c445dc9ae140a341f2058431  reference/msvc50sp3/VC/BIN/C1.DLL
+3e4d0becc4eeba5d2f9e0e25ae09fafe06110464  reference/msvc50sp3/VC/BIN/C1XX.DLL
+7cf542a364c1db7195cc5450714ce65582de1e5e  reference/msvc50sp3/VC/BIN/C2.EXE
+96764b84bc0a99af2aaa241600f47109f574f630  reference/msvc50sp3/VC/BIN/CL.EXE
+1771a9c0591bf4ef26fed8dd3397e98bd9d99301  reference/msvc50sp3/VC/BIN/LINK.EXE
+9cfd7a093aba5f73794b51ce077354adc384ad1f  reference/msvc50sp3/VC/BIN/MSDIS100.DLL
+f79cd681e42aa9f245bcfab164fee7a188de9c6a  reference/msvc50sp3/VC/BIN/MSPDB50.DLL
+557789de487904c10e12564fbfe9519b63f5dbb6  reference/msvc50sp3/VC/BIN/CVTRES.EXE
+774b802d9a7dff879d66ebfb9792907a64704b31  reference/msvc50sp3/VC/INCLUDE/math.h
+85faada2ab7e6c701844a41bff424190ad3033ab  reference/msvc50sp3/VC/INCLUDE/stdlib.h
+4d4ec5ec1697b86322e98800edf2476662304f46  reference/msvc50sp3/VC/INCLUDE/string.h
+35585e618e71d204f15331d63944080388701d31  reference/msvc50sp3/VC/LIB/LIBCIMT.LIB
+66a35557bd18ef398d6b45792ac659d099eb3f55  reference/msvc50sp3/VC/LIB/LIBCMT.LIB
+9b3fb3805028cdf92f8557035f605ec0a44f211e  reference/msvc50sp3/VC/LIB/OLDNAMES.LIB
+83ce56fae65d7ae6031b20e2bfa9e2dc5d75ccc2  reference/psdk1997/lib/ADVAPI32.LIB
+5ce146312309aa0493a3cd66eae308c289d2539f  reference/psdk1997/lib/COMDLG32.LIB
+bb76248ae1b39c2e6452a8460bc1b30920b6f237  reference/psdk1997/lib/GDI32.LIB
+f49007161142efa670eb77181c3cda0495a5b410  reference/psdk1997/lib/KERNEL32.LIB
+10865d8aacd42e5d0aaff86a61ab0aa32b854dd9  reference/psdk1997/lib/OLE32.LIB
+dd28bb3673423989b71a83702655607580c2adf4  reference/psdk1997/lib/SHELL32.LIB
+5befe32c1f4c404efc76f47c4cf2780c028b55c3  reference/psdk1997/lib/USER32.LIB
+a1cb60de246ab213cd48e1fe069148b7069fb74b  reference/psdk1997/lib/VERSION.LIB
+68c1f4275d01c6a191ce22dded47315acd5dafc5  reference/psdk1997/lib/VFW32.LIB
+cd0adacf462c09200d39fc8a3717c53f978fa81c  reference/psdk1997/lib/WINMM.LIB

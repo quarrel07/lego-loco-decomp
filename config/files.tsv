@@ -1,0 +1,87 @@
+index	first_function	last_function	functions	confidence	start_range	evidence	class_vtables
+0	00401000	00401df0	17	proven	00401000	first game function	004773f0
+1	00401f50	004028b0	9	stand-in	00401f50	STAND-IN (INFERRED.md, the number of files): no evidence of a border here; one of the 22 added for the Rich header's count; 17 functions without a class end here, class 004773f0 starts	
+2	00403ba0	00404ac0	8	stand-in	00403ba0	STAND-IN (INFERRED.md, the number of files): no evidence of a border here; one of the 22 added for the Rich header's count; the last function of class 004773f0 in the file (004028b0) is in front, 8 functions without a class follow	
+3	00404db0	00405680	6	guess	00403ba0..00405790	class groups end at 004028b0 and start at 00405790; placed by calls	004773f0,00477488
+4	00405790	00405900	4	stand-in	00405790	STAND-IN (INFERRED.md, the number of files): no evidence of a border here; one of the 22 added for the Rich header's count; 5 functions without a class end here, class 00477488 starts	
+5	00405a20	004062e0	13	guess	00405900..004061e0	class groups end at 00405870 and start at 004061e0; placed by calls	004774c4
+6	00406480	00408a30	19	guess	004062e0..00408aa0	class groups end at 004062a0 and start at 00408aa0; placed by calls	004774d0
+7	00408aa0	00409db0	14	stand-in	00408aa0	STAND-IN (INFERRED.md, the number of files): no evidence of a border here; one of the 22 added for the Rich header's count; 19 functions without a class end here, class 004774d0 starts	
+8	00409e70	0040b4c0	20	likely	00409770..00409e70	.data variable 0047e2d0 after a literal proves a border in 00409770..00409e70; the only class gap in it ends at 00409db0 / starts at 0040b500	00477564
+9	0040b500	0040b550	2	stand-in	0040b500	STAND-IN (INFERRED.md, the number of files): no evidence of a border here; one of the 22 added for the Rich header's count; 20 functions without a class end here, class 00477564 starts	
+10	0040b5a0	0040d340	21	guess	0040a0d4..0040e690	.data variable 0047e33c after a literal proves a border in 0040a0d4..0040e690; 3 class gaps in it; put at the widest; placed by calls	00477568
+11	0040d470	0040e520	21	guess	0040d470..0040d500	class groups end at 0040d340 and start at 0040d500; placed by calls	00477590
+12	0040e600	0040e950	7	guess	0040e130..0040e600	class groups end at 0040e0f0 and start at 0040e600; placed by calls	00477610
+13	0040eb60	0040f090	16	guess	0040e950..0040f1c0	class groups end at 0040e8d0 and start at 0040f1c0; placed by calls	00477680
+14	0040f1c0	00410280	22	stand-in	0040f1c0	STAND-IN (INFERRED.md, the number of files): no evidence of a border here; one of the 22 added for the Rich header's count; 16 functions without a class end here, class 00477680 starts	
+15	00410510	00412600	31	guess	0040f980..00410510	class groups end at 0040f890 and start at 00410510; placed by calls	00477718,00477758,00477798,004777d0,00477820
+16	00412620	00412660	3	guess	00412620	class groups end at 00412600 and start at 00412620	00477840
+17	00412670	00412a80	10	guess	00412670..00412870	class groups end at 00412660 and start at 00412870; placed by calls	00477848
+18	00412af0	00412ee0	6	guess	00412af0..00412bd0	class groups end at 00412a80 and start at 00412bd0; placed by calls	00477894
+19	00412fb0	00415900	36	guess	00411fb0..00415a00	.data variable 0047e400 after a literal proves a border in 00411fb0..00415a00; 5 class gaps in it; put at the widest; placed by calls	00477898
+20	00415980	00418210	15	guess	00414130..00415980	class groups end at 004140a0 and start at 00415980; placed by calls	00477930
+21	00418340	00419b10	13	stand-in	00418340	STAND-IN (INFERRED.md, the number of files): no evidence of a border here; one of the 22 added for the Rich header's count; the last function of class 00477930 (00418210) is in front, 13 functions without a class follow	
+22	00419fd0	0041e1f0	32	likely	00419fd0..0041a0e0	.data variable 0047e4d8 after a literal proves a border in 00419fd0..0041a0e0; the only class gap in it ends at 00418210 / starts at 0041d250; placed by calls	004779c8
+23	0041e570	0041f2b0	8	guess	0041e120..0041e570	class groups end at 0041e100 and start at 0041e570; placed by calls	004779e0
+24	0041f430	0041f4d0	4	guess	0041efa0..0041f480	class groups end at 0041e9f0 and start at 0041f480; placed by calls	004779f4
+25	0041f4e0	00422ea0	41	guess	0041f4e0..004202f0	class groups end at 0041f4d0 and start at 004202f0; placed by calls	004779f8
+26	00422ec0	00424ad0	51	guess	00422ec0	class groups end at 00422ea0 and start at 00422ec0	00477820,00477a90,00477ad0,00477ae8,00477b40,00477b78,00477bd0
+27	00424af0	00424e00	5	guess	00424af0	class groups end at 00424ad0 and start at 00424af0	00477c18
+28	004255f0	00426130	17	guess	004255f0..00425870	class groups end at 00424e00 and start at 00425870; placed by calls	004779f8,00477c30
+29	00426140	004272f0	14	stand-in	00426140	STAND-IN (INFERRED.md, the number of files): no evidence of a border here; one of the 22 added for the Rich header's count; class 00477c30 and 5 functions without a class in front, the functions of class 004779f8 follow (two classes in one file)	
+30	00427370	004290a0	18	guess	00425dc0..00427370	class groups end at 00425d30 and start at 00427370; placed by calls	00477cc8
+31	00429490	00429dd0	7	guess	00429490	class groups end at 004290a0 and start at 00429490	00477d24
+32	00429ef0	0042c3d0	28	guess	00429850..0042a110	class groups end at 00429830 and start at 0042a110; placed by calls	00477d28
+33	0042c470	0042cc60	8	guess	0042a540..00436750	.data variable 0047e954 after a literal proves a border in 0042a540..00436750; 6 class gaps in it; put at the widest; placed by calls	00477d30
+34	0042cce0	0042d770	16	stand-in	0042cce0	STAND-IN (INFERRED.md, the number of files): no evidence of a border here; one of the 22 added for the Rich header's count; 8 functions without a class end here, class 00477d30 starts	
+35	0042d8a0	0042f8b0	23	guess	0042d8a0..0042e420	class groups end at 0042d770 and start at 0042e420; placed by calls	00477d88
+36	0042fdf0	004309b0	10	stand-in	0042fdf0	STAND-IN (INFERRED.md, the number of files): no evidence of a border here; one of the 22 added for the Rich header's count; the last function of class 00477d88 (0042f8b0) is in front, 10 functions without a class follow	
+37	00430a90	004316f0	13	guess	0042fdf0..00430a90	class groups end at 0042f8b0 and start at 00430a90; placed by calls	00477e20
+38	00431a10	00433860	23	guess	00431560..004326f0	class groups end at 00431310 and start at 004326f0; placed by calls	004779f8,00477eb8
+39	00433a20	004363c0	52	guess	00433a20	class groups end at 00433860 and start at 00433a20	00477f18,00477f70,00477f88,00477fe0,00478018,00478070,004780b8
+40	004363e0	004369a0	8	guess	004363e0..00436400	class groups end at 004363c0 and start at 00436400; placed by calls	004780b8,00478118
+41	004369d0	00436b00	8	guess	004369d0..00436b20	class groups end at 004369a0 and start at 00436b20; placed by calls	00477820,00478130
+42	00436b20	00438590	18	stand-in	00436b20	STAND-IN (INFERRED.md, the number of files): no evidence of a border here; one of the 22 added for the Rich header's count; 6 functions without a class end here, class 00478130 starts	
+43	00438890	004391a0	8	guess	00437cf0..00438bc0	class groups end at 004379c0 and start at 00438bc0; placed by calls	004781c4
+44	00439240	0043fc50	74	guess	00438e40..0043d0a0	class groups end at 00438cc0 and start at 0043d0a0; placed by calls	004781c8
+45	0043fe30	00440a80	13	guess	0043ddf0..00440c60	class groups end at 0043dc30 and start at 00440c60; placed by calls	004781cc
+46	00440c60	00440d00	3	stand-in	00440c60	STAND-IN (INFERRED.md, the number of files): no evidence of a border here; one of the 22 added for the Rich header's count; 13 functions without a class end here, class 004781cc starts	
+47	00440ea0	00441a90	13	guess	00440d00..00440f20	class groups end at 00440cc0 and start at 00440f20; placed by calls	004781d0
+48	00441b40	004421d0	7	stand-in	00441b40	STAND-IN (INFERRED.md, the number of files): no evidence of a border here; one of the 22 added for the Rich header's count; the last functions of class 004781d0 (00441a00) are in front, 7 functions without a class follow	
+49	004423d0	004427d0	4	guess	00441b40..00442850	class groups end at 00441a90 and start at 00442850; placed by calls	00478264
+50	00442850	00442a00	4	stand-in	00442850	STAND-IN (INFERRED.md, the number of files): no evidence of a border here; one of the 22 added for the Rich header's count; 4 functions without a class end here, class 00478264 starts	
+51	00442a10	00442ec0	9	guess	00442a10..00442ea0	class groups end at 00442a00 and start at 00442ea0; placed by calls	00478268
+52	00442fa0	00443470	6	guess	00442fa0..00443000	class groups end at 00442ec0 and start at 00443000; placed by calls	0047826c
+53	00443550	00445f20	25	guess	00443260..00445f70	class groups end at 004431f0 and start at 00445f70; placed by calls	00478270
+54	00445f70	00446340	6	stand-in	00445f70	STAND-IN (INFERRED.md, the number of files): no evidence of a border here; one of the 22 added for the Rich header's count; 25 functions without a class end here, class 00478270 starts	
+55	004463c0	00447fb0	25	guess	00446030..00447b20	class groups end at 00445fe0 and start at 00447b20; placed by calls	00478274
+56	00448030	00448970	11	guess	00447ba0..00448990	class groups end at 00447b90 and start at 00448990; placed by calls	00478278
+57	00448990	00448c90	5	stand-in	00448990	STAND-IN (INFERRED.md, the number of files): no evidence of a border here; one of the 22 added for the Rich header's count; 11 functions without a class end here, class 00478278 starts	
+58	00448d60	004491d0	11	guess	00448d60..00448f30	class groups end at 00448c90 and start at 00448f30; placed by calls	00478280
+59	004493a0	004493f0	3	guess	004493a0	class groups end at 004491d0 and start at 004493a0	004782a4
+60	00449410	0044adf0	19	guess	00449410..00449430	class groups end at 004493f0 and start at 00449430; placed by calls	004782a8
+61	0044ae80	0044b050	3	guess	0044ae80	class groups end at 0044adf0 and start at 0044ae80	00478308
+62	0044b0b0	0044b4f0	7	guess	0044b0b0..0044b190	class groups end at 0044b050 and start at 0044b190; placed by calls	00478358
+63	0044bcd0	0044d740	29	guess	0044bcd0..0044be50	class groups end at 0044b4f0 and start at 0044be50; placed by calls	0047836c
+64	0044d800	0044d9b0	6	guess	0044c150..0044d800	class groups end at 0044c0d0 and start at 0044d800; placed by calls	00478370
+65	0044da50	0044e830	16	guess	0044d870..0044e8d0	class groups end at 0044d860 and start at 0044e8d0; placed by calls	00478378
+66	0044e8d0	0044f190	11	stand-in	0044e8d0	STAND-IN (INFERRED.md, the number of files): no evidence of a border here; one of the 22 added for the Rich header's count; 16 functions without a class end here, class 00478378 starts	
+67	0044f210	0044f340	4	guess	0044f210	class groups end at 0044f190 and start at 0044f210	004783d8
+68	0044f3a0	00450d60	18	guess	0044f3a0..0044f490	class groups end at 0044f340 and start at 0044f490; placed by calls	00478428
+69	00451180	00452c00	19	stand-in	00451180	STAND-IN (INFERRED.md, the number of files): no evidence of a border here; one of the 22 added for the Rich header's count; a function of class 00478428 (00450d60) is in front, 16 functions without a class follow	
+70	00452ce0	00452d50	3	guess	00452b00..00452ce0	class groups end at 004528e0 and start at 00452ce0; placed by calls	004784bc
+71	00452d60	00452df0	4	guess	00452d60..00452e10	class groups end at 00452d50 and start at 00452e10; placed by calls	004784c0
+72	00452e10	00453320	6	stand-in	00452e10	STAND-IN (INFERRED.md, the number of files): no evidence of a border here; one of the 22 added for the Rich header's count; 4 functions without a class end here, class 004784c0 starts	
+73	004533d0	00454050	9	guess	004533d0..00454380	.data variable 0047f0a8 after a literal proves a border in 004533d0..00454380; 3 class gaps in it; put at the widest; placed by calls	004780b8
+74	00454250	00454380	3	guess	00454250	class groups end at 00454050 and start at 00454250	004784c4
+75	004544a0	004545a0	4	guess	00454380..004544e0	class groups end at 00454330 and start at 004544e0; placed by calls	004784c8
+76	00454630	00454ae0	9	guess	00454630..00454b50	class groups end at 004545a0 and start at 00454b50; placed by calls	0047851c
+77	00454b50	00454b70	2	stand-in	00454b50	STAND-IN (INFERRED.md, the number of files): no evidence of a border here; one of the 22 added for the Rich header's count; 9 functions without a class end here, class 0047851c starts	
+78	00454bc0	00454fe0	10	guess	00454bc0..00454cf0	class groups end at 00454b70 and start at 00454cf0; placed by calls	00478520
+79	004550c0	00458800	35	guess	004544a0..00456d10	.data variable 0047f100 after a literal proves a border in 004544a0..00456d10; 4 class gaps in it; put at the widest; placed by calls	004777d0
+80	00458810	0045c2e0	34	guess	00458810..004589b0	class groups end at 00458800 and start at 004589b0; placed by calls; .rdata constant 00478538 after a COMDAT proves a border in 00455ab0..004589b0	00478548
+81	0045c3c0	0045ce10	40	likely	0045c3c0..0045c8a0	.data variable 00481150 after a literal proves a border in 0045c3c0..0045c8a0; placed at 0045c3c0 (game step): it and the step timer 0045c520 share the flag 00485444, and the object after the border defines the globals (its .bss is the big block 00485200..004ff114 and its initializers are 0045c530..0045c790); .rdata constant 004785a0 after a COMDAT proves a border in 00458ad0..00461610 (one of 2 cuts there)	00477798
+82	0045ce40	0045eab0	26	stand-in	0045ce40	STAND-IN (INFERRED.md, the number of files): no evidence of a border here; one of the 22 added for the Rich header's count; 40 functions without a class end here, the first user of the table 00477798 in this file starts	
+83	0045ee60	004611b0	16	guess	0045ee60..0045f390	.data variable 00481214 after a literal proves a border in 0045ee60..0045f390; no class gap in it; placed by calls; .rdata constant 004785a0 after a COMDAT proves a border in 00458ad0..00461610 (one of 2 cuts there)	00479168
+84	00461610	00461890	8	stand-in	00461610	STAND-IN (INFERRED.md, the number of files): no evidence of a border here; one of the 22 added for the Rich header's count; 16 functions without a class end here, class 00479168 (the thread class) starts	
+85	004618c0	00463670	6	likely	00461890..00463670	.data variable 00481914 after a literal proves a border in 00461890..00463670; placed at 004618c0: 00461890 is the thread routine that 00461790 (the thread class of vtable 00479168) passes to CreateThread, and the last object's own .bss (004ff118..004ff13c, after the globals block) is used by 004618c0 and 00462e90; .rdata constant 00479170 after a COMDAT proves a border in 00461640..00463670	

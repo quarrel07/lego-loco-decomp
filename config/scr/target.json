@@ -1,0 +1,1141 @@
+{
+ "size": 173568,
+ "sha1": "90dda946bcb5a7ac70b2d58523a1a4080f08ff58",
+ "dos": {
+  "e_magic": "MZ",
+  "e_cblp": 144,
+  "e_cp": 3,
+  "e_lfanew": 176
+ },
+ "rich": {
+  "start": 128,
+  "end": 168,
+  "key": "000c0d88",
+  "key_recomputed": "885b4129",
+  "entries": [
+   {
+    "prodid": 0,
+    "build": 0,
+    "count": 204
+   },
+   {
+    "prodid": 6,
+    "build": 1668,
+    "count": 1
+   }
+  ]
+ },
+ "dos_stub": {
+  "start": 64,
+  "end": 128
+ },
+ "file_header": {
+  "offset": 176,
+  "Machine": 332,
+  "NumberOfSections": 4,
+  "TimeDateStamp": 907675444,
+  "TimeDateStamp_utc": "1998-10-06 12:04:04",
+  "PointerToSymbolTable": 0,
+  "NumberOfSymbols": 0,
+  "SizeOfOptionalHeader": 224,
+  "Characteristics": 271
+ },
+ "optional_header": {
+  "Magic": 267,
+  "MajorLinkerVersion": 5,
+  "MinorLinkerVersion": 10,
+  "SizeOfCode": 29696,
+  "SizeOfInitializedData": 146944,
+  "SizeOfUninitializedData": 0,
+  "AddressOfEntryPoint": 13664,
+  "BaseOfCode": 4096,
+  "BaseOfData": 36864,
+  "ImageBase": 4194304,
+  "SectionAlignment": 4096,
+  "FileAlignment": 512,
+  "MajorOperatingSystemVersion": 4,
+  "MinorOperatingSystemVersion": 0,
+  "MajorImageVersion": 0,
+  "MinorImageVersion": 0,
+  "MajorSubsystemVersion": 4,
+  "MinorSubsystemVersion": 0,
+  "Win32VersionValue": 0,
+  "SizeOfImage": 192512,
+  "SizeOfHeaders": 1024,
+  "CheckSum": 0,
+  "Subsystem": 2,
+  "DllCharacteristics": 0,
+  "SizeOfStackReserve": 1048576,
+  "SizeOfStackCommit": 4096,
+  "SizeOfHeapReserve": 1048576,
+  "SizeOfHeapCommit": 4096,
+  "LoaderFlags": 0,
+  "NumberOfRvaAndSizes": 16,
+  "offset": 200
+ },
+ "data_directories": [
+  {
+   "name": "export",
+   "rva": 0,
+   "size": 0
+  },
+  {
+   "name": "import",
+   "rva": 38600,
+   "size": 100
+  },
+  {
+   "name": "resource",
+   "rva": 61440,
+   "size": 127232
+  },
+  {
+   "name": "exception",
+   "rva": 0,
+   "size": 0
+  },
+  {
+   "name": "security",
+   "rva": 0,
+   "size": 0
+  },
+  {
+   "name": "basereloc",
+   "rva": 0,
+   "size": 0
+  },
+  {
+   "name": "debug",
+   "rva": 0,
+   "size": 0
+  },
+  {
+   "name": "copyright",
+   "rva": 0,
+   "size": 0
+  },
+  {
+   "name": "globalptr",
+   "rva": 0,
+   "size": 0
+  },
+  {
+   "name": "tls",
+   "rva": 0,
+   "size": 0
+  },
+  {
+   "name": "load_config",
+   "rva": 0,
+   "size": 0
+  },
+  {
+   "name": "bound_import",
+   "rva": 0,
+   "size": 0
+  },
+  {
+   "name": "iat",
+   "rva": 36864,
+   "size": 500
+  },
+  {
+   "name": "delay_import",
+   "rva": 0,
+   "size": 0
+  },
+  {
+   "name": "com",
+   "rva": 0,
+   "size": 0
+  },
+  {
+   "name": "reserved",
+   "rva": 0,
+   "size": 0
+  }
+ ],
+ "sections": [
+  {
+   "name": ".text",
+   "VirtualSize": 29236,
+   "VirtualAddress": 4096,
+   "SizeOfRawData": 29696,
+   "PointerToRawData": 1024,
+   "PointerToRelocations": 0,
+   "PointerToLinenumbers": 0,
+   "NumberOfRelocations": 0,
+   "NumberOfLinenumbers": 0,
+   "Characteristics": 1610612768
+  },
+  {
+   "name": ".rdata",
+   "VirtualSize": 4446,
+   "VirtualAddress": 36864,
+   "SizeOfRawData": 4608,
+   "PointerToRawData": 30720,
+   "PointerToRelocations": 0,
+   "PointerToLinenumbers": 0,
+   "NumberOfRelocations": 0,
+   "NumberOfLinenumbers": 0,
+   "Characteristics": 1073741888
+  },
+  {
+   "name": ".data",
+   "VirtualSize": 14520,
+   "VirtualAddress": 45056,
+   "SizeOfRawData": 10752,
+   "PointerToRawData": 35328,
+   "PointerToRelocations": 0,
+   "PointerToLinenumbers": 0,
+   "NumberOfRelocations": 0,
+   "NumberOfLinenumbers": 0,
+   "Characteristics": 3221225536
+  },
+  {
+   "name": ".rsrc",
+   "VirtualSize": 127232,
+   "VirtualAddress": 61440,
+   "SizeOfRawData": 127488,
+   "PointerToRawData": 46080,
+   "PointerToRelocations": 0,
+   "PointerToLinenumbers": 0,
+   "NumberOfRelocations": 0,
+   "NumberOfLinenumbers": 0,
+   "Characteristics": 1073741888
+  }
+ ],
+ "section_table": {
+  "start": 424,
+  "end": 584
+ },
+ "imports": {
+  "directory_rva": 38600,
+  "directory_size": 100,
+  "dlls": [
+   {
+    "name": "KERNEL32.dll",
+    "name_rva": 39412,
+    "ilt_rva": 38776,
+    "iat_rva": 36940,
+    "TimeDateStamp": 0,
+    "ForwarderChain": 0,
+    "functions": [
+     {
+      "slot_va": 4231244,
+      "hint": 261,
+      "name": "GetLastError",
+      "hintname_rva": 39312
+     },
+     {
+      "slot_va": 4231248,
+      "hint": 66,
+      "name": "CreateProcessA",
+      "hintname_rva": 39328
+     },
+     {
+      "slot_va": 4231252,
+      "hint": 322,
+      "name": "GetSystemDefaultLCID",
+      "hintname_rva": 39388
+     },
+     {
+      "slot_va": 4231256,
+      "hint": 476,
+      "name": "OutputDebugStringA",
+      "hintname_rva": 39346
+     },
+     {
+      "slot_va": 4231260,
+      "hint": 157,
+      "name": "FormatMessageA",
+      "hintname_rva": 39294
+     },
+     {
+      "slot_va": 4231264,
+      "hint": 273,
+      "name": "GetModuleHandleA",
+      "hintname_rva": 39368
+     },
+     {
+      "slot_va": 4231268,
+      "hint": 435,
+      "name": "LocalFree",
+      "hintname_rva": 39282
+     },
+     {
+      "slot_va": 4231272,
+      "hint": 703,
+      "name": "WritePrivateProfileStringA",
+      "hintname_rva": 39252
+     },
+     {
+      "slot_va": 4231276,
+      "hint": 293,
+      "name": "GetPrivateProfileStringA",
+      "hintname_rva": 39224
+     },
+     {
+      "slot_va": 4231280,
+      "hint": 136,
+      "name": "FindClose",
+      "hintname_rva": 40202
+     },
+     {
+      "slot_va": 4231284,
+      "hint": 173,
+      "name": "GetCPInfo",
+      "hintname_rva": 40522
+     },
+     {
+      "slot_va": 4231288,
+      "hint": 351,
+      "name": "GetVersion",
+      "hintname_rva": 40276
+     },
+     {
+      "slot_va": 4231292,
+      "hint": 390,
+      "name": "HeapFree",
+      "hintname_rva": 40290
+     },
+     {
+      "slot_va": 4231296,
+      "hint": 393,
+      "name": "HeapReAlloc",
+      "hintname_rva": 40908
+     },
+     {
+      "slot_va": 4231300,
+      "hint": 579,
+      "name": "SetEnvironmentVariableA",
+      "hintname_rva": 40882
+     },
+     {
+      "slot_va": 4231304,
+      "hint": 32,
+      "name": "CompareStringW",
+      "hintname_rva": 40864
+     },
+     {
+      "slot_va": 4231308,
+      "hint": 31,
+      "name": "CompareStringA",
+      "hintname_rva": 40846
+     },
+     {
+      "slot_va": 4231312,
+      "hint": 321,
+      "name": "GetStringTypeW",
+      "hintname_rva": 40828
+     },
+     {
+      "slot_va": 4231316,
+      "hint": 318,
+      "name": "GetStringTypeA",
+      "hintname_rva": 40810
+     },
+     {
+      "slot_va": 4231320,
+      "hint": 423,
+      "name": "LCMapStringW",
+      "hintname_rva": 40794
+     },
+     {
+      "slot_va": 4231324,
+      "hint": 422,
+      "name": "LCMapStringA",
+      "hintname_rva": 40778
+     },
+     {
+      "slot_va": 4231328,
+      "hint": 409,
+      "name": "IsBadCodePtr",
+      "hintname_rva": 40762
+     },
+     {
+      "slot_va": 4231332,
+      "hint": 415,
+      "name": "IsBadWritePtr",
+      "hintname_rva": 40746
+     },
+     {
+      "slot_va": 4231336,
+      "hint": 412,
+      "name": "IsBadReadPtr",
+      "hintname_rva": 40730
+     },
+     {
+      "slot_va": 4231340,
+      "hint": 618,
+      "name": "SetUnhandledExceptionFilter",
+      "hintname_rva": 40700
+     },
+     {
+      "slot_va": 4231344,
+      "hint": 347,
+      "name": "GetTimeZoneInformation",
+      "hintname_rva": 40674
+     },
+     {
+      "slot_va": 4231348,
+      "hint": 661,
+      "name": "VirtualAlloc",
+      "hintname_rva": 40658
+     },
+     {
+      "slot_va": 4231352,
+      "hint": 697,
+      "name": "WriteFile",
+      "hintname_rva": 40646
+     },
+     {
+      "slot_va": 4231356,
+      "hint": 665,
+      "name": "VirtualFree",
+      "hintname_rva": 40632
+     },
+     {
+      "slot_va": 4231360,
+      "hint": 648,
+      "name": "UnhandledExceptionFilter",
+      "hintname_rva": 40002
+     },
+     {
+      "slot_va": 4231364,
+      "hint": 352,
+      "name": "GetVersionExA",
+      "hintname_rva": 40030
+     },
+     {
+      "slot_va": 4231368,
+      "hint": 627,
+      "name": "Sleep",
+      "hintname_rva": 40046
+     },
+     {
+      "slot_va": 4231372,
+      "hint": 297,
+      "name": "GetProcAddress",
+      "hintname_rva": 40054
+     },
+     {
+      "slot_va": 4231376,
+      "hint": 162,
+      "name": "FreeLibrary",
+      "hintname_rva": 40072
+     },
+     {
+      "slot_va": 4231380,
+      "hint": 425,
+      "name": "LoadLibraryA",
+      "hintname_rva": 40086
+     },
+     {
+      "slot_va": 4231384,
+      "hint": 344,
+      "name": "GetTickCount",
+      "hintname_rva": 40102
+     },
+     {
+      "slot_va": 4231388,
+      "hint": 117,
+      "name": "ExitProcess",
+      "hintname_rva": 40118
+     },
+     {
+      "slot_va": 4231392,
+      "hint": 315,
+      "name": "GetStartupInfoA",
+      "hintname_rva": 40132
+     },
+     {
+      "slot_va": 4231396,
+      "hint": 182,
+      "name": "GetCommandLineA",
+      "hintname_rva": 40150
+     },
+     {
+      "slot_va": 4231400,
+      "hint": 140,
+      "name": "FindFirstFileA",
+      "hintname_rva": 40168
+     },
+     {
+      "slot_va": 4231404,
+      "hint": 145,
+      "name": "FindNextFileA",
+      "hintname_rva": 40186
+     },
+     {
+      "slot_va": 4231408,
+      "hint": 287,
+      "name": "GetPrivateProfileIntA",
+      "hintname_rva": 39200
+     },
+     {
+      "slot_va": 4231412,
+      "hint": 130,
+      "name": "FileTimeToSystemTime",
+      "hintname_rva": 40214
+     },
+     {
+      "slot_va": 4231416,
+      "hint": 129,
+      "name": "FileTimeToLocalFileTime",
+      "hintname_rva": 40238
+     },
+     {
+      "slot_va": 4231420,
+      "hint": 530,
+      "name": "RtlUnwind",
+      "hintname_rva": 40264
+     },
+     {
+      "slot_va": 4231424,
+      "hint": 388,
+      "name": "HeapDestroy",
+      "hintname_rva": 40604
+     },
+     {
+      "slot_va": 4231428,
+      "hint": 386,
+      "name": "HeapCreate",
+      "hintname_rva": 40618
+     },
+     {
+      "slot_va": 4231432,
+      "hint": 635,
+      "name": "TerminateProcess",
+      "hintname_rva": 40302
+     },
+     {
+      "slot_va": 4231436,
+      "hint": 227,
+      "name": "GetCurrentProcess",
+      "hintname_rva": 40322
+     },
+     {
+      "slot_va": 4231440,
+      "hint": 384,
+      "name": "HeapAlloc",
+      "hintname_rva": 40342
+     },
+     {
+      "slot_va": 4231444,
+      "hint": 271,
+      "name": "GetModuleFileNameA",
+      "hintname_rva": 40354
+     },
+     {
+      "slot_va": 4231448,
+      "hint": 160,
+      "name": "FreeEnvironmentStringsA",
+      "hintname_rva": 40376
+     },
+     {
+      "slot_va": 4231452,
+      "hint": 459,
+      "name": "MultiByteToWideChar",
+      "hintname_rva": 40402
+     },
+     {
+      "slot_va": 4231456,
+      "hint": 161,
+      "name": "FreeEnvironmentStringsW",
+      "hintname_rva": 40424
+     },
+     {
+      "slot_va": 4231460,
+      "hint": 242,
+      "name": "GetEnvironmentStrings",
+      "hintname_rva": 40450
+     },
+     {
+      "slot_va": 4231464,
+      "hint": 244,
+      "name": "GetEnvironmentStringsW",
+      "hintname_rva": 40474
+     },
+     {
+      "slot_va": 4231468,
+      "hint": 684,
+      "name": "WideCharToMultiByte",
+      "hintname_rva": 40500
+     },
+     {
+      "slot_va": 4231472,
+      "hint": 167,
+      "name": "GetACP",
+      "hintname_rva": 40534
+     },
+     {
+      "slot_va": 4231476,
+      "hint": 284,
+      "name": "GetOEMCP",
+      "hintname_rva": 40544
+     },
+     {
+      "slot_va": 4231480,
+      "hint": 589,
+      "name": "SetHandleCount",
+      "hintname_rva": 40556
+     },
+     {
+      "slot_va": 4231484,
+      "hint": 317,
+      "name": "GetStdHandle",
+      "hintname_rva": 40574
+     },
+     {
+      "slot_va": 4231488,
+      "hint": 256,
+      "name": "GetFileType",
+      "hintname_rva": 40590
+     }
+    ]
+   },
+   {
+    "name": "USER32.dll",
+    "name_rva": 39726,
+    "ilt_rva": 39028,
+    "iat_rva": 37192,
+    "TimeDateStamp": 0,
+    "ForwarderChain": 0,
+    "functions": [
+     {
+      "slot_va": 4231496,
+      "hint": 251,
+      "name": "GetDC",
+      "hintname_rva": 39718
+     },
+     {
+      "slot_va": 4231500,
+      "hint": 208,
+      "name": "EqualRect",
+      "hintname_rva": 39452
+     },
+     {
+      "slot_va": 4231504,
+      "hint": 253,
+      "name": "GetDesktopWindow",
+      "hintname_rva": 39464
+     },
+     {
+      "slot_va": 4231508,
+      "hint": 345,
+      "name": "GetWindowRect",
+      "hintname_rva": 39484
+     },
+     {
+      "slot_va": 4231512,
+      "hint": 211,
+      "name": "FillRect",
+      "hintname_rva": 39500
+     },
+     {
+      "slot_va": 4231516,
+      "hint": 238,
+      "name": "GetClientRect",
+      "hintname_rva": 39512
+     },
+     {
+      "slot_va": 4231520,
+      "hint": 405,
+      "name": "LoadBitmapA",
+      "hintname_rva": 39528
+     },
+     {
+      "slot_va": 4231524,
+      "hint": 510,
+      "name": "ReleaseCapture",
+      "hintname_rva": 39542
+     },
+     {
+      "slot_va": 4231528,
+      "hint": 174,
+      "name": "DrawTextA",
+      "hintname_rva": 39560
+     },
+     {
+      "slot_va": 4231532,
+      "hint": 347,
+      "name": "GetWindowTextA",
+      "hintname_rva": 39572
+     },
+     {
+      "slot_va": 4231536,
+      "hint": 601,
+      "name": "SetWindowTextA",
+      "hintname_rva": 39590
+     },
+     {
+      "slot_va": 4231540,
+      "hint": 528,
+      "name": "SendMessageA",
+      "hintname_rva": 39608
+     },
+     {
+      "slot_va": 4231544,
+      "hint": 256,
+      "name": "GetDlgItem",
+      "hintname_rva": 39624
+     },
+     {
+      "slot_va": 4231548,
+      "hint": 184,
+      "name": "EndDialog",
+      "hintname_rva": 39638
+     },
+     {
+      "slot_va": 4231552,
+      "hint": 424,
+      "name": "LoadStringA",
+      "hintname_rva": 39650
+     },
+     {
+      "slot_va": 4231556,
+      "hint": 186,
+      "name": "EndPaint",
+      "hintname_rva": 39664
+     },
+     {
+      "slot_va": 4231560,
+      "hint": 11,
+      "name": "BeginPaint",
+      "hintname_rva": 39676
+     },
+     {
+      "slot_va": 4231564,
+      "hint": 330,
+      "name": "GetUpdateRect",
+      "hintname_rva": 39690
+     },
+     {
+      "slot_va": 4231568,
+      "hint": 511,
+      "name": "ReleaseDC",
+      "hintname_rva": 39706
+     },
+     {
+      "slot_va": 4231572,
+      "hint": 262,
+      "name": "GetForegroundWindow",
+      "hintname_rva": 40922
+     },
+     {
+      "slot_va": 4231576,
+      "hint": 396,
+      "name": "IsWindow",
+      "hintname_rva": 40944
+     },
+     {
+      "slot_va": 4231580,
+      "hint": 620,
+      "name": "SystemParametersInfoA",
+      "hintname_rva": 40956
+     },
+     {
+      "slot_va": 4231584,
+      "hint": 250,
+      "name": "GetCursorPos",
+      "hintname_rva": 40980
+     },
+     {
+      "slot_va": 4231588,
+      "hint": 131,
+      "name": "DefWindowProcA",
+      "hintname_rva": 40996
+     },
+     {
+      "slot_va": 4231592,
+      "hint": 546,
+      "name": "SetCursor",
+      "hintname_rva": 41014
+     },
+     {
+      "slot_va": 4231596,
+      "hint": 475,
+      "name": "PostMessageA",
+      "hintname_rva": 41026
+     },
+     {
+      "slot_va": 4231600,
+      "hint": 307,
+      "name": "GetParent",
+      "hintname_rva": 41042
+     },
+     {
+      "slot_va": 4231604,
+      "hint": 477,
+      "name": "PostQuitMessage",
+      "hintname_rva": 41054
+     },
+     {
+      "slot_va": 4231608,
+      "hint": 148,
+      "name": "DispatchMessageA",
+      "hintname_rva": 41072
+     },
+     {
+      "slot_va": 4231612,
+      "hint": 637,
+      "name": "TranslateMessage",
+      "hintname_rva": 41092
+     },
+     {
+      "slot_va": 4231616,
+      "hint": 296,
+      "name": "GetMessageA",
+      "hintname_rva": 41112
+     },
+     {
+      "slot_va": 4231620,
+      "hint": 88,
+      "name": "CreateWindowExA",
+      "hintname_rva": 41126
+     },
+     {
+      "slot_va": 4231624,
+      "hint": 494,
+      "name": "RegisterClassA",
+      "hintname_rva": 41144
+     },
+     {
+      "slot_va": 4231628,
+      "hint": 508,
+      "name": "RegisterWindowMessageA",
+      "hintname_rva": 41162
+     },
+     {
+      "slot_va": 4231632,
+      "hint": 556,
+      "name": "SetForegroundWindow",
+      "hintname_rva": 41188
+     },
+     {
+      "slot_va": 4231636,
+      "hint": 212,
+      "name": "FindWindowA",
+      "hintname_rva": 41210
+     },
+     {
+      "slot_va": 4231640,
+      "hint": 411,
+      "name": "LoadIconA",
+      "hintname_rva": 41224
+     },
+     {
+      "slot_va": 4231644,
+      "hint": 146,
+      "name": "DialogBoxParamA",
+      "hintname_rva": 41236
+     },
+     {
+      "slot_va": 4231648,
+      "hint": 473,
+      "name": "PeekMessageA",
+      "hintname_rva": 41254
+     },
+     {
+      "slot_va": 4231652,
+      "hint": 36,
+      "name": "CharNextA",
+      "hintname_rva": 41270
+     },
+     {
+      "slot_va": 4231656,
+      "hint": 677,
+      "name": "wsprintfA",
+      "hintname_rva": 39440
+     },
+     {
+      "slot_va": 4231660,
+      "hint": 443,
+      "name": "MessageBoxA",
+      "hintname_rva": 39426
+     }
+    ]
+   },
+   {
+    "name": "GDI32.dll",
+    "name_rva": 39928,
+    "ilt_rva": 38720,
+    "iat_rva": 36884,
+    "TimeDateStamp": 0,
+    "ForwarderChain": 0,
+    "functions": [
+     {
+      "slot_va": 4231188,
+      "hint": 73,
+      "name": "DeleteDC",
+      "hintname_rva": 39738
+     },
+     {
+      "slot_va": 4231192,
+      "hint": 378,
+      "name": "SelectObject",
+      "hintname_rva": 39794
+     },
+     {
+      "slot_va": 4231196,
+      "hint": 35,
+      "name": "CreateCompatibleDC",
+      "hintname_rva": 39810
+     },
+     {
+      "slot_va": 4231200,
+      "hint": 289,
+      "name": "GetStockObject",
+      "hintname_rva": 39776
+     },
+     {
+      "slot_va": 4231204,
+      "hint": 432,
+      "name": "StretchBlt",
+      "hintname_rva": 39846
+     },
+     {
+      "slot_va": 4231208,
+      "hint": 221,
+      "name": "GetClipBox",
+      "hintname_rva": 41282
+     },
+     {
+      "slot_va": 4231212,
+      "hint": 273,
+      "name": "GetObjectA",
+      "hintname_rva": 39832
+     },
+     {
+      "slot_va": 4231216,
+      "hint": 13,
+      "name": "BitBlt",
+      "hintname_rva": 39766
+     },
+     {
+      "slot_va": 4231220,
+      "hint": 76,
+      "name": "DeleteObject",
+      "hintname_rva": 39750
+     },
+     {
+      "slot_va": 4231224,
+      "hint": 416,
+      "name": "SetStretchBltMode",
+      "hintname_rva": 39860
+     },
+     {
+      "slot_va": 4231228,
+      "hint": 385,
+      "name": "SetBkMode",
+      "hintname_rva": 39900
+     },
+     {
+      "slot_va": 4231232,
+      "hint": 420,
+      "name": "SetTextColor",
+      "hintname_rva": 39912
+     },
+     {
+      "slot_va": 4231236,
+      "hint": 70,
+      "name": "CreateSolidBrush",
+      "hintname_rva": 39880
+     }
+    ]
+   },
+   {
+    "name": "ADVAPI32.dll",
+    "name_rva": 39988,
+    "ilt_rva": 38700,
+    "iat_rva": 36864,
+    "TimeDateStamp": 0,
+    "ForwarderChain": 0,
+    "functions": [
+     {
+      "slot_va": 4231168,
+      "hint": 348,
+      "name": "RegOpenKeyExA",
+      "hintname_rva": 39972
+     },
+     {
+      "slot_va": 4231172,
+      "hint": 325,
+      "name": "RegCloseKey",
+      "hintname_rva": 39938
+     },
+     {
+      "slot_va": 4231176,
+      "hint": 357,
+      "name": "RegQueryValueExA",
+      "hintname_rva": 39952
+     },
+     {
+      "slot_va": 4231180,
+      "hint": 347,
+      "name": "RegOpenKeyA",
+      "hintname_rva": 41296
+     }
+    ]
+   }
+  ],
+  "iat_rva": 36864,
+  "iat_size": 500
+ },
+ "resources": [
+  {
+   "type": "BITMAP",
+   "name": 109,
+   "lang": 2057,
+   "rva": 150824,
+   "size": 33942,
+   "codepage": 0,
+   "offset": 135464
+  },
+  {
+   "type": "BITMAP",
+   "name": 110,
+   "lang": 2057,
+   "rva": 116880,
+   "size": 33942,
+   "codepage": 0,
+   "offset": 101520
+  },
+  {
+   "type": "BITMAP",
+   "name": 111,
+   "lang": 2057,
+   "rva": 64992,
+   "size": 17938,
+   "codepage": 0,
+   "offset": 49632
+  },
+  {
+   "type": "BITMAP",
+   "name": 112,
+   "lang": 2057,
+   "rva": 82936,
+   "size": 33942,
+   "codepage": 0,
+   "offset": 67576
+  },
+  {
+   "type": "ICON",
+   "name": 1,
+   "lang": 2057,
+   "rva": 62752,
+   "size": 2216,
+   "codepage": 0,
+   "offset": 47392
+  },
+  {
+   "type": "DIALOG",
+   "name": 2003,
+   "lang": 2057,
+   "rva": 62368,
+   "size": 382,
+   "codepage": 0,
+   "offset": 47008
+  },
+  {
+   "type": "STRING",
+   "name": 1,
+   "lang": 2057,
+   "rva": 185584,
+   "size": 50,
+   "codepage": 0,
+   "offset": 170224
+  },
+  {
+   "type": "STRING",
+   "name": 8,
+   "lang": 2057,
+   "rva": 185640,
+   "size": 306,
+   "codepage": 0,
+   "offset": 170280
+  },
+  {
+   "type": "STRING",
+   "name": 14,
+   "lang": 2057,
+   "rva": 185952,
+   "size": 308,
+   "codepage": 0,
+   "offset": 170592
+  },
+  {
+   "type": "STRING",
+   "name": 16,
+   "lang": 2057,
+   "rva": 186264,
+   "size": 308,
+   "codepage": 0,
+   "offset": 170904
+  },
+  {
+   "type": "STRING",
+   "name": 17,
+   "lang": 2057,
+   "rva": 186576,
+   "size": 630,
+   "codepage": 0,
+   "offset": 171216
+  },
+  {
+   "type": "STRING",
+   "name": 18,
+   "lang": 2057,
+   "rva": 187208,
+   "size": 530,
+   "codepage": 0,
+   "offset": 171848
+  },
+  {
+   "type": "STRING",
+   "name": 19,
+   "lang": 2057,
+   "rva": 187744,
+   "size": 494,
+   "codepage": 0,
+   "offset": 172384
+  },
+  {
+   "type": "STRING",
+   "name": 20,
+   "lang": 2057,
+   "rva": 188240,
+   "size": 428,
+   "codepage": 0,
+   "offset": 172880
+  },
+  {
+   "type": "GROUP_ICON",
+   "name": 100,
+   "lang": 2057,
+   "rva": 64968,
+   "size": 20,
+   "codepage": 0,
+   "offset": 49608
+  },
+  {
+   "type": "VERSION",
+   "name": 1,
+   "lang": 2057,
+   "rva": 184768,
+   "size": 816,
+   "codepage": 0,
+   "offset": 169408
+  }
+ ],
+ "relocations": {
+  "basereloc_dir": {
+   "name": "basereloc",
+   "rva": 0,
+   "size": 0
+  },
+  "relocs_stripped": true,
+  "reloc_section": false
+ }
+}

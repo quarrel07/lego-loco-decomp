@@ -1,0 +1,7 @@
+section_or_name	start_or_symbol	end_or_address
+.rdata	004773e8	00479180
+.data	0047e070	00481918
+.bss	004851d0	004ff148
+.CRT$XCU	0047e004	0047e038
+name	??_C@_03NAME@?4?4?4?$AA@	0047f070
+name	??_C@_01A@?$AA?$AA@	004ff114

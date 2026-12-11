@@ -1,0 +1,9 @@
+# Your own game files and Microsoft's compiler and libraries. Never commit them. (No slash at the end: links are ignored too.)
+/game
+/reference
+
+# Build output and logs
+/build/
+*.pyc
+__pycache__/
+.DS_Store

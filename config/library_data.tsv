@@ -1,0 +1,9 @@
+address	symbol	evidence
+00479190	?openprot@filebuf@@2HB	fstream.h: default third argument of ifstream/ofstream's constructor and open, all 16 uses in src pass it there; value 1A4h followed by 800h, A00h, C00h, 8000h, 4000h and filebuf's vtable, the .rdata of LIBCIMT's filebuf.obj
+004770b4	__imp__CreateFileA@28	import slot the source reads by address: the whole link has this import at this slot (docs/iat.tsv)
+004770dc	__imp__CreateDirectoryA@8	import slot the source reads by address: the whole link has this import at this slot (docs/iat.tsv)
+00477260	__imp__SendMessageA@16	import slot the source reads by address: the whole link has this import at this slot (docs/iat.tsv)
+00477348	__imp__DrawTextA@20	import slot the source reads by address: the whole link has this import at this slot (docs/iat.tsv)
+0047735c	__imp__ShowWindow@8	import slot the source reads by address: the whole link has this import at this slot (docs/iat.tsv)
+00477370	__imp__wsprintfA	import slot the source reads by address: the whole link has this import at this slot (docs/iat.tsv)
+0047738c	__imp__LoadStringA@16	import slot the source reads by address: the whole link has this import at this slot (docs/iat.tsv)

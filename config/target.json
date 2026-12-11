@@ -1,0 +1,3439 @@
+{
+ "size": 1117696,
+ "sha1": "00f9168f0382253259abc92dba0a5a5eb01e6c6f",
+ "dos": {
+  "e_magic": "MZ",
+  "e_cblp": 144,
+  "e_cp": 3,
+  "e_lfanew": 192
+ },
+ "rich": {
+  "start": 128,
+  "end": 176,
+  "key": "99071d88",
+  "key_recomputed": "21565129",
+  "entries": [
+   {
+    "prodid": 19,
+    "build": 8034,
+    "count": 11
+   },
+   {
+    "prodid": 0,
+    "build": 0,
+    "count": 546
+   },
+   {
+    "prodid": 6,
+    "build": 1668,
+    "count": 1
+   }
+  ]
+ },
+ "dos_stub": {
+  "start": 64,
+  "end": 128
+ },
+ "file_header": {
+  "offset": 192,
+  "Machine": 332,
+  "NumberOfSections": 4,
+  "TimeDateStamp": 907690365,
+  "TimeDateStamp_utc": "1998-10-06 16:12:45",
+  "PointerToSymbolTable": 0,
+  "NumberOfSymbols": 0,
+  "SizeOfOptionalHeader": 224,
+  "Characteristics": 271
+ },
+ "optional_header": {
+  "Magic": 267,
+  "MajorLinkerVersion": 5,
+  "MinorLinkerVersion": 10,
+  "SizeOfCode": 481280,
+  "SizeOfInitializedData": 1141248,
+  "SizeOfUninitializedData": 0,
+  "AddressOfEntryPoint": 428512,
+  "BaseOfCode": 4096,
+  "BaseOfData": 487424,
+  "ImageBase": 4194304,
+  "SectionAlignment": 4096,
+  "FileAlignment": 512,
+  "MajorOperatingSystemVersion": 4,
+  "MinorOperatingSystemVersion": 0,
+  "MajorImageVersion": 0,
+  "MinorImageVersion": 0,
+  "MajorSubsystemVersion": 4,
+  "MinorSubsystemVersion": 0,
+  "Win32VersionValue": 0,
+  "SizeOfImage": 1634304,
+  "SizeOfHeaders": 1024,
+  "CheckSum": 0,
+  "Subsystem": 2,
+  "DllCharacteristics": 0,
+  "SizeOfStackReserve": 1048576,
+  "SizeOfStackCommit": 4096,
+  "SizeOfHeapReserve": 1048576,
+  "SizeOfHeapCommit": 4096,
+  "LoaderFlags": 0,
+  "NumberOfRvaAndSizes": 16,
+  "offset": 216
+ },
+ "data_directories": [
+  {
+   "name": "export",
+   "rva": 0,
+   "size": 0
+  },
+  {
+   "name": "import",
+   "rva": 508344,
+   "size": 280
+  },
+  {
+   "name": "resource",
+   "rva": 1052672,
+   "size": 579360
+  },
+  {
+   "name": "exception",
+   "rva": 0,
+   "size": 0
+  },
+  {
+   "name": "security",
+   "rva": 0,
+   "size": 0
+  },
+  {
+   "name": "basereloc",
+   "rva": 0,
+   "size": 0
+  },
+  {
+   "name": "debug",
+   "rva": 0,
+   "size": 0
+  },
+  {
+   "name": "copyright",
+   "rva": 0,
+   "size": 0
+  },
+  {
+   "name": "globalptr",
+   "rva": 0,
+   "size": 0
+  },
+  {
+   "name": "tls",
+   "rva": 0,
+   "size": 0
+  },
+  {
+   "name": "load_config",
+   "rva": 0,
+   "size": 0
+  },
+  {
+   "name": "bound_import",
+   "rva": 0,
+   "size": 0
+  },
+  {
+   "name": "iat",
+   "rva": 487424,
+   "size": 996
+  },
+  {
+   "name": "delay_import",
+   "rva": 0,
+   "size": 0
+  },
+  {
+   "name": "com",
+   "rva": 0,
+   "size": 0
+  },
+  {
+   "name": "reserved",
+   "rva": 0,
+   "size": 0
+  }
+ ],
+ "sections": [
+  {
+   "name": ".text",
+   "VirtualSize": 481248,
+   "VirtualAddress": 4096,
+   "SizeOfRawData": 481280,
+   "PointerToRawData": 1024,
+   "PointerToRelocations": 0,
+   "PointerToLinenumbers": 0,
+   "NumberOfRelocations": 0,
+   "NumberOfLinenumbers": 0,
+   "Characteristics": 1610612768
+  },
+  {
+   "name": ".rdata",
+   "VirtualSize": 26294,
+   "VirtualAddress": 487424,
+   "SizeOfRawData": 26624,
+   "PointerToRawData": 482304,
+   "PointerToRelocations": 0,
+   "PointerToLinenumbers": 0,
+   "NumberOfRelocations": 0,
+   "NumberOfLinenumbers": 0,
+   "Characteristics": 1073741888
+  },
+  {
+   "name": ".data",
+   "VirtualSize": 534768,
+   "VirtualAddress": 516096,
+   "SizeOfRawData": 29184,
+   "PointerToRawData": 508928,
+   "PointerToRelocations": 0,
+   "PointerToLinenumbers": 0,
+   "NumberOfRelocations": 0,
+   "NumberOfLinenumbers": 0,
+   "Characteristics": 3221225536
+  },
+  {
+   "name": ".rsrc",
+   "VirtualSize": 579360,
+   "VirtualAddress": 1052672,
+   "SizeOfRawData": 579584,
+   "PointerToRawData": 538112,
+   "PointerToRelocations": 0,
+   "PointerToLinenumbers": 0,
+   "NumberOfRelocations": 0,
+   "NumberOfLinenumbers": 0,
+   "Characteristics": 1073741888
+  }
+ ],
+ "section_table": {
+  "start": 440,
+  "end": 600
+ },
+ "imports": {
+  "directory_rva": 508344,
+  "directory_size": 280,
+  "dlls": [
+   {
+    "name": "ADVAPI32.dll",
+    "name_rva": 509722,
+    "ilt_rva": 508624,
+    "iat_rva": 487424,
+    "TimeDateStamp": 0,
+    "ForwarderChain": 0,
+    "functions": [
+     {
+      "slot_va": 4681728,
+      "hint": 368,
+      "name": "RegSetValueExA",
+      "hintname_rva": 509620
+     },
+     {
+      "slot_va": 4681732,
+      "hint": 329,
+      "name": "RegCreateKeyExA",
+      "hintname_rva": 509638
+     },
+     {
+      "slot_va": 4681736,
+      "hint": 357,
+      "name": "RegQueryValueExA",
+      "hintname_rva": 509656
+     },
+     {
+      "slot_va": 4681740,
+      "hint": 325,
+      "name": "RegCloseKey",
+      "hintname_rva": 509676
+     },
+     {
+      "slot_va": 4681744,
+      "hint": 348,
+      "name": "RegOpenKeyExA",
+      "hintname_rva": 509690
+     },
+     {
+      "slot_va": 4681748,
+      "hint": 194,
+      "name": "GetUserNameA",
+      "hintname_rva": 509706
+     }
+    ]
+   },
+   {
+    "name": "comdlg32.dll",
+    "name_rva": 509776,
+    "ilt_rva": 509592,
+    "iat_rva": 488392,
+    "TimeDateStamp": 0,
+    "ForwarderChain": 0,
+    "functions": [
+     {
+      "slot_va": 4682696,
+      "hint": 11,
+      "name": "GetSaveFileNameA",
+      "hintname_rva": 509756
+     },
+     {
+      "slot_va": 4682700,
+      "hint": 9,
+      "name": "GetOpenFileNameA",
+      "hintname_rva": 509736
+     }
+    ]
+   },
+   {
+    "name": "DDRAW.dll",
+    "name_rva": 509810,
+    "ilt_rva": 508652,
+    "iat_rva": 487452,
+    "TimeDateStamp": 0,
+    "ForwarderChain": 0,
+    "functions": [
+     {
+      "slot_va": 4681756,
+      "hint": 7,
+      "name": "DirectDrawCreate",
+      "hintname_rva": 509790
+     }
+    ]
+   },
+   {
+    "name": "DPLAYX.dll",
+    "name_rva": 509820,
+    "ilt_rva": 508660,
+    "iat_rva": 487460,
+    "TimeDateStamp": 0,
+    "ForwarderChain": 0,
+    "functions": [
+     {
+      "slot_va": 4681764,
+      "ordinal": 4
+     },
+     {
+      "slot_va": 4681768,
+      "ordinal": 1
+     }
+    ]
+   },
+   {
+    "name": "DSOUND.dll",
+    "name_rva": 509832,
+    "ilt_rva": 508672,
+    "iat_rva": 487472,
+    "TimeDateStamp": 0,
+    "ForwarderChain": 0,
+    "functions": [
+     {
+      "slot_va": 4681776,
+      "ordinal": 2
+     },
+     {
+      "slot_va": 4681780,
+      "ordinal": 1
+     }
+    ]
+   },
+   {
+    "name": "GDI32.dll",
+    "name_rva": 510124,
+    "ilt_rva": 508684,
+    "iat_rva": 487484,
+    "TimeDateStamp": 0,
+    "ForwarderChain": 0,
+    "functions": [
+     {
+      "slot_va": 4681788,
+      "hint": 378,
+      "name": "SelectObject",
+      "hintname_rva": 509900
+     },
+     {
+      "slot_va": 4681792,
+      "hint": 54,
+      "name": "CreateHatchBrush",
+      "hintname_rva": 510034
+     },
+     {
+      "slot_va": 4681796,
+      "hint": 81,
+      "name": "Ellipse",
+      "hintname_rva": 510054
+     },
+     {
+      "slot_va": 4681800,
+      "hint": 76,
+      "name": "DeleteObject",
+      "hintname_rva": 509844
+     },
+     {
+      "slot_va": 4681804,
+      "hint": 273,
+      "name": "GetObjectA",
+      "hintname_rva": 509860
+     },
+     {
+      "slot_va": 4681808,
+      "hint": 73,
+      "name": "DeleteDC",
+      "hintname_rva": 509874
+     },
+     {
+      "slot_va": 4681812,
+      "hint": 432,
+      "name": "StretchBlt",
+      "hintname_rva": 509886
+     },
+     {
+      "slot_va": 4681816,
+      "hint": 61,
+      "name": "CreatePen",
+      "hintname_rva": 510076
+     },
+     {
+      "slot_va": 4681820,
+      "hint": 35,
+      "name": "CreateCompatibleDC",
+      "hintname_rva": 509916
+     },
+     {
+      "slot_va": 4681824,
+      "hint": 420,
+      "name": "SetTextColor",
+      "hintname_rva": 509938
+     },
+     {
+      "slot_va": 4681828,
+      "hint": 385,
+      "name": "SetBkMode",
+      "hintname_rva": 509954
+     },
+     {
+      "slot_va": 4681832,
+      "hint": 232,
+      "name": "GetDeviceCaps",
+      "hintname_rva": 509966
+     },
+     {
+      "slot_va": 4681836,
+      "hint": 384,
+      "name": "SetBkColor",
+      "hintname_rva": 509982
+     },
+     {
+      "slot_va": 4681840,
+      "hint": 70,
+      "name": "CreateSolidBrush",
+      "hintname_rva": 509996
+     },
+     {
+      "slot_va": 4681844,
+      "hint": 289,
+      "name": "GetStockObject",
+      "hintname_rva": 510016
+     },
+     {
+      "slot_va": 4681848,
+      "hint": 409,
+      "name": "SetPixel",
+      "hintname_rva": 510064
+     },
+     {
+      "slot_va": 4681852,
+      "hint": 327,
+      "name": "MoveToEx",
+      "hintname_rva": 510098
+     },
+     {
+      "slot_va": 4681856,
+      "hint": 324,
+      "name": "LineTo",
+      "hintname_rva": 510088
+     },
+     {
+      "slot_va": 4681860,
+      "hint": 47,
+      "name": "CreateFontA",
+      "hintname_rva": 510110
+     }
+    ]
+   },
+   {
+    "name": "KERNEL32.dll",
+    "name_rva": 510946,
+    "ilt_rva": 508764,
+    "iat_rva": 487564,
+    "TimeDateStamp": 0,
+    "ForwarderChain": 0,
+    "functions": [
+     {
+      "slot_va": 4681868,
+      "hint": 264,
+      "name": "GetLocaleInfoW",
+      "hintname_rva": 513700
+     },
+     {
+      "slot_va": 4681872,
+      "hint": 476,
+      "name": "OutputDebugStringA",
+      "hintname_rva": 510134
+     },
+     {
+      "slot_va": 4681876,
+      "hint": 32,
+      "name": "CompareStringW",
+      "hintname_rva": 513656
+     },
+     {
+      "slot_va": 4681880,
+      "hint": 579,
+      "name": "SetEnvironmentVariableA",
+      "hintname_rva": 513674
+     },
+     {
+      "slot_va": 4681884,
+      "hint": 249,
+      "name": "GetFileAttributesA",
+      "hintname_rva": 510156
+     },
+     {
+      "slot_va": 4681888,
+      "hint": 25,
+      "name": "CloseHandle",
+      "hintname_rva": 510178
+     },
+     {
+      "slot_va": 4681892,
+      "hint": 697,
+      "name": "WriteFile",
+      "hintname_rva": 510192
+     },
+     {
+      "slot_va": 4681896,
+      "hint": 435,
+      "name": "LocalFree",
+      "hintname_rva": 510204
+     },
+     {
+      "slot_va": 4681900,
+      "hint": 157,
+      "name": "FormatMessageA",
+      "hintname_rva": 510216
+     },
+     {
+      "slot_va": 4681904,
+      "hint": 261,
+      "name": "GetLastError",
+      "hintname_rva": 510234
+     },
+     {
+      "slot_va": 4681908,
+      "hint": 50,
+      "name": "CreateFileA",
+      "hintname_rva": 510250
+     },
+     {
+      "slot_va": 4681912,
+      "hint": 84,
+      "name": "DeleteFileA",
+      "hintname_rva": 510264
+     },
+     {
+      "slot_va": 4681916,
+      "hint": 509,
+      "name": "ReadFile",
+      "hintname_rva": 510278
+     },
+     {
+      "slot_va": 4681920,
+      "hint": 254,
+      "name": "GetFileSize",
+      "hintname_rva": 510290
+     },
+     {
+      "slot_va": 4681924,
+      "hint": 627,
+      "name": "Sleep",
+      "hintname_rva": 510304
+     },
+     {
+      "slot_va": 4681928,
+      "hint": 271,
+      "name": "GetModuleFileNameA",
+      "hintname_rva": 510312
+     },
+     {
+      "slot_va": 4681932,
+      "hint": 273,
+      "name": "GetModuleHandleA",
+      "hintname_rva": 510334
+     },
+     {
+      "slot_va": 4681936,
+      "hint": 47,
+      "name": "CreateEventA",
+      "hintname_rva": 510354
+     },
+     {
+      "slot_va": 4681940,
+      "hint": 117,
+      "name": "ExitProcess",
+      "hintname_rva": 510370
+     },
+     {
+      "slot_va": 4681944,
+      "hint": 593,
+      "name": "SetLastError",
+      "hintname_rva": 510384
+     },
+     {
+      "slot_va": 4681948,
+      "hint": 43,
+      "name": "CreateDirectoryA",
+      "hintname_rva": 510400
+     },
+     {
+      "slot_va": 4681952,
+      "hint": 38,
+      "name": "CopyFileA",
+      "hintname_rva": 510420
+     },
+     {
+      "slot_va": 4681956,
+      "hint": 390,
+      "name": "HeapFree",
+      "hintname_rva": 510432
+     },
+     {
+      "slot_va": 4681960,
+      "hint": 299,
+      "name": "GetProcessHeap",
+      "hintname_rva": 510444
+     },
+     {
+      "slot_va": 4681964,
+      "hint": 384,
+      "name": "HeapAlloc",
+      "hintname_rva": 510462
+     },
+     {
+      "slot_va": 4681968,
+      "hint": 585,
+      "name": "SetFileAttributesA",
+      "hintname_rva": 510474
+     },
+     {
+      "slot_va": 4681972,
+      "hint": 322,
+      "name": "GetSystemDefaultLCID",
+      "hintname_rva": 510496
+     },
+     {
+      "slot_va": 4681976,
+      "hint": 162,
+      "name": "FreeLibrary",
+      "hintname_rva": 510520
+     },
+     {
+      "slot_va": 4681980,
+      "hint": 297,
+      "name": "GetProcAddress",
+      "hintname_rva": 510534
+     },
+     {
+      "slot_va": 4681984,
+      "hint": 425,
+      "name": "LoadLibraryA",
+      "hintname_rva": 510552
+     },
+     {
+      "slot_va": 4681988,
+      "hint": 581,
+      "name": "SetErrorMode",
+      "hintname_rva": 510568
+     },
+     {
+      "slot_va": 4681992,
+      "hint": 324,
+      "name": "GetSystemDirectoryA",
+      "hintname_rva": 510584
+     },
+     {
+      "slot_va": 4681996,
+      "hint": 401,
+      "name": "InitializeCriticalSection",
+      "hintname_rva": 510606
+     },
+     {
+      "slot_va": 4682000,
+      "hint": 82,
+      "name": "DeleteCriticalSection",
+      "hintname_rva": 510634
+     },
+     {
+      "slot_va": 4682004,
+      "hint": 94,
+      "name": "EnterCriticalSection",
+      "hintname_rva": 510658
+     },
+     {
+      "slot_va": 4682008,
+      "hint": 424,
+      "name": "LeaveCriticalSection",
+      "hintname_rva": 510682
+     },
+     {
+      "slot_va": 4682012,
+      "hint": 287,
+      "name": "GetPrivateProfileIntA",
+      "hintname_rva": 510706
+     },
+     {
+      "slot_va": 4682016,
+      "hint": 293,
+      "name": "GetPrivateProfileStringA",
+      "hintname_rva": 510730
+     },
+     {
+      "slot_va": 4682020,
+      "hint": 703,
+      "name": "WritePrivateProfileStringA",
+      "hintname_rva": 510758
+     },
+     {
+      "slot_va": 4682024,
+      "hint": 367,
+      "name": "GlobalFree",
+      "hintname_rva": 510788
+     },
+     {
+      "slot_va": 4682028,
+      "hint": 378,
+      "name": "GlobalUnlock",
+      "hintname_rva": 510802
+     },
+     {
+      "slot_va": 4682032,
+      "hint": 370,
+      "name": "GlobalHandle",
+      "hintname_rva": 510818
+     },
+     {
+      "slot_va": 4682036,
+      "hint": 371,
+      "name": "GlobalLock",
+      "hintname_rva": 510834
+     },
+     {
+      "slot_va": 4682040,
+      "hint": 360,
+      "name": "GlobalAlloc",
+      "hintname_rva": 510848
+     },
+     {
+      "slot_va": 4682044,
+      "hint": 738,
+      "name": "lstrlenA",
+      "hintname_rva": 510862
+     },
+     {
+      "slot_va": 4682048,
+      "hint": 680,
+      "name": "WaitForSingleObject",
+      "hintname_rva": 510874
+     },
+     {
+      "slot_va": 4682052,
+      "hint": 615,
+      "name": "SetThreadPriority",
+      "hintname_rva": 510896
+     },
+     {
+      "slot_va": 4682056,
+      "hint": 527,
+      "name": "ResumeThread",
+      "hintname_rva": 510916
+     },
+     {
+      "slot_va": 4682060,
+      "hint": 526,
+      "name": "ResetEvent",
+      "hintname_rva": 510932
+     },
+     {
+      "slot_va": 4682064,
+      "hint": 31,
+      "name": "CompareStringA",
+      "hintname_rva": 513638
+     },
+     {
+      "slot_va": 4682068,
+      "hint": 244,
+      "name": "GetEnvironmentStringsW",
+      "hintname_rva": 513478
+     },
+     {
+      "slot_va": 4682072,
+      "hint": 161,
+      "name": "FreeEnvironmentStringsW",
+      "hintname_rva": 513428
+     },
+     {
+      "slot_va": 4682076,
+      "hint": 160,
+      "name": "FreeEnvironmentStringsA",
+      "hintname_rva": 513402
+     },
+     {
+      "slot_va": 4682080,
+      "hint": 642,
+      "name": "TlsSetValue",
+      "hintname_rva": 512960
+     },
+     {
+      "slot_va": 4682084,
+      "hint": 648,
+      "name": "UnhandledExceptionFilter",
+      "hintname_rva": 513374
+     },
+     {
+      "slot_va": 4682088,
+      "hint": 152,
+      "name": "FlushFileBuffers",
+      "hintname_rva": 513354
+     },
+     {
+      "slot_va": 4682092,
+      "hint": 394,
+      "name": "HeapSize",
+      "hintname_rva": 513342
+     },
+     {
+      "slot_va": 4682096,
+      "hint": 393,
+      "name": "HeapReAlloc",
+      "hintname_rva": 513328
+     },
+     {
+      "slot_va": 4682100,
+      "hint": 284,
+      "name": "GetOEMCP",
+      "hintname_rva": 513316
+     },
+     {
+      "slot_va": 4682104,
+      "hint": 167,
+      "name": "GetACP",
+      "hintname_rva": 513306
+     },
+     {
+      "slot_va": 4682108,
+      "hint": 173,
+      "name": "GetCPInfo",
+      "hintname_rva": 513294
+     },
+     {
+      "slot_va": 4682112,
+      "hint": 423,
+      "name": "LCMapStringW",
+      "hintname_rva": 513278
+     },
+     {
+      "slot_va": 4682116,
+      "hint": 422,
+      "name": "LCMapStringA",
+      "hintname_rva": 513262
+     },
+     {
+      "slot_va": 4682120,
+      "hint": 684,
+      "name": "WideCharToMultiByte",
+      "hintname_rva": 513240
+     },
+     {
+      "slot_va": 4682124,
+      "hint": 459,
+      "name": "MultiByteToWideChar",
+      "hintname_rva": 513218
+     },
+     {
+      "slot_va": 4682128,
+      "hint": 618,
+      "name": "SetUnhandledExceptionFilter",
+      "hintname_rva": 513188
+     },
+     {
+      "slot_va": 4682132,
+      "hint": 661,
+      "name": "VirtualAlloc",
+      "hintname_rva": 513172
+     },
+     {
+      "slot_va": 4682136,
+      "hint": 665,
+      "name": "VirtualFree",
+      "hintname_rva": 513158
+     },
+     {
+      "slot_va": 4682140,
+      "hint": 386,
+      "name": "HeapCreate",
+      "hintname_rva": 513144
+     },
+     {
+      "slot_va": 4682144,
+      "hint": 388,
+      "name": "HeapDestroy",
+      "hintname_rva": 513130
+     },
+     {
+      "slot_va": 4682148,
+      "hint": 641,
+      "name": "TlsGetValue",
+      "hintname_rva": 513116
+     },
+     {
+      "slot_va": 4682152,
+      "hint": 639,
+      "name": "TlsAlloc",
+      "hintname_rva": 513104
+     },
+     {
+      "slot_va": 4682156,
+      "hint": 256,
+      "name": "GetFileType",
+      "hintname_rva": 513090
+     },
+     {
+      "slot_va": 4682160,
+      "hint": 317,
+      "name": "GetStdHandle",
+      "hintname_rva": 513074
+     },
+     {
+      "slot_va": 4682164,
+      "hint": 589,
+      "name": "SetHandleCount",
+      "hintname_rva": 513056
+     },
+     {
+      "slot_va": 4682168,
+      "hint": 587,
+      "name": "SetFilePointer",
+      "hintname_rva": 513038
+     },
+     {
+      "slot_va": 4682172,
+      "hint": 242,
+      "name": "GetEnvironmentStrings",
+      "hintname_rva": 513454
+     },
+     {
+      "slot_va": 4682176,
+      "hint": 351,
+      "name": "GetVersion",
+      "hintname_rva": 513024
+     },
+     {
+      "slot_va": 4682180,
+      "hint": 182,
+      "name": "GetCommandLineA",
+      "hintname_rva": 513006
+     },
+     {
+      "slot_va": 4682184,
+      "hint": 315,
+      "name": "GetStartupInfoA",
+      "hintname_rva": 512988
+     },
+     {
+      "slot_va": 4682188,
+      "hint": 118,
+      "name": "ExitThread",
+      "hintname_rva": 512974
+     },
+     {
+      "slot_va": 4682192,
+      "hint": 230,
+      "name": "GetCurrentThreadId",
+      "hintname_rva": 512938
+     },
+     {
+      "slot_va": 4682196,
+      "hint": 72,
+      "name": "CreateThread",
+      "hintname_rva": 512922
+     },
+     {
+      "slot_va": 4682200,
+      "hint": 227,
+      "name": "GetCurrentProcess",
+      "hintname_rva": 512902
+     },
+     {
+      "slot_va": 4682204,
+      "hint": 635,
+      "name": "TerminateProcess",
+      "hintname_rva": 512882
+     },
+     {
+      "slot_va": 4682208,
+      "hint": 136,
+      "name": "FindClose",
+      "hintname_rva": 512602
+     },
+     {
+      "slot_va": 4682212,
+      "hint": 145,
+      "name": "FindNextFileA",
+      "hintname_rva": 512866
+     },
+     {
+      "slot_va": 4682216,
+      "hint": 407,
+      "name": "InterlockedIncrement",
+      "hintname_rva": 512842
+     },
+     {
+      "slot_va": 4682220,
+      "hint": 404,
+      "name": "InterlockedDecrement",
+      "hintname_rva": 512818
+     },
+     {
+      "slot_va": 4682224,
+      "hint": 496,
+      "name": "RaiseException",
+      "hintname_rva": 512800
+     },
+     {
+      "slot_va": 4682228,
+      "hint": 262,
+      "name": "GetLocalTime",
+      "hintname_rva": 512784
+     },
+     {
+      "slot_va": 4682232,
+      "hint": 328,
+      "name": "GetSystemTime",
+      "hintname_rva": 512768
+     },
+     {
+      "slot_va": 4682236,
+      "hint": 347,
+      "name": "GetTimeZoneInformation",
+      "hintname_rva": 512742
+     },
+     {
+      "slot_va": 4682240,
+      "hint": 257,
+      "name": "GetFullPathNameA",
+      "hintname_rva": 512722
+     },
+     {
+      "slot_va": 4682244,
+      "hint": 225,
+      "name": "GetCurrentDirectoryA",
+      "hintname_rva": 512698
+     },
+     {
+      "slot_va": 4682248,
+      "hint": 140,
+      "name": "FindFirstFileA",
+      "hintname_rva": 512680
+     },
+     {
+      "slot_va": 4682252,
+      "hint": 240,
+      "name": "GetDriveTypeA",
+      "hintname_rva": 512664
+     },
+     {
+      "slot_va": 4682256,
+      "hint": 129,
+      "name": "FileTimeToLocalFileTime",
+      "hintname_rva": 512638
+     },
+     {
+      "slot_va": 4682260,
+      "hint": 130,
+      "name": "FileTimeToSystemTime",
+      "hintname_rva": 512614
+     },
+     {
+      "slot_va": 4682264,
+      "hint": 318,
+      "name": "GetStringTypeA",
+      "hintname_rva": 513584
+     },
+     {
+      "slot_va": 4682268,
+      "hint": 530,
+      "name": "RtlUnwind",
+      "hintname_rva": 512590
+     },
+     {
+      "slot_va": 4682272,
+      "hint": 604,
+      "name": "SetStdHandle",
+      "hintname_rva": 513504
+     },
+     {
+      "slot_va": 4682276,
+      "hint": 578,
+      "name": "SetEndOfFile",
+      "hintname_rva": 513520
+     },
+     {
+      "slot_va": 4682280,
+      "hint": 412,
+      "name": "IsBadReadPtr",
+      "hintname_rva": 513536
+     },
+     {
+      "slot_va": 4682284,
+      "hint": 415,
+      "name": "IsBadWritePtr",
+      "hintname_rva": 513552
+     },
+     {
+      "slot_va": 4682288,
+      "hint": 409,
+      "name": "IsBadCodePtr",
+      "hintname_rva": 513568
+     },
+     {
+      "slot_va": 4682292,
+      "hint": 321,
+      "name": "GetStringTypeW",
+      "hintname_rva": 513602
+     },
+     {
+      "slot_va": 4682296,
+      "hint": 263,
+      "name": "GetLocaleInfoA",
+      "hintname_rva": 513620
+     }
+    ]
+   },
+   {
+    "name": "ole32.dll",
+    "name_rva": 511016,
+    "ilt_rva": 509604,
+    "iat_rva": 488404,
+    "TimeDateStamp": 0,
+    "ForwarderChain": 0,
+    "functions": [
+     {
+      "slot_va": 4682708,
+      "hint": 13,
+      "name": "CoCreateInstance",
+      "hintname_rva": 510960
+     },
+     {
+      "slot_va": 4682712,
+      "hint": 84,
+      "name": "CoUninitialize",
+      "hintname_rva": 510980
+     },
+     {
+      "slot_va": 4682716,
+      "hint": 47,
+      "name": "CoInitializeEx",
+      "hintname_rva": 510998
+     }
+    ]
+   },
+   {
+    "name": "SHELL32.dll",
+    "name_rva": 511042,
+    "ilt_rva": 509208,
+    "iat_rva": 488008,
+    "TimeDateStamp": 0,
+    "ForwarderChain": 0,
+    "functions": [
+     {
+      "slot_va": 4682312,
+      "hint": 110,
+      "name": "ShellExecuteA",
+      "hintname_rva": 511026
+     }
+    ]
+   },
+   {
+    "name": "USER32.dll",
+    "name_rva": 512358,
+    "ilt_rva": 509216,
+    "iat_rva": 488016,
+    "TimeDateStamp": 0,
+    "ForwarderChain": 0,
+    "functions": [
+     {
+      "slot_va": 4682320,
+      "hint": 548,
+      "name": "SetCursorPos",
+      "hintname_rva": 511728
+     },
+     {
+      "slot_va": 4682324,
+      "hint": 164,
+      "name": "DrawEdge",
+      "hintname_rva": 512108
+     },
+     {
+      "slot_va": 4682328,
+      "hint": 454,
+      "name": "MoveWindow",
+      "hintname_rva": 512120
+     },
+     {
+      "slot_va": 4682332,
+      "hint": 442,
+      "name": "MessageBeep",
+      "hintname_rva": 512134
+     },
+     {
+      "slot_va": 4682336,
+      "hint": 528,
+      "name": "SendMessageA",
+      "hintname_rva": 512148
+     },
+     {
+      "slot_va": 4682340,
+      "hint": 13,
+      "name": "BringWindowToTop",
+      "hintname_rva": 512164
+     },
+     {
+      "slot_va": 4682344,
+      "hint": 395,
+      "name": "IsRectEmpty",
+      "hintname_rva": 511054
+     },
+     {
+      "slot_va": 4682348,
+      "hint": 374,
+      "name": "IntersectRect",
+      "hintname_rva": 511068
+     },
+     {
+      "slot_va": 4682352,
+      "hint": 217,
+      "name": "FrameRect",
+      "hintname_rva": 512216
+     },
+     {
+      "slot_va": 4682356,
+      "hint": 146,
+      "name": "DialogBoxParamA",
+      "hintname_rva": 512228
+     },
+     {
+      "slot_va": 4682360,
+      "hint": 523,
+      "name": "SendDlgItemMessageA",
+      "hintname_rva": 512246
+     },
+     {
+      "slot_va": 4682364,
+      "hint": 184,
+      "name": "EndDialog",
+      "hintname_rva": 512268
+     },
+     {
+      "slot_va": 4682368,
+      "hint": 256,
+      "name": "GetDlgItem",
+      "hintname_rva": 512280
+     },
+     {
+      "slot_va": 4682372,
+      "hint": 455,
+      "name": "MsgWaitForMultipleObjects",
+      "hintname_rva": 512294
+     },
+     {
+      "slot_va": 4682376,
+      "hint": 212,
+      "name": "FindWindowA",
+      "hintname_rva": 512322
+     },
+     {
+      "slot_va": 4682380,
+      "hint": 78,
+      "name": "CreateDialogParamA",
+      "hintname_rva": 512336
+     },
+     {
+      "slot_va": 4682384,
+      "hint": 366,
+      "name": "InflateRect",
+      "hintname_rva": 512082
+     },
+     {
+      "slot_va": 4682388,
+      "hint": 601,
+      "name": "SetWindowTextA",
+      "hintname_rva": 512064
+     },
+     {
+      "slot_va": 4682392,
+      "hint": 21,
+      "name": "CallWindowProcA",
+      "hintname_rva": 512046
+     },
+     {
+      "slot_va": 4682396,
+      "hint": 307,
+      "name": "GetParent",
+      "hintname_rva": 512034
+     },
+     {
+      "slot_va": 4682400,
+      "hint": 296,
+      "name": "GetMessageA",
+      "hintname_rva": 512020
+     },
+     {
+      "slot_va": 4682404,
+      "hint": 642,
+      "name": "UnionRect",
+      "hintname_rva": 512008
+     },
+     {
+      "slot_va": 4682408,
+      "hint": 141,
+      "name": "DestroyWindow",
+      "hintname_rva": 511992
+     },
+     {
+      "slot_va": 4682412,
+      "hint": 477,
+      "name": "PostQuitMessage",
+      "hintname_rva": 511974
+     },
+     {
+      "slot_va": 4682416,
+      "hint": 330,
+      "name": "GetUpdateRect",
+      "hintname_rva": 511958
+     },
+     {
+      "slot_va": 4682420,
+      "hint": 11,
+      "name": "BeginPaint",
+      "hintname_rva": 511944
+     },
+     {
+      "slot_va": 4682424,
+      "hint": 186,
+      "name": "EndPaint",
+      "hintname_rva": 511932
+     },
+     {
+      "slot_va": 4682428,
+      "hint": 556,
+      "name": "SetForegroundWindow",
+      "hintname_rva": 511910
+     },
+     {
+      "slot_va": 4682432,
+      "hint": 347,
+      "name": "GetWindowTextA",
+      "hintname_rva": 511892
+     },
+     {
+      "slot_va": 4682436,
+      "hint": 226,
+      "name": "GetCapture",
+      "hintname_rva": 511878
+     },
+     {
+      "slot_va": 4682440,
+      "hint": 609,
+      "name": "ShowCursor",
+      "hintname_rva": 511864
+     },
+     {
+      "slot_va": 4682444,
+      "hint": 408,
+      "name": "LoadCursorFromFileA",
+      "hintname_rva": 511842
+     },
+     {
+      "slot_va": 4682448,
+      "hint": 537,
+      "name": "SetCapture",
+      "hintname_rva": 511828
+     },
+     {
+      "slot_va": 4682452,
+      "hint": 250,
+      "name": "GetCursorPos",
+      "hintname_rva": 511812
+     },
+     {
+      "slot_va": 4682456,
+      "hint": 518,
+      "name": "ScreenToClient",
+      "hintname_rva": 511794
+     },
+     {
+      "slot_va": 4682460,
+      "hint": 510,
+      "name": "ReleaseCapture",
+      "hintname_rva": 511776
+     },
+     {
+      "slot_va": 4682464,
+      "hint": 407,
+      "name": "LoadCursorA",
+      "hintname_rva": 511762
+     },
+     {
+      "slot_va": 4682468,
+      "hint": 674,
+      "name": "WindowFromPoint",
+      "hintname_rva": 511744
+     },
+     {
+      "slot_va": 4682472,
+      "hint": 211,
+      "name": "FillRect",
+      "hintname_rva": 512096
+     },
+     {
+      "slot_va": 4682476,
+      "hint": 620,
+      "name": "SystemParametersInfoA",
+      "hintname_rva": 511704
+     },
+     {
+      "slot_va": 4682480,
+      "hint": 402,
+      "name": "KillTimer",
+      "hintname_rva": 511692
+     },
+     {
+      "slot_va": 4682484,
+      "hint": 473,
+      "name": "PeekMessageA",
+      "hintname_rva": 511676
+     },
+     {
+      "slot_va": 4682488,
+      "hint": 637,
+      "name": "TranslateMessage",
+      "hintname_rva": 511656
+     },
+     {
+      "slot_va": 4682492,
+      "hint": 546,
+      "name": "SetCursor",
+      "hintname_rva": 511624
+     },
+     {
+      "slot_va": 4682496,
+      "hint": 589,
+      "name": "SetTimer",
+      "hintname_rva": 511612
+     },
+     {
+      "slot_va": 4682500,
+      "hint": 182,
+      "name": "EnableWindow",
+      "hintname_rva": 511596
+     },
+     {
+      "slot_va": 4682504,
+      "hint": 375,
+      "name": "InvalidateRect",
+      "hintname_rva": 511578
+     },
+     {
+      "slot_va": 4682508,
+      "hint": 651,
+      "name": "UpdateWindow",
+      "hintname_rva": 511562
+     },
+     {
+      "slot_va": 4682512,
+      "hint": 339,
+      "name": "GetWindowLongA",
+      "hintname_rva": 511544
+     },
+     {
+      "slot_va": 4682516,
+      "hint": 595,
+      "name": "SetWindowLongA",
+      "hintname_rva": 511526
+     },
+     {
+      "slot_va": 4682520,
+      "hint": 611,
+      "name": "ShowScrollBar",
+      "hintname_rva": 511510
+     },
+     {
+      "slot_va": 4682524,
+      "hint": 1,
+      "name": "AdjustWindowRect",
+      "hintname_rva": 511490
+     },
+     {
+      "slot_va": 4682528,
+      "hint": 578,
+      "name": "SetScrollPos",
+      "hintname_rva": 511456
+     },
+     {
+      "slot_va": 4682532,
+      "hint": 494,
+      "name": "RegisterClassA",
+      "hintname_rva": 511438
+     },
+     {
+      "slot_va": 4682536,
+      "hint": 88,
+      "name": "CreateWindowExA",
+      "hintname_rva": 511420
+     },
+     {
+      "slot_va": 4682540,
+      "hint": 251,
+      "name": "GetDC",
+      "hintname_rva": 511412
+     },
+     {
+      "slot_va": 4682544,
+      "hint": 511,
+      "name": "ReleaseDC",
+      "hintname_rva": 511400
+     },
+     {
+      "slot_va": 4682548,
+      "hint": 443,
+      "name": "MessageBoxA",
+      "hintname_rva": 511386
+     },
+     {
+      "slot_va": 4682552,
+      "hint": 323,
+      "name": "GetSystemMetrics",
+      "hintname_rva": 511366
+     },
+     {
+      "slot_va": 4682556,
+      "hint": 379,
+      "name": "IsCharAlphaNumericA",
+      "hintname_rva": 511344
+     },
+     {
+      "slot_va": 4682560,
+      "hint": 475,
+      "name": "PostMessageA",
+      "hintname_rva": 511328
+     },
+     {
+      "slot_va": 4682564,
+      "hint": 598,
+      "name": "SetWindowPos",
+      "hintname_rva": 511312
+     },
+     {
+      "slot_va": 4682568,
+      "hint": 174,
+      "name": "DrawTextA",
+      "hintname_rva": 511300
+     },
+     {
+      "slot_va": 4682572,
+      "hint": 487,
+      "name": "PtInRect",
+      "hintname_rva": 511288
+     },
+     {
+      "slot_va": 4682576,
+      "hint": 576,
+      "name": "SetRectEmpty",
+      "hintname_rva": 511272
+     },
+     {
+      "slot_va": 4682580,
+      "hint": 67,
+      "name": "CopyRect",
+      "hintname_rva": 511260
+     },
+     {
+      "slot_va": 4682584,
+      "hint": 131,
+      "name": "DefWindowProcA",
+      "hintname_rva": 511242
+     },
+     {
+      "slot_va": 4682588,
+      "hint": 613,
+      "name": "ShowWindow",
+      "hintname_rva": 511228
+     },
+     {
+      "slot_va": 4682592,
+      "hint": 555,
+      "name": "SetFocus",
+      "hintname_rva": 511216
+     },
+     {
+      "slot_va": 4682596,
+      "hint": 253,
+      "name": "GetDesktopWindow",
+      "hintname_rva": 511196
+     },
+     {
+      "slot_va": 4682600,
+      "hint": 238,
+      "name": "GetClientRect",
+      "hintname_rva": 511180
+     },
+     {
+      "slot_va": 4682604,
+      "hint": 411,
+      "name": "LoadIconA",
+      "hintname_rva": 511168
+     },
+     {
+      "slot_va": 4682608,
+      "hint": 677,
+      "name": "wsprintfA",
+      "hintname_rva": 511156
+     },
+     {
+      "slot_va": 4682612,
+      "hint": 463,
+      "name": "OffsetRect",
+      "hintname_rva": 511142
+     },
+     {
+      "slot_va": 4682616,
+      "hint": 57,
+      "name": "ClientToScreen",
+      "hintname_rva": 511124
+     },
+     {
+      "slot_va": 4682620,
+      "hint": 345,
+      "name": "GetWindowRect",
+      "hintname_rva": 511108
+     },
+     {
+      "slot_va": 4682624,
+      "hint": 413,
+      "name": "LoadImageA",
+      "hintname_rva": 511094
+     },
+     {
+      "slot_va": 4682628,
+      "hint": 575,
+      "name": "SetRect",
+      "hintname_rva": 511084
+     },
+     {
+      "slot_va": 4682632,
+      "hint": 399,
+      "name": "IsWindowVisible",
+      "hintname_rva": 512184
+     },
+     {
+      "slot_va": 4682636,
+      "hint": 424,
+      "name": "LoadStringA",
+      "hintname_rva": 512202
+     },
+     {
+      "slot_va": 4682640,
+      "hint": 579,
+      "name": "SetScrollRange",
+      "hintname_rva": 511472
+     },
+     {
+      "slot_va": 4682644,
+      "hint": 148,
+      "name": "DispatchMessageA",
+      "hintname_rva": 511636
+     }
+    ]
+   },
+   {
+    "name": "VERSION.dll",
+    "name_rva": 512436,
+    "ilt_rva": 509548,
+    "iat_rva": 488348,
+    "TimeDateStamp": 0,
+    "ForwarderChain": 0,
+    "functions": [
+     {
+      "slot_va": 4682652,
+      "hint": 0,
+      "name": "GetFileVersionInfoA",
+      "hintname_rva": 512388
+     },
+     {
+      "slot_va": 4682656,
+      "hint": 10,
+      "name": "VerQueryValueA",
+      "hintname_rva": 512370
+     },
+     {
+      "slot_va": 4682660,
+      "hint": 1,
+      "name": "GetFileVersionInfoSizeA",
+      "hintname_rva": 512410
+     }
+    ]
+   },
+   {
+    "name": "MSVFW32.dll",
+    "name_rva": 512470,
+    "ilt_rva": 509200,
+    "iat_rva": 488000,
+    "TimeDateStamp": 0,
+    "ForwarderChain": 0,
+    "functions": [
+     {
+      "slot_va": 4682304,
+      "hint": 44,
+      "name": "MCIWndRegisterClass",
+      "hintname_rva": 512448
+     }
+    ]
+   },
+   {
+    "name": "WINMM.dll",
+    "name_rva": 512580,
+    "ilt_rva": 509564,
+    "iat_rva": 488364,
+    "TimeDateStamp": 0,
+    "ForwarderChain": 0,
+    "functions": [
+     {
+      "slot_va": 4682668,
+      "hint": 149,
+      "name": "timeEndPeriod",
+      "hintname_rva": 512516
+     },
+     {
+      "slot_va": 4682672,
+      "hint": 154,
+      "name": "timeSetEvent",
+      "hintname_rva": 512482
+     },
+     {
+      "slot_va": 4682676,
+      "hint": 153,
+      "name": "timeKillEvent",
+      "hintname_rva": 512532
+     },
+     {
+      "slot_va": 4682680,
+      "hint": 12,
+      "name": "PlaySoundA",
+      "hintname_rva": 512548
+     },
+     {
+      "slot_va": 4682684,
+      "hint": 148,
+      "name": "timeBeginPeriod",
+      "hintname_rva": 512498
+     },
+     {
+      "slot_va": 4682688,
+      "hint": 51,
+      "name": "mciSendCommandA",
+      "hintname_rva": 512562
+     }
+    ]
+   }
+  ],
+  "iat_rva": 487424,
+  "iat_size": 996
+ },
+ "resources": [
+  {
+   "type": "BITMAP",
+   "name": 109,
+   "lang": 0,
+   "rva": 1065384,
+   "size": 33942,
+   "codepage": 0,
+   "offset": 550824
+  },
+  {
+   "type": "BITMAP",
+   "name": 110,
+   "lang": 0,
+   "rva": 1099328,
+   "size": 33942,
+   "codepage": 0,
+   "offset": 584768
+  },
+  {
+   "type": "BITMAP",
+   "name": 111,
+   "lang": 0,
+   "rva": 1133272,
+   "size": 33942,
+   "codepage": 0,
+   "offset": 618712
+  },
+  {
+   "type": "BITMAP",
+   "name": 117,
+   "lang": 0,
+   "rva": 1167216,
+   "size": 305264,
+   "codepage": 0,
+   "offset": 652656
+  },
+  {
+   "type": "ICON",
+   "name": 1,
+   "lang": 0,
+   "rva": 1062624,
+   "size": 2216,
+   "codepage": 0,
+   "offset": 548064
+  },
+  {
+   "type": "DIALOG",
+   "name": 107,
+   "lang": 0,
+   "rva": 1064864,
+   "size": 428,
+   "codepage": 0,
+   "offset": 550304
+  },
+  {
+   "type": "DIALOG",
+   "name": 113,
+   "lang": 0,
+   "rva": 1065296,
+   "size": 84,
+   "codepage": 0,
+   "offset": 550736
+  },
+  {
+   "type": "DIALOG",
+   "name": 32010,
+   "lang": 0,
+   "rva": 1472480,
+   "size": 368,
+   "codepage": 0,
+   "offset": 957920
+  },
+  {
+   "type": "DIALOG",
+   "name": 32011,
+   "lang": 0,
+   "rva": 1472848,
+   "size": 236,
+   "codepage": 0,
+   "offset": 958288
+  },
+  {
+   "type": "DIALOG",
+   "name": 32012,
+   "lang": 0,
+   "rva": 1473088,
+   "size": 134,
+   "codepage": 0,
+   "offset": 958528
+  },
+  {
+   "type": "STRING",
+   "name": 1,
+   "lang": 0,
+   "rva": 1517712,
+   "size": 188,
+   "codepage": 0,
+   "offset": 1003152
+  },
+  {
+   "type": "STRING",
+   "name": 2,
+   "lang": 0,
+   "rva": 1517904,
+   "size": 192,
+   "codepage": 0,
+   "offset": 1003344
+  },
+  {
+   "type": "STRING",
+   "name": 3,
+   "lang": 0,
+   "rva": 1518096,
+   "size": 210,
+   "codepage": 0,
+   "offset": 1003536
+  },
+  {
+   "type": "STRING",
+   "name": 4,
+   "lang": 0,
+   "rva": 1518312,
+   "size": 218,
+   "codepage": 0,
+   "offset": 1003752
+  },
+  {
+   "type": "STRING",
+   "name": 5,
+   "lang": 0,
+   "rva": 1631720,
+   "size": 76,
+   "codepage": 0,
+   "offset": 1117160
+  },
+  {
+   "type": "STRING",
+   "name": 7,
+   "lang": 0,
+   "rva": 1518536,
+   "size": 774,
+   "codepage": 0,
+   "offset": 1003976
+  },
+  {
+   "type": "STRING",
+   "name": 8,
+   "lang": 0,
+   "rva": 1519312,
+   "size": 1668,
+   "codepage": 0,
+   "offset": 1004752
+  },
+  {
+   "type": "STRING",
+   "name": 13,
+   "lang": 0,
+   "rva": 1622920,
+   "size": 1236,
+   "codepage": 0,
+   "offset": 1108360
+  },
+  {
+   "type": "STRING",
+   "name": 14,
+   "lang": 0,
+   "rva": 1624160,
+   "size": 2082,
+   "codepage": 0,
+   "offset": 1109600
+  },
+  {
+   "type": "STRING",
+   "name": 19,
+   "lang": 0,
+   "rva": 1626248,
+   "size": 1366,
+   "codepage": 0,
+   "offset": 1111688
+  },
+  {
+   "type": "STRING",
+   "name": 20,
+   "lang": 0,
+   "rva": 1627616,
+   "size": 2840,
+   "codepage": 0,
+   "offset": 1113056
+  },
+  {
+   "type": "STRING",
+   "name": 21,
+   "lang": 0,
+   "rva": 1630456,
+   "size": 1132,
+   "codepage": 0,
+   "offset": 1115896
+  },
+  {
+   "type": "STRING",
+   "name": 32,
+   "lang": 0,
+   "rva": 1485648,
+   "size": 362,
+   "codepage": 0,
+   "offset": 971088
+  },
+  {
+   "type": "STRING",
+   "name": 65,
+   "lang": 0,
+   "rva": 1474696,
+   "size": 512,
+   "codepage": 0,
+   "offset": 960136
+  },
+  {
+   "type": "STRING",
+   "name": 66,
+   "lang": 0,
+   "rva": 1482512,
+   "size": 412,
+   "codepage": 0,
+   "offset": 967952
+  },
+  {
+   "type": "STRING",
+   "name": 67,
+   "lang": 0,
+   "rva": 1485336,
+   "size": 308,
+   "codepage": 0,
+   "offset": 970776
+  },
+  {
+   "type": "STRING",
+   "name": 68,
+   "lang": 0,
+   "rva": 1486856,
+   "size": 404,
+   "codepage": 0,
+   "offset": 972296
+  },
+  {
+   "type": "STRING",
+   "name": 69,
+   "lang": 0,
+   "rva": 1499888,
+   "size": 242,
+   "codepage": 0,
+   "offset": 985328
+  },
+  {
+   "type": "STRING",
+   "name": 129,
+   "lang": 0,
+   "rva": 1475480,
+   "size": 464,
+   "codepage": 0,
+   "offset": 960920
+  },
+  {
+   "type": "STRING",
+   "name": 130,
+   "lang": 0,
+   "rva": 1477744,
+   "size": 528,
+   "codepage": 0,
+   "offset": 963184
+  },
+  {
+   "type": "STRING",
+   "name": 131,
+   "lang": 0,
+   "rva": 1478272,
+   "size": 564,
+   "codepage": 0,
+   "offset": 963712
+  },
+  {
+   "type": "STRING",
+   "name": 132,
+   "lang": 0,
+   "rva": 1478840,
+   "size": 544,
+   "codepage": 0,
+   "offset": 964280
+  },
+  {
+   "type": "STRING",
+   "name": 133,
+   "lang": 0,
+   "rva": 1487776,
+   "size": 638,
+   "codepage": 0,
+   "offset": 973216
+  },
+  {
+   "type": "STRING",
+   "name": 134,
+   "lang": 0,
+   "rva": 1504736,
+   "size": 324,
+   "codepage": 0,
+   "offset": 990176
+  },
+  {
+   "type": "STRING",
+   "name": 193,
+   "lang": 0,
+   "rva": 1476144,
+   "size": 236,
+   "codepage": 0,
+   "offset": 961584
+  },
+  {
+   "type": "STRING",
+   "name": 194,
+   "lang": 0,
+   "rva": 1476384,
+   "size": 236,
+   "codepage": 0,
+   "offset": 961824
+  },
+  {
+   "type": "STRING",
+   "name": 195,
+   "lang": 0,
+   "rva": 1482264,
+   "size": 246,
+   "codepage": 0,
+   "offset": 967704
+  },
+  {
+   "type": "STRING",
+   "name": 197,
+   "lang": 0,
+   "rva": 1482928,
+   "size": 200,
+   "codepage": 0,
+   "offset": 968368
+  },
+  {
+   "type": "STRING",
+   "name": 198,
+   "lang": 0,
+   "rva": 1483128,
+   "size": 396,
+   "codepage": 0,
+   "offset": 968568
+  },
+  {
+   "type": "STRING",
+   "name": 199,
+   "lang": 0,
+   "rva": 1483528,
+   "size": 224,
+   "codepage": 0,
+   "offset": 968968
+  },
+  {
+   "type": "STRING",
+   "name": 257,
+   "lang": 0,
+   "rva": 1476624,
+   "size": 332,
+   "codepage": 0,
+   "offset": 962064
+  },
+  {
+   "type": "STRING",
+   "name": 258,
+   "lang": 0,
+   "rva": 1476960,
+   "size": 386,
+   "codepage": 0,
+   "offset": 962400
+  },
+  {
+   "type": "STRING",
+   "name": 259,
+   "lang": 0,
+   "rva": 1484672,
+   "size": 382,
+   "codepage": 0,
+   "offset": 970112
+  },
+  {
+   "type": "STRING",
+   "name": 260,
+   "lang": 0,
+   "rva": 1485056,
+   "size": 278,
+   "codepage": 0,
+   "offset": 970496
+  },
+  {
+   "type": "STRING",
+   "name": 261,
+   "lang": 0,
+   "rva": 1492096,
+   "size": 368,
+   "codepage": 0,
+   "offset": 977536
+  },
+  {
+   "type": "STRING",
+   "name": 262,
+   "lang": 0,
+   "rva": 1492464,
+   "size": 446,
+   "codepage": 0,
+   "offset": 977904
+  },
+  {
+   "type": "STRING",
+   "name": 263,
+   "lang": 0,
+   "rva": 1492912,
+   "size": 462,
+   "codepage": 0,
+   "offset": 978352
+  },
+  {
+   "type": "STRING",
+   "name": 264,
+   "lang": 0,
+   "rva": 1493376,
+   "size": 392,
+   "codepage": 0,
+   "offset": 978816
+  },
+  {
+   "type": "STRING",
+   "name": 265,
+   "lang": 0,
+   "rva": 1493768,
+   "size": 386,
+   "codepage": 0,
+   "offset": 979208
+  },
+  {
+   "type": "STRING",
+   "name": 266,
+   "lang": 0,
+   "rva": 1495504,
+   "size": 358,
+   "codepage": 0,
+   "offset": 980944
+  },
+  {
+   "type": "STRING",
+   "name": 267,
+   "lang": 0,
+   "rva": 1495864,
+   "size": 424,
+   "codepage": 0,
+   "offset": 981304
+  },
+  {
+   "type": "STRING",
+   "name": 321,
+   "lang": 0,
+   "rva": 1475944,
+   "size": 196,
+   "codepage": 0,
+   "offset": 961384
+  },
+  {
+   "type": "STRING",
+   "name": 385,
+   "lang": 0,
+   "rva": 1475208,
+   "size": 272,
+   "codepage": 0,
+   "offset": 960648
+  },
+  {
+   "type": "STRING",
+   "name": 391,
+   "lang": 0,
+   "rva": 1498216,
+   "size": 228,
+   "codepage": 0,
+   "offset": 983656
+  },
+  {
+   "type": "STRING",
+   "name": 392,
+   "lang": 0,
+   "rva": 1498448,
+   "size": 114,
+   "codepage": 0,
+   "offset": 983888
+  },
+  {
+   "type": "STRING",
+   "name": 449,
+   "lang": 0,
+   "rva": 1479384,
+   "size": 760,
+   "codepage": 0,
+   "offset": 964824
+  },
+  {
+   "type": "STRING",
+   "name": 450,
+   "lang": 0,
+   "rva": 1480144,
+   "size": 680,
+   "codepage": 0,
+   "offset": 965584
+  },
+  {
+   "type": "STRING",
+   "name": 451,
+   "lang": 0,
+   "rva": 1480824,
+   "size": 402,
+   "codepage": 0,
+   "offset": 966264
+  },
+  {
+   "type": "STRING",
+   "name": 452,
+   "lang": 0,
+   "rva": 1481232,
+   "size": 488,
+   "codepage": 0,
+   "offset": 966672
+  },
+  {
+   "type": "STRING",
+   "name": 453,
+   "lang": 0,
+   "rva": 1481720,
+   "size": 538,
+   "codepage": 0,
+   "offset": 967160
+  },
+  {
+   "type": "STRING",
+   "name": 454,
+   "lang": 0,
+   "rva": 1489056,
+   "size": 516,
+   "codepage": 0,
+   "offset": 974496
+  },
+  {
+   "type": "STRING",
+   "name": 489,
+   "lang": 0,
+   "rva": 1496288,
+   "size": 524,
+   "codepage": 0,
+   "offset": 981728
+  },
+  {
+   "type": "STRING",
+   "name": 513,
+   "lang": 0,
+   "rva": 1477352,
+   "size": 386,
+   "codepage": 0,
+   "offset": 962792
+  },
+  {
+   "type": "STRING",
+   "name": 577,
+   "lang": 0,
+   "rva": 1473224,
+   "size": 656,
+   "codepage": 0,
+   "offset": 958664
+  },
+  {
+   "type": "STRING",
+   "name": 578,
+   "lang": 0,
+   "rva": 1500136,
+   "size": 164,
+   "codepage": 0,
+   "offset": 985576
+  },
+  {
+   "type": "STRING",
+   "name": 641,
+   "lang": 0,
+   "rva": 1473880,
+   "size": 170,
+   "codepage": 0,
+   "offset": 959320
+  },
+  {
+   "type": "STRING",
+   "name": 705,
+   "lang": 0,
+   "rva": 1474056,
+   "size": 636,
+   "codepage": 0,
+   "offset": 959496
+  },
+  {
+   "type": "STRING",
+   "name": 769,
+   "lang": 0,
+   "rva": 1483752,
+   "size": 108,
+   "codepage": 0,
+   "offset": 969192
+  },
+  {
+   "type": "STRING",
+   "name": 770,
+   "lang": 0,
+   "rva": 1483864,
+   "size": 368,
+   "codepage": 0,
+   "offset": 969304
+  },
+  {
+   "type": "STRING",
+   "name": 833,
+   "lang": 0,
+   "rva": 1484232,
+   "size": 440,
+   "codepage": 0,
+   "offset": 969672
+  },
+  {
+   "type": "STRING",
+   "name": 834,
+   "lang": 0,
+   "rva": 1487264,
+   "size": 512,
+   "codepage": 0,
+   "offset": 972704
+  },
+  {
+   "type": "STRING",
+   "name": 835,
+   "lang": 0,
+   "rva": 1504384,
+   "size": 352,
+   "codepage": 0,
+   "offset": 989824
+  },
+  {
+   "type": "STRING",
+   "name": 897,
+   "lang": 0,
+   "rva": 1486016,
+   "size": 392,
+   "codepage": 0,
+   "offset": 971456
+  },
+  {
+   "type": "STRING",
+   "name": 898,
+   "lang": 0,
+   "rva": 1504320,
+   "size": 60,
+   "codepage": 0,
+   "offset": 989760
+  },
+  {
+   "type": "STRING",
+   "name": 903,
+   "lang": 0,
+   "rva": 1488416,
+   "size": 638,
+   "codepage": 0,
+   "offset": 973856
+  },
+  {
+   "type": "STRING",
+   "name": 904,
+   "lang": 0,
+   "rva": 1498824,
+   "size": 338,
+   "codepage": 0,
+   "offset": 984264
+  },
+  {
+   "type": "STRING",
+   "name": 905,
+   "lang": 0,
+   "rva": 1500728,
+   "size": 564,
+   "codepage": 0,
+   "offset": 986168
+  },
+  {
+   "type": "STRING",
+   "name": 906,
+   "lang": 0,
+   "rva": 1499168,
+   "size": 176,
+   "codepage": 0,
+   "offset": 984608
+  },
+  {
+   "type": "STRING",
+   "name": 961,
+   "lang": 0,
+   "rva": 1486408,
+   "size": 446,
+   "codepage": 0,
+   "offset": 971848
+  },
+  {
+   "type": "STRING",
+   "name": 969,
+   "lang": 0,
+   "rva": 1490952,
+   "size": 120,
+   "codepage": 0,
+   "offset": 976392
+  },
+  {
+   "type": "STRING",
+   "name": 970,
+   "lang": 0,
+   "rva": 1491072,
+   "size": 482,
+   "codepage": 0,
+   "offset": 976512
+  },
+  {
+   "type": "STRING",
+   "name": 971,
+   "lang": 0,
+   "rva": 1491560,
+   "size": 536,
+   "codepage": 0,
+   "offset": 977000
+  },
+  {
+   "type": "STRING",
+   "name": 972,
+   "lang": 0,
+   "rva": 1497624,
+   "size": 588,
+   "codepage": 0,
+   "offset": 983064
+  },
+  {
+   "type": "STRING",
+   "name": 973,
+   "lang": 0,
+   "rva": 1498568,
+   "size": 254,
+   "codepage": 0,
+   "offset": 984008
+  },
+  {
+   "type": "STRING",
+   "name": 976,
+   "lang": 0,
+   "rva": 1494568,
+   "size": 550,
+   "codepage": 0,
+   "offset": 980008
+  },
+  {
+   "type": "STRING",
+   "name": 977,
+   "lang": 0,
+   "rva": 1500304,
+   "size": 420,
+   "codepage": 0,
+   "offset": 985744
+  },
+  {
+   "type": "STRING",
+   "name": 985,
+   "lang": 0,
+   "rva": 1499344,
+   "size": 136,
+   "codepage": 0,
+   "offset": 984784
+  },
+  {
+   "type": "STRING",
+   "name": 987,
+   "lang": 0,
+   "rva": 1490000,
+   "size": 328,
+   "codepage": 0,
+   "offset": 975440
+  },
+  {
+   "type": "STRING",
+   "name": 988,
+   "lang": 0,
+   "rva": 1631592,
+   "size": 122,
+   "codepage": 0,
+   "offset": 1117032
+  },
+  {
+   "type": "STRING",
+   "name": 1281,
+   "lang": 0,
+   "rva": 1489576,
+   "size": 418,
+   "codepage": 0,
+   "offset": 975016
+  },
+  {
+   "type": "STRING",
+   "name": 1282,
+   "lang": 0,
+   "rva": 1490328,
+   "size": 622,
+   "codepage": 0,
+   "offset": 975768
+  },
+  {
+   "type": "STRING",
+   "name": 1283,
+   "lang": 0,
+   "rva": 1501296,
+   "size": 538,
+   "codepage": 0,
+   "offset": 986736
+  },
+  {
+   "type": "STRING",
+   "name": 1288,
+   "lang": 0,
+   "rva": 1506432,
+   "size": 464,
+   "codepage": 0,
+   "offset": 991872
+  },
+  {
+   "type": "STRING",
+   "name": 1289,
+   "lang": 0,
+   "rva": 1506896,
+   "size": 958,
+   "codepage": 0,
+   "offset": 992336
+  },
+  {
+   "type": "STRING",
+   "name": 1290,
+   "lang": 0,
+   "rva": 1507856,
+   "size": 894,
+   "codepage": 0,
+   "offset": 993296
+  },
+  {
+   "type": "STRING",
+   "name": 1291,
+   "lang": 0,
+   "rva": 1508752,
+   "size": 824,
+   "codepage": 0,
+   "offset": 994192
+  },
+  {
+   "type": "STRING",
+   "name": 1292,
+   "lang": 0,
+   "rva": 1509576,
+   "size": 746,
+   "codepage": 0,
+   "offset": 995016
+  },
+  {
+   "type": "STRING",
+   "name": 1293,
+   "lang": 0,
+   "rva": 1510328,
+   "size": 840,
+   "codepage": 0,
+   "offset": 995768
+  },
+  {
+   "type": "STRING",
+   "name": 1294,
+   "lang": 0,
+   "rva": 1511168,
+   "size": 902,
+   "codepage": 0,
+   "offset": 996608
+  },
+  {
+   "type": "STRING",
+   "name": 1295,
+   "lang": 0,
+   "rva": 1512072,
+   "size": 886,
+   "codepage": 0,
+   "offset": 997512
+  },
+  {
+   "type": "STRING",
+   "name": 1296,
+   "lang": 0,
+   "rva": 1512960,
+   "size": 966,
+   "codepage": 0,
+   "offset": 998400
+  },
+  {
+   "type": "STRING",
+   "name": 1297,
+   "lang": 0,
+   "rva": 1513928,
+   "size": 904,
+   "codepage": 0,
+   "offset": 999368
+  },
+  {
+   "type": "STRING",
+   "name": 1298,
+   "lang": 0,
+   "rva": 1514832,
+   "size": 880,
+   "codepage": 0,
+   "offset": 1000272
+  },
+  {
+   "type": "STRING",
+   "name": 1299,
+   "lang": 0,
+   "rva": 1515912,
+   "size": 892,
+   "codepage": 0,
+   "offset": 1001352
+  },
+  {
+   "type": "STRING",
+   "name": 1300,
+   "lang": 0,
+   "rva": 1516808,
+   "size": 898,
+   "codepage": 0,
+   "offset": 1002248
+  },
+  {
+   "type": "STRING",
+   "name": 1301,
+   "lang": 0,
+   "rva": 1494160,
+   "size": 404,
+   "codepage": 0,
+   "offset": 979600
+  },
+  {
+   "type": "STRING",
+   "name": 1313,
+   "lang": 0,
+   "rva": 1495120,
+   "size": 378,
+   "codepage": 0,
+   "offset": 980560
+  },
+  {
+   "type": "STRING",
+   "name": 1314,
+   "lang": 0,
+   "rva": 1506272,
+   "size": 154,
+   "codepage": 0,
+   "offset": 991712
+  },
+  {
+   "type": "STRING",
+   "name": 1319,
+   "lang": 0,
+   "rva": 1496816,
+   "size": 176,
+   "codepage": 0,
+   "offset": 982256
+  },
+  {
+   "type": "STRING",
+   "name": 1320,
+   "lang": 0,
+   "rva": 1496992,
+   "size": 626,
+   "codepage": 0,
+   "offset": 982432
+  },
+  {
+   "type": "STRING",
+   "name": 1321,
+   "lang": 0,
+   "rva": 1505064,
+   "size": 408,
+   "codepage": 0,
+   "offset": 990504
+  },
+  {
+   "type": "STRING",
+   "name": 1338,
+   "lang": 0,
+   "rva": 1499480,
+   "size": 408,
+   "codepage": 0,
+   "offset": 984920
+  },
+  {
+   "type": "STRING",
+   "name": 1339,
+   "lang": 0,
+   "rva": 1505472,
+   "size": 796,
+   "codepage": 0,
+   "offset": 990912
+  },
+  {
+   "type": "STRING",
+   "name": 1351,
+   "lang": 0,
+   "rva": 1501840,
+   "size": 284,
+   "codepage": 0,
+   "offset": 987280
+  },
+  {
+   "type": "STRING",
+   "name": 1357,
+   "lang": 0,
+   "rva": 1502128,
+   "size": 312,
+   "codepage": 0,
+   "offset": 987568
+  },
+  {
+   "type": "STRING",
+   "name": 1363,
+   "lang": 0,
+   "rva": 1502440,
+   "size": 330,
+   "codepage": 0,
+   "offset": 987880
+  },
+  {
+   "type": "STRING",
+   "name": 1369,
+   "lang": 0,
+   "rva": 1502776,
+   "size": 216,
+   "codepage": 0,
+   "offset": 988216
+  },
+  {
+   "type": "STRING",
+   "name": 1370,
+   "lang": 0,
+   "rva": 1503672,
+   "size": 646,
+   "codepage": 0,
+   "offset": 989112
+  },
+  {
+   "type": "STRING",
+   "name": 1376,
+   "lang": 0,
+   "rva": 1502992,
+   "size": 262,
+   "codepage": 0,
+   "offset": 988432
+  },
+  {
+   "type": "STRING",
+   "name": 1382,
+   "lang": 0,
+   "rva": 1503256,
+   "size": 190,
+   "codepage": 0,
+   "offset": 988696
+  },
+  {
+   "type": "STRING",
+   "name": 1394,
+   "lang": 0,
+   "rva": 1503448,
+   "size": 220,
+   "codepage": 0,
+   "offset": 988888
+  },
+  {
+   "type": "STRING",
+   "name": 1395,
+   "lang": 0,
+   "rva": 1515712,
+   "size": 198,
+   "codepage": 0,
+   "offset": 1001152
+  },
+  {
+   "type": "STRING",
+   "name": 1563,
+   "lang": 0,
+   "rva": 1533152,
+   "size": 434,
+   "codepage": 0,
+   "offset": 1018592
+  },
+  {
+   "type": "STRING",
+   "name": 1564,
+   "lang": 0,
+   "rva": 1533592,
+   "size": 1202,
+   "codepage": 0,
+   "offset": 1019032
+  },
+  {
+   "type": "STRING",
+   "name": 1565,
+   "lang": 0,
+   "rva": 1534800,
+   "size": 1108,
+   "codepage": 0,
+   "offset": 1020240
+  },
+  {
+   "type": "STRING",
+   "name": 1569,
+   "lang": 0,
+   "rva": 1536488,
+   "size": 706,
+   "codepage": 0,
+   "offset": 1021928
+  },
+  {
+   "type": "STRING",
+   "name": 1570,
+   "lang": 0,
+   "rva": 1537200,
+   "size": 2596,
+   "codepage": 0,
+   "offset": 1022640
+  },
+  {
+   "type": "STRING",
+   "name": 1571,
+   "lang": 0,
+   "rva": 1535912,
+   "size": 574,
+   "codepage": 0,
+   "offset": 1021352
+  },
+  {
+   "type": "STRING",
+   "name": 1576,
+   "lang": 0,
+   "rva": 1539800,
+   "size": 4510,
+   "codepage": 0,
+   "offset": 1025240
+  },
+  {
+   "type": "STRING",
+   "name": 1577,
+   "lang": 0,
+   "rva": 1544312,
+   "size": 1954,
+   "codepage": 0,
+   "offset": 1029752
+  },
+  {
+   "type": "STRING",
+   "name": 1594,
+   "lang": 0,
+   "rva": 1564120,
+   "size": 256,
+   "codepage": 0,
+   "offset": 1049560
+  },
+  {
+   "type": "STRING",
+   "name": 1595,
+   "lang": 0,
+   "rva": 1564376,
+   "size": 1086,
+   "codepage": 0,
+   "offset": 1049816
+  },
+  {
+   "type": "STRING",
+   "name": 1596,
+   "lang": 0,
+   "rva": 1565464,
+   "size": 1660,
+   "codepage": 0,
+   "offset": 1050904
+  },
+  {
+   "type": "STRING",
+   "name": 1601,
+   "lang": 0,
+   "rva": 1561248,
+   "size": 2872,
+   "codepage": 0,
+   "offset": 1046688
+  },
+  {
+   "type": "STRING",
+   "name": 1602,
+   "lang": 0,
+   "rva": 1559896,
+   "size": 1346,
+   "codepage": 0,
+   "offset": 1045336
+  },
+  {
+   "type": "STRING",
+   "name": 1607,
+   "lang": 0,
+   "rva": 1567128,
+   "size": 3432,
+   "codepage": 0,
+   "offset": 1052568
+  },
+  {
+   "type": "STRING",
+   "name": 1608,
+   "lang": 0,
+   "rva": 1570560,
+   "size": 2228,
+   "codepage": 0,
+   "offset": 1056000
+  },
+  {
+   "type": "STRING",
+   "name": 1609,
+   "lang": 0,
+   "rva": 1572792,
+   "size": 662,
+   "codepage": 0,
+   "offset": 1058232
+  },
+  {
+   "type": "STRING",
+   "name": 1626,
+   "lang": 0,
+   "rva": 1585672,
+   "size": 1026,
+   "codepage": 0,
+   "offset": 1071112
+  },
+  {
+   "type": "STRING",
+   "name": 1627,
+   "lang": 0,
+   "rva": 1586704,
+   "size": 1878,
+   "codepage": 0,
+   "offset": 1072144
+  },
+  {
+   "type": "STRING",
+   "name": 1632,
+   "lang": 0,
+   "rva": 1588584,
+   "size": 2022,
+   "codepage": 0,
+   "offset": 1074024
+  },
+  {
+   "type": "STRING",
+   "name": 1633,
+   "lang": 0,
+   "rva": 1590608,
+   "size": 2004,
+   "codepage": 0,
+   "offset": 1076048
+  },
+  {
+   "type": "STRING",
+   "name": 1638,
+   "lang": 0,
+   "rva": 1592616,
+   "size": 2760,
+   "codepage": 0,
+   "offset": 1078056
+  },
+  {
+   "type": "STRING",
+   "name": 1639,
+   "lang": 0,
+   "rva": 1595376,
+   "size": 2598,
+   "codepage": 0,
+   "offset": 1080816
+  },
+  {
+   "type": "STRING",
+   "name": 1640,
+   "lang": 0,
+   "rva": 1597976,
+   "size": 906,
+   "codepage": 0,
+   "offset": 1083416
+  },
+  {
+   "type": "STRING",
+   "name": 1657,
+   "lang": 0,
+   "rva": 1608344,
+   "size": 724,
+   "codepage": 0,
+   "offset": 1093784
+  },
+  {
+   "type": "STRING",
+   "name": 1658,
+   "lang": 0,
+   "rva": 1609072,
+   "size": 1794,
+   "codepage": 0,
+   "offset": 1094512
+  },
+  {
+   "type": "STRING",
+   "name": 1663,
+   "lang": 0,
+   "rva": 1601160,
+   "size": 1330,
+   "codepage": 0,
+   "offset": 1086600
+  },
+  {
+   "type": "STRING",
+   "name": 1664,
+   "lang": 0,
+   "rva": 1598888,
+   "size": 2270,
+   "codepage": 0,
+   "offset": 1084328
+  },
+  {
+   "type": "STRING",
+   "name": 1669,
+   "lang": 0,
+   "rva": 1602496,
+   "size": 1434,
+   "codepage": 0,
+   "offset": 1087936
+  },
+  {
+   "type": "STRING",
+   "name": 1670,
+   "lang": 0,
+   "rva": 1603936,
+   "size": 3228,
+   "codepage": 0,
+   "offset": 1089376
+  },
+  {
+   "type": "STRING",
+   "name": 1671,
+   "lang": 0,
+   "rva": 1607168,
+   "size": 1174,
+   "codepage": 0,
+   "offset": 1092608
+  },
+  {
+   "type": "STRING",
+   "name": 1688,
+   "lang": 0,
+   "rva": 1577080,
+   "size": 468,
+   "codepage": 0,
+   "offset": 1062520
+  },
+  {
+   "type": "STRING",
+   "name": 1689,
+   "lang": 0,
+   "rva": 1577552,
+   "size": 1180,
+   "codepage": 0,
+   "offset": 1062992
+  },
+  {
+   "type": "STRING",
+   "name": 1690,
+   "lang": 0,
+   "rva": 1578736,
+   "size": 1068,
+   "codepage": 0,
+   "offset": 1064176
+  },
+  {
+   "type": "STRING",
+   "name": 1694,
+   "lang": 0,
+   "rva": 1574088,
+   "size": 686,
+   "codepage": 0,
+   "offset": 1059528
+  },
+  {
+   "type": "STRING",
+   "name": 1695,
+   "lang": 0,
+   "rva": 1574776,
+   "size": 2304,
+   "codepage": 0,
+   "offset": 1060216
+  },
+  {
+   "type": "STRING",
+   "name": 1696,
+   "lang": 0,
+   "rva": 1573456,
+   "size": 632,
+   "codepage": 0,
+   "offset": 1058896
+  },
+  {
+   "type": "STRING",
+   "name": 1701,
+   "lang": 0,
+   "rva": 1579808,
+   "size": 3918,
+   "codepage": 0,
+   "offset": 1065248
+  },
+  {
+   "type": "STRING",
+   "name": 1702,
+   "lang": 0,
+   "rva": 1583728,
+   "size": 1944,
+   "codepage": 0,
+   "offset": 1069168
+  },
+  {
+   "type": "STRING",
+   "name": 1719,
+   "lang": 0,
+   "rva": 1614512,
+   "size": 196,
+   "codepage": 0,
+   "offset": 1099952
+  },
+  {
+   "type": "STRING",
+   "name": 1720,
+   "lang": 0,
+   "rva": 1614712,
+   "size": 938,
+   "codepage": 0,
+   "offset": 1100152
+  },
+  {
+   "type": "STRING",
+   "name": 1721,
+   "lang": 0,
+   "rva": 1615656,
+   "size": 1286,
+   "codepage": 0,
+   "offset": 1101096
+  },
+  {
+   "type": "STRING",
+   "name": 1726,
+   "lang": 0,
+   "rva": 1612128,
+   "size": 2378,
+   "codepage": 0,
+   "offset": 1097568
+  },
+  {
+   "type": "STRING",
+   "name": 1727,
+   "lang": 0,
+   "rva": 1610872,
+   "size": 1252,
+   "codepage": 0,
+   "offset": 1096312
+  },
+  {
+   "type": "STRING",
+   "name": 1732,
+   "lang": 0,
+   "rva": 1616944,
+   "size": 3072,
+   "codepage": 0,
+   "offset": 1102384
+  },
+  {
+   "type": "STRING",
+   "name": 1733,
+   "lang": 0,
+   "rva": 1620016,
+   "size": 2356,
+   "codepage": 0,
+   "offset": 1105456
+  },
+  {
+   "type": "STRING",
+   "name": 1734,
+   "lang": 0,
+   "rva": 1622376,
+   "size": 544,
+   "codepage": 0,
+   "offset": 1107816
+  },
+  {
+   "type": "STRING",
+   "name": 1751,
+   "lang": 0,
+   "rva": 1524704,
+   "size": 1080,
+   "codepage": 0,
+   "offset": 1010144
+  },
+  {
+   "type": "STRING",
+   "name": 1752,
+   "lang": 0,
+   "rva": 1525784,
+   "size": 1546,
+   "codepage": 0,
+   "offset": 1011224
+  },
+  {
+   "type": "STRING",
+   "name": 1757,
+   "lang": 0,
+   "rva": 1520984,
+   "size": 1982,
+   "codepage": 0,
+   "offset": 1006424
+  },
+  {
+   "type": "STRING",
+   "name": 1758,
+   "lang": 0,
+   "rva": 1522968,
+   "size": 1732,
+   "codepage": 0,
+   "offset": 1008408
+  },
+  {
+   "type": "STRING",
+   "name": 1763,
+   "lang": 0,
+   "rva": 1527336,
+   "size": 2642,
+   "codepage": 0,
+   "offset": 1012776
+  },
+  {
+   "type": "STRING",
+   "name": 1764,
+   "lang": 0,
+   "rva": 1529984,
+   "size": 2390,
+   "codepage": 0,
+   "offset": 1015424
+  },
+  {
+   "type": "STRING",
+   "name": 1765,
+   "lang": 0,
+   "rva": 1532376,
+   "size": 770,
+   "codepage": 0,
+   "offset": 1017816
+  },
+  {
+   "type": "STRING",
+   "name": 1782,
+   "lang": 0,
+   "rva": 1556720,
+   "size": 870,
+   "codepage": 0,
+   "offset": 1042160
+  },
+  {
+   "type": "STRING",
+   "name": 1783,
+   "lang": 0,
+   "rva": 1557592,
+   "size": 2300,
+   "codepage": 0,
+   "offset": 1043032
+  },
+  {
+   "type": "STRING",
+   "name": 1788,
+   "lang": 0,
+   "rva": 1549024,
+   "size": 1332,
+   "codepage": 0,
+   "offset": 1034464
+  },
+  {
+   "type": "STRING",
+   "name": 1789,
+   "lang": 0,
+   "rva": 1546272,
+   "size": 2752,
+   "codepage": 0,
+   "offset": 1031712
+  },
+  {
+   "type": "STRING",
+   "name": 1794,
+   "lang": 0,
+   "rva": 1550360,
+   "size": 1432,
+   "codepage": 0,
+   "offset": 1035800
+  },
+  {
+   "type": "STRING",
+   "name": 1795,
+   "lang": 0,
+   "rva": 1551792,
+   "size": 3480,
+   "codepage": 0,
+   "offset": 1037232
+  },
+  {
+   "type": "STRING",
+   "name": 1796,
+   "lang": 0,
+   "rva": 1555272,
+   "size": 1442,
+   "codepage": 0,
+   "offset": 1040712
+  },
+  {
+   "type": "STRING",
+   "name": 2001,
+   "lang": 0,
+   "rva": 1631800,
+   "size": 232,
+   "codepage": 0,
+   "offset": 1117240
+  },
+  {
+   "type": "GROUP_ICON",
+   "name": 101,
+   "lang": 0,
+   "rva": 1064840,
+   "size": 20,
+   "codepage": 0,
+   "offset": 550280
+  },
+  {
+   "type": "VERSION",
+   "name": 1,
+   "lang": 0,
+   "rva": 1061712,
+   "size": 912,
+   "codepage": 0,
+   "offset": 547152
+  }
+ ],
+ "relocations": {
+  "basereloc_dir": {
+   "name": "basereloc",
+   "rva": 0,
+   "size": 0
+  },
+  "relocs_stripped": true,
+  "reloc_section": false
+ }
+}
