@@ -533,7 +533,7 @@ def rewrite_one(name, a, consts, rtype="u32"):
                 and len(rest) == len(cal["params"]) and all(t in PLAIN_TYPES for t in cal["params"])
                 and (cal["file"] == current_file[0] or "ctorcls_%08x" % tgt in declared or
                      not any(k + "M_%08x" % tgt in declared for k in ("class_", "ucls_", "newcls_", "newdt_")))):
-            # a direct call of a constructor of config/ctor_names.tsv (no class of its own): `p->M_<addr>::M_<addr>(args)`
+            # a direct call of a constructor of config/ctor_names.txt (no class of its own): `p->M_<addr>::M_<addr>(args)`
             # (its file or another: the callee is exported as that constructor either way; 00461610)
             if "ctorcls_%08x" % tgt not in declared:
                 declared.add("ctorcls_%08x" % tgt)
@@ -811,7 +811,7 @@ def rewrite_new(s, consts):
             continue
         if (cal and cal["conv"] == "THISCALL" and cal["ok"] and cal["file"] == current_file[0] and len(cal["params"]) == len(rest)
                 and cls not in dtor_of_class and all(t in PLAIN_TYPES for t in cal["params"])):
-            # a constructor of this file (config/ctor_names.tsv): its class M_<addr> declared in front, of that size;
+            # a constructor of this file (config/ctor_names.txt): its class M_<addr> declared in front, of that size;
             # the constructor's own head then defines only the function
             if "ctorcls_%08x" % ctor not in declared:
                 declared.add("ctorcls_%08x" % ctor)
@@ -1117,15 +1117,15 @@ def ios_arg(t, x):
 # ---- calls between game functions by the callee's own name ----
 # Each registered function exports M_<addr> (a member f of struct M_<addr> for __thiscall, extern "C" otherwise) with
 # the types of its own header. A caller declares that same name with those types, so the link resolves the call by
-# name. On for the callees in config/call_names.tsv; DECOMP_CALL_NAMES=0: off.
+# name. On for the callees in config/call_names.txt; DECOMP_CALL_NAMES=0: off.
 call_names_on = os.environ.get("DECOMP_CALL_NAMES", "1") == "1"
 def read_addr_set(path):
     return {int(l.split()[0], 16) for l in table(path) if l.strip() and not l.startswith("#")}
 
 
-# callees whose P<T> parameters are plain T* in their export and at the named calls: config/call_rawptr.tsv;
+# callees whose P<T> parameters are plain T* in their export and at the named calls: config/call_rawptr.txt;
 # DECOMP_RAWPTR=1 all, =0 none, =<file> that list
-_rp = os.environ.get("DECOMP_RAWPTR", os.path.join(ROOT, "config/call_rawptr.tsv"))
+_rp = os.environ.get("DECOMP_RAWPTR", os.path.join(ROOT, "config/call_rawptr.txt"))
 raw_ptrs = True if _rp == "1" else (read_addr_set(_rp) if _rp != "0" and os.path.exists(_rp) else set())
 # __thiscall callees exported with another result type than their header's (the one their callers use):
 # config/call_ret.tsv, "addr type" per line; DECOMP_RET=<file> another list
@@ -1135,8 +1135,8 @@ ret_as = dict((int(l.split()[0], 16), l.split()[1]) for l in table(_rt) if l.str
 
 
 # of those, the callees whose P<T> parameter is the incoming T* itself (a reference to it) and not a copy:
-# config/call_rawref.tsv, or DECOMP_RAWREF=<file>
-_rr = os.environ.get("DECOMP_RAWREF", os.path.join(ROOT, "config/call_rawref.tsv"))
+# config/call_rawref.txt, or DECOMP_RAWREF=<file>
+_rr = os.environ.get("DECOMP_RAWREF", os.path.join(ROOT, "config/call_rawref.txt"))
 raw_refs = read_addr_set(_rr) if os.path.exists(_rr) else set()
 
 
@@ -1145,16 +1145,16 @@ def raw_ptr(t, addr):
     on = raw_ptrs is True or addr in raw_ptrs
     m = re.match(r"^P\s*<\s*(\w+)\s*>$", t.strip()) if on else None
     return m.group(1) + "*" if m else None
-# the callees called by name: config/call_names.tsv (those that match with every caller), or DECOMP_CALL_SET=<file>
-_cs = os.environ.get("DECOMP_CALL_SET") or os.path.join(ROOT, "config/call_names.tsv")
+# the callees called by name: config/call_names.txt (those that match with every caller), or DECOMP_CALL_SET=<file>
+_cs = os.environ.get("DECOMP_CALL_SET") or os.path.join(ROOT, "config/call_names.txt")
 call_set = {int(l.split()[0], 16) for l in table(_cs) if l.strip() and not l.startswith("#")} if os.path.exists(_cs) else set()
 # plain (__cdecl, __stdcall) game functions called by name with their own types, C++ linkage as the original's:
-# config/fn_names.tsv, or DECOMP_FN_SET=<file>
-_fs = os.environ.get("DECOMP_FN_SET") or os.path.join(ROOT, "config/fn_names.tsv")
+# config/fn_names.txt, or DECOMP_FN_SET=<file>
+_fs = os.environ.get("DECOMP_FN_SET") or os.path.join(ROOT, "config/fn_names.txt")
 fn_set = {int(l.split()[0], 16) for l in table(_fs) if l.strip() and not l.startswith("#")} if os.path.exists(_fs) else set()
 # __stdcall (and argument-less __cdecl) game functions the callers call as members (call_this, `this` unused): exported
-# as members M_<addr>::f with all their parameters, same code: config/call_members.tsv, or DECOMP_MEMBER_SET=<file>
-_ms = os.environ.get("DECOMP_MEMBER_SET") or os.path.join(ROOT, "config/call_members.tsv")
+# as members M_<addr>::f with all their parameters, same code: config/call_members.txt, or DECOMP_MEMBER_SET=<file>
+_ms = os.environ.get("DECOMP_MEMBER_SET") or os.path.join(ROOT, "config/call_members.txt")
 member_set = {int(l.split()[0], 16) for l in table(_ms) if l.strip() and not l.startswith("#")} if os.path.exists(_ms) else set()
 # classes reconstructed from the exe (a constructor and the destructor storing one vtable): config/classes.tsv,
 # "name dtor ctors virtual"; or DECOMP_CLASSES=<file>. The destructor is exported as that class's (~name), and
@@ -1179,19 +1179,19 @@ def kname(fn):
     """the K_ class an inline constructor function of the file builds: K_<fn>, or the class config/classes.tsv
     names for it when one class has several inline constructors"""
     return inline_class_of.get(fn, "K_" + fn)
-# constructors called by name at `new` (new_object): config/ctor_names.tsv, or DECOMP_CTOR_SET=<file>. A __thiscall
+# constructors called by name at `new` (new_object): config/ctor_names.txt, or DECOMP_CTOR_SET=<file>. A __thiscall
 # function there that ends with `return self;` is exported as the constructor of M_<addr> (that is its result)
-_ct = os.environ.get("DECOMP_CTOR_SET") or os.path.join(ROOT, "config/ctor_names.tsv")
+_ct = os.environ.get("DECOMP_CTOR_SET") or os.path.join(ROOT, "config/ctor_names.txt")
 ctor_set = {int(l.split()[0], 16) for l in table(_ct) if l.strip() and not l.startswith("#")} if os.path.exists(_ct) else set()
 dtor_of_class = dict((c, a) for a, (c, v) in class_of_dtor.items())
-_dt = os.environ.get("DECOMP_DTOR_SET") or os.path.join(ROOT, "config/dtor_names.tsv")
+_dt = os.environ.get("DECOMP_DTOR_SET") or os.path.join(ROOT, "config/dtor_names.txt")
 # __thiscall functions exported as their class's destructor (config/classes.tsv names the class)
 dtor_set = {int(l.split()[0], 16) for l in table(_dt) if l.strip() and not l.startswith("#")} if os.path.exists(_dt) else set()
 dtor_set &= set(class_of_dtor)
 
 
 def class_struct(cls):
-    """the class of a __thiscall destructor (config/dtor_names.tsv) this file defines a function of, declared at the
+    """the class of a __thiscall destructor (config/dtor_names.txt) this file defines a function of, declared at the
     front of the file once: `struct cls { cls(its constructors' types); ~cls(); };` (calls in front of it name it)"""
     fwd, parts = "", []
     if any(kname(f) == cls and v["kind"] == "ctor" for f, v in inline_classes.items()):
@@ -1491,7 +1491,7 @@ def same_file_dtor(cls):
     cs = [c for c, k in class_of_ctor.items() if k == cls]
     if len(cs) > 1:
         # one class, several constructors (0042a110 and 0042a1c0): the one the class is named
-        # after is its DECOMP_CONSTRUCTOR here; the others are __thiscall ones of config/ctor_names.tsv in this file
+        # after is its DECOMP_CONSTRUCTOR here; the others are __thiscall ones of config/ctor_names.txt in this file
         own = [c for c in cs if cls == "M_%08x" % c]
         if not call_names_on or not own or any((callees().get(c) or {}).get("file") != current_file[0] or
                                                callees()[c]["conv"] != "THISCALL" or c not in ctor_set for c in cs if c != own[0]):
@@ -1522,7 +1522,7 @@ def ctor_defined_here(cls):
 
 
 def ctor_named(c):
-    """c is exported as its class's constructor (a DECOMP_CONSTRUCTOR, or a __thiscall one of config/ctor_names.tsv)"""
+    """c is exported as its class's constructor (a DECOMP_CONSTRUCTOR, or a __thiscall one of config/ctor_names.txt)"""
     cal = callees().get(c)
     return bool(cal) and (cal["conv"] == "CONSTRUCTOR" or (cal["conv"] == "THISCALL" and c in ctor_set))
 
@@ -2004,7 +2004,7 @@ def rewrite_stackvars(s):
 
 
 def local_ctor_class(ctor, nargs):
-    """a LocalObject built by the address of a constructor of config/ctor_names.tsv (a __thiscall export
+    """a LocalObject built by the address of a constructor of config/ctor_names.txt (a __thiscall export
     M_<addr>::M_<addr>, no class of config/classes.tsv) and destroyed inline: its class is M_<addr>, with
     the constructor's own parameter types; else None"""
     cal = callees().get(ctor) if call_names_on and ctor in ctor_set and ctor not in class_of_ctor else None
@@ -2099,7 +2099,7 @@ def rewrite_local_objects(s):
         if rest is None:   # a named class: its constructor's own parameter types
             s = s[:m.start()] + "%s %s%s;" % (key, obj, "(%s)" % ", ".join(targs) if targs else "") + body + s[end:]
             continue
-        if key.startswith("M_"):   # a constructor of config/ctor_names.tsv: its arguments already typed
+        if key.startswith("M_"):   # a constructor of config/ctor_names.txt: its arguments already typed
             s = s[:m.start()] + "%s %s%s;" % (key, obj, "(%s)" % ", ".join(rest) if rest else "") + body + s[end:]
             continue
         s = s[:m.start()] + "%s %s%s;" % (key, obj, "(%s)" % ", ".join("(u32)(%s)" % x for x in rest) if rest else "") + body + s[end:]
@@ -3019,14 +3019,14 @@ def prepare(path):
                 body = s[bo + 1:be - 1]
                 rm = re.search(r"return\s+%s\s*;(\s*)$" % n, body)
                 if not rm:
-                    raise ValueError("%08x: a constructor (config/ctor_names.tsv) ends with `return %s;`" % (addr, n))
+                    raise ValueError("%08x: a constructor (config/ctor_names.txt) ends with `return %s;`" % (addr, n))
                 s = s[:bo + 1 + rm.start()] + re.sub(r"[^\n]", " ", rm.group(0)) + s[bo + 1 + rm.end():]
                 # an early `return self;`: a plain `return;` (a constructor's result is `this` on every path; C2534)
                 body = s[bo + 1:be - 1]
                 body = re.sub(r"\breturn\s+%s\s*;" % n, lambda m: "return;" + " " * (len(m.group(0)) - 7), body)
                 s = s[:bo + 1] + body + s[be - 1:]
                 rest, pro = [], ""
-                for p in ps[1:]:   # P<T> parameters of config/call_rawptr.tsv as T* (as callees() gives them)
+                for p in ps[1:]:   # P<T> parameters of config/call_rawptr.txt as T* (as callees() gives them)
                     pt, pn = param_parts(p)
                     raw = raw_ptr(pt, addr)
                     rest.append(("%s %s_r" % (raw, pn) if pn else raw) if raw else p)
@@ -3050,7 +3050,7 @@ def prepare(path):
             elif conv == "THISCALL" and addr in dtor_set:
                 # a destructor of a class of config/classes.tsv: no result, no parameters but `this`
                 if ret_ != "void" or len(ps) != 1:
-                    raise ValueError("%08x: a destructor (config/dtor_names.tsv) returns nothing and takes only this" % addr)
+                    raise ValueError("%08x: a destructor (config/dtor_names.txt) returns nothing and takes only this" % addr)
                 t, n = param_parts(ps[0])
                 cls = class_of_dtor[addr][0]
                 head = "%s%s::~%s() %s{ %s %s = (%s)(u32)this;" % (class_struct(cls), cls, cls, nl, t, n, t)
@@ -3073,8 +3073,8 @@ def prepare(path):
                 if "M_struct_%08x" % addr in declared:   # declared in front already, for a call from this file
                     head = head[head.index("}; ") + 3:]
             else:
-                # P<T> parameters of config/call_rawptr.tsv as T* here too (plain functions), bound by reference
-                # with config/call_rawref.tsv, else copied
+                # P<T> parameters of config/call_rawptr.txt as T* here too (plain functions), bound by reference
+                # with config/call_rawref.txt, else copied
                 rest, pro = [], ""
                 for p in ps:
                     pt, pn = param_parts(p)

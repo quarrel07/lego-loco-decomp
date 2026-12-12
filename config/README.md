@@ -1,7 +1,7 @@
 # config
 
 What the build reads besides the source. Addresses, sizes and names only: no bytes of the game.
-Each `.tsv` file has a header row; addresses are hexadecimal.
+Each `.tsv` file has a header row, and each one-column list (`.txt`) starts with its column's name; addresses are hexadecimal.
 
 ## loco.exe
 
@@ -15,9 +15,9 @@ Each `.tsv` file has a header row; addresses are hexadecimal.
 | `head_symbols.tsv` | per source file, the number of unused names declared at its top, standing for the declarations of the original's headers in front of the file's code (they change the compiler's register choices; INFERRED.md) |
 | `address_names.tsv` | functions whose constants stay plain numbers instead of named addresses (`fixed`) |
 | `classes.tsv` | the classes rebuilt from the exe: destructor, constructors, whether the destructor is virtual |
-| `call_names.tsv`, `fn_names.tsv`, `call_members.tsv` | functions the code calls by name with their own types (as plain functions, or as members of their class) |
-| `ctor_names.tsv`, `dtor_names.tsv` | constructors and destructors called by name |
-| `call_rawptr.tsv`, `call_rawref.tsv`, `call_ret.tsv` | how some of those are declared: plain pointer parameters, parameters passed on unchanged, another result type |
+| `call_names.txt`, `fn_names.txt`, `call_members.txt` | functions the code calls by name with their own types (as plain functions, or as members of their class) |
+| `ctor_names.txt`, `dtor_names.txt` | constructors and destructors called by name |
+| `call_rawptr.txt`, `call_rawref.txt`, `call_ret.tsv` | how some of those are declared: plain pointer parameters, parameters passed on unchanged, another result type |
 | `library_names.tsv` | library functions the game calls, by their real names in Visual C++ 5.0's libraries, with the evidence |
 | `library_data.tsv` | library variables the game reads, by their real names, with the evidence |
 | `whole_data.tsv` | where the game's part of each data section starts and ends (rows named by section), and names the C runtime uses that the game's objects define first (rows `name`) |
