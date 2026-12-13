@@ -1,9 +1,8 @@
 // obj26_00422ec0: object 26 of the game code, functions 00422ec0..00424ad0; where it starts: guess (config/files.tsv)
-#include "decomp/decomp.h"
+#include "game/functions.h"
 // DECOMP_SYMBOLS 63: STAND-IN, the names the original's headers declared in front of this object's code (it matches together with the 17 names an earlier source file carries in front of the list templates and the 40 in front of 004238c0)
 #include <stdlib.h>
 
-#ifndef __clang__
 // The pointer containers as the original's source wrote them (Visual C++ 5.0 only): a class template per
 // container, instantiated per record class. VC5 emits an instance's members and its ??_G at the end of each object
 // that builds one (LINK keeps the first: 00410510's, 00412140 .. 004125c0 for the 10Ch-byte record). The record classes of that list
@@ -321,13 +320,12 @@ template <class T, u32 N> bool SortedListT<T, N>::IsUnsorted() {
     }
     return cmp < 0;
 }
-#endif
 // 00422ec0 Wanderer_Construct.
 // rand() (00466150) between lo and hi, either way round (a macro in the original: its
 // arguments are read again where they're used).
 #define WANDER_RANDOM_BETWEEN(lo, hi) \
-    ((lo) <= (hi) ? ((s32)((u32)((hi) - (lo)) + 1) == 0 ? (lo) : (lo) + (s32)rt_call(0x00466150) % (s32)((u32)((hi) - (lo)) + 1)) \
-                  : ((lo) - (hi) + 1 == 0 ? (hi) : (s32)rt_call(0x00466150) % ((lo) - (hi) + 1) + (hi)))
+    ((lo) <= (hi) ? ((s32)((u32)((hi) - (lo)) + 1) == 0 ? (lo) : (lo) + (s32)(crt_rand()) % (s32)((u32)((hi) - (lo)) + 1)) \
+                  : ((lo) - (hi) + 1 == 0 ? (hi) : (s32)(crt_rand()) % ((lo) - (hi) + 1) + (hi)))
 struct WanderFrame {  // 18h bytes per frame
     s16 a;  // +0
     s16 b;  // +2
@@ -384,12 +382,12 @@ struct Wanderer {
 // sprite has one.
 // DECOMP_SYMBOLS 54: STAND-IN, register choices of 00422ec0 in this file (with the address names)
 // DECOMP_SYMBOLS 2: STAND-IN, register choices of 00422ec0 in this file (with the literals)
-static P<Wanderer> Wanderer_Construct(P<Wanderer> self, u32 param, s16 id, s8 side, s32 to_x, s32 to_y) {
-    base_ctor(0x00405790, self, param, id, 0u, 0u);
+P<Wanderer> Wanderer_Construct(P<Wanderer> self, u32 param, s16 id, s8 side, s32 to_x, s32 to_y) {
+    base_ctor(Obj477488_Construct, self, param, id, 0u, 0u);
     *P<u32>(self) = 0x00477a90;
     self->badge = 0;
     self->style = 1;
-    self->side = (s8)rt_call(0x00467710, (s32)side);
+    self->side = (s8)(crt_toupper((s32)side));
     self->to_x = to_x;
     self->to_y = to_y;
     self->id = (s16)id;
@@ -397,51 +395,51 @@ static P<Wanderer> Wanderer_Construct(P<Wanderer> self, u32 param, s16 id, s8 si
         P<WanderFrame> f = &self->sprite.p->frames[self->frame];
         if (f->a == f->b) self->f58 = f->delay + G<s32>(0x004a99b4);
         if (self->sprite.p->type == 8) self->style = self->sprite.p->style;
-        else self->style = (s32)rt_call(0x00466150) % 3 + 1;
+        else self->style = (s32)(crt_rand()) % 3 + 1;
         // DECOMP_SYMBOLS 1650: STAND-IN: sets the sort keys of the two map-size globals below so
         // `sub eax,G; lea edx,[eax+lo+1]` keeps the original's term order; matches only at 1648-1654 (and ~2100)
         // DECOMP_EXTERN s32 0x004aad10: declared here so the map height sorts after the temporaries (ORDER)
         // DECOMP_EXTERN s32 0x004aad0c: declared here so the map width sorts after the temporaries (ORDER)
         switch (self->side) {
         case 0x43:
-            call_this(0x00405c00, self, G<s32>(0x004aad34) - self->sprite.p->hot_x, G<s32>(0x004aad38) - self->sprite.p->hot_y);
+            Obj_MoveTo(self, G<s32>(0x004aad34) - self->sprite.p->hot_x, G<s32>(0x004aad38) - self->sprite.p->hot_y);
             break;
         case 0x52:
-            call_this(0x00405c00, self, WANDER_RANDOM_BETWEEN(self->sprite.p->hot_x, G<s32>(0x004aad0c)) - self->sprite.p->hot_x,
+            Obj_MoveTo(self, WANDER_RANDOM_BETWEEN(self->sprite.p->hot_x, G<s32>(0x004aad0c)) - self->sprite.p->hot_x,
                       WANDER_RANDOM_BETWEEN(self->sprite.p->hot_y, G<s32>(0x004aad10) - self->sprite.p->h) - self->sprite.p->hot_y);
             break;
         case 0x50:
             if (to_y < 0)
-                call_this(0x00405c00, self, G<s32>(0x004aad0c),
+                Obj_MoveTo(self, G<s32>(0x004aad0c),
                           WANDER_RANDOM_BETWEEN(self->sprite.p->hot_y, G<s32>(0x004aad10) - self->sprite.p->h) - self->sprite.p->hot_y);
             else
-                call_this(0x00405c00, self, G<s32>(0x004aad0c), self->sprite.p->hot_y + to_y);
+                Obj_MoveTo(self, G<s32>(0x004aad0c), self->sprite.p->hot_y + to_y);
             if (to_x == -1) self->to_x = WANDER_RANDOM_BETWEEN(0, G<s32>(0x004aad0c));
             break;
         case 0x53:
             if (to_y < 0)
-                call_this(0x00405c00, self, -(s32)self->sprite.p->w,
+                Obj_MoveTo(self, -(s32)self->sprite.p->w,
                           WANDER_RANDOM_BETWEEN(self->sprite.p->hot_y, G<s32>(0x004aad10) - self->sprite.p->h) - self->sprite.p->hot_y);
             else
-                call_this(0x00405c00, self, -(s32)self->sprite.p->w, to_y - self->sprite.p->hot_y);
+                Obj_MoveTo(self, -(s32)self->sprite.p->w, to_y - self->sprite.p->hot_y);
             if (to_x == -1) self->to_x = WANDER_RANDOM_BETWEEN(0, G<s32>(0x004aad0c));
             break;
         case 0x55:
             self->style = 1;
             if (to_x < 0)
-                call_this(0x00405c00, self, WANDER_RANDOM_BETWEEN(-self->sprite.p->hot_x, G<s32>(0x004aad0c) + self->sprite.p->hot_x), G<s32>(0x004aad10));
+                Obj_MoveTo(self, WANDER_RANDOM_BETWEEN(-self->sprite.p->hot_x, G<s32>(0x004aad0c) + self->sprite.p->hot_x), G<s32>(0x004aad10));
             else
-                call_this(0x00405c00, self, to_x - self->sprite.p->hot_y, to_y - self->sprite.p->hot_y);
+                Obj_MoveTo(self, to_x - self->sprite.p->hot_y, to_y - self->sprite.p->hot_y);
             break;
         case 0x44:
             self->style = 1;
             if (to_x < 0)
-                call_this(0x00405c00, self, WANDER_RANDOM_BETWEEN(-self->sprite.p->hot_x, G<s32>(0x004aad0c) + self->sprite.p->hot_x), 0);
+                Obj_MoveTo(self, WANDER_RANDOM_BETWEEN(-self->sprite.p->hot_x, G<s32>(0x004aad0c) + self->sprite.p->hot_x), 0);
             else
-                call_this(0x00405c00, self, to_x - self->sprite.p->hot_y, to_y - self->sprite.p->hot_y);
+                Obj_MoveTo(self, to_x - self->sprite.p->hot_y, to_y - self->sprite.p->hot_y);
             break;
         case 0x57:
-            call_this(0x00405c00, self, to_x - self->sprite.p->hot_x, to_y - self->sprite.p->hot_y);
+            Obj_MoveTo(self, to_x - self->sprite.p->hot_x, to_y - self->sprite.p->hot_y);
             break;
         }
         P<WanderSprite> spr = self->sprite;
@@ -451,10 +449,10 @@ static P<Wanderer> Wanderer_Construct(P<Wanderer> self, u32 param, s16 id, s8 si
                 self->badge_dy = spr->f3c;
             } else {
                 self->badge_dx = spr->f38;
-                self->badge_dy = (s32)rt_call(0x00466150) % 0x1f + 0x28;
+                self->badge_dy = (s32)(crt_rand()) % 0x1f + 0x28;
             }
             s32* pdx = &self->badge_dx;  // through a pointer: dx is loaded after the dy store, as in the original
-            self->badge = call_this(0x00423c50, 0x004fd220u, self->sprite.p->count, (s16)self->id, self->x + *pdx, self->y + self->badge_dy);
+            self->badge = (u32)Spawner_Make(0x004fd220u, self->sprite.p->count, (s16)self->id, self->x + *pdx, self->y + self->badge_dy);
         }
     }
     return self;
@@ -463,20 +461,20 @@ DECOMP_CONSTRUCTOR(0x00422ec0, Wanderer_Construct);
 
 // 004234e0: scalar deleting destructor around 00423500.
 // DECOMP_COMPILER_MADE M_00422ec0: VC5 makes this deleting destructor itself (with the class's vtable), as the original's compiler did; this text is for compilers that don't make it themselves
-static u32 Obj423500_Delete(P<u8> self, u32 flags) {
-    call_this(0x00423500, self);
-    if (flags & 1) rt_call(0x00465cd0, self);
+u32 Obj423500_Delete(P<u8> self, u32 flags) {
+    Obj477a90_Destroy(self);
+    if (flags & 1) crt_delete(self);
     return self;
 }
 DECOMP_THISCALL(0x004234e0, Obj423500_Delete);
 
 // 00423500: destructor of the class with vtable 00477A90: hands the object at +98h (when
 // there is one) to 00423d20 of the global 004FD220, then destroys its base class (00405870).
-static void Obj477a90_Destroy(P<u8> self) {
+void Obj477a90_Destroy(P<u8> self) {
     *P<u32>(self) = 0x00477a90;
     u32 held = *P<u32>(self + 0x98);
-    if (held != 0) call_this(0x00423d20, 0x004fd220u, held);
-    base_dtor(0x00405870, self);
+    if (held != 0) List_RemoveItem(0x004fd220u, held);
+    base_dtor(Holder_Destroy, self);
 }
 DECOMP_DESTRUCTOR(0x00423500, Obj477a90_Destroy);
 
@@ -537,7 +535,7 @@ struct Lift {
 // along (slot 0Ch). The turn arms write `dir = ..; target = 0;` in both paths and jump to the shared update: VC5
 // merges the two copies after allocation (tail merge), but both target stores count as uses of the zero, which
 // then keeps EBX as the original.
-static u8 Lift_Step(P<Lift> self) {
+u8 Lift_Step(P<Lift> self) {
     u8 stopped = 0;
     switch (self->dir) {
     case 'D':
@@ -607,7 +605,7 @@ static u8 Lift_Step(P<Lift> self) {
         break;
     default:
         if (self->tick < self->def->seqs[self->seq].last || self->def->seqs[self->seq].next != -1 ||
-            self->count >= G<s32>(0x004a99b4) || (self->link != 0 && !call_this<u8>(0x0040eeb0, self->link))) {
+            self->count >= G<s32>(0x004a99b4) || (self->link != 0 && !(u8)Obj_IsUsable(self->link))) {
             call_virtual(self, 0x28);
             break;
         }
@@ -622,23 +620,23 @@ static u8 Lift_Step(P<Lift> self) {
 DECOMP_THISCALL(0x00423560, Lift_Step);
 
 // 00423840: when the part at +98 exists, calls its virtual slot 1Ch with arg; then 00405a20(arg).
-static void Obj_ForwardSlot1C(P<u8> self, u32 arg) {
+void Obj_ForwardSlot1C(P<u8> self, u32 arg) {
     if (*P<u32>(self + 0x98)) call_virtual(*P<u32>(self + 0x98), 0x1c, arg);
-    call_this(0x00405a20, self, arg);
+    Obj_ReleaseChildThen(self, arg);
 }
 DECOMP_THISCALL(0x00423840, Obj_ForwardSlot1C);
 
 // 00423870: when the part at +98 exists, calls its virtual slot 28h; then 00405c40.
-static void Obj_ForwardSlot28(P<u8> self) {
+void Obj_ForwardSlot28(P<u8> self) {
     if (*P<u32>(self + 0x98)) call_virtual(*P<u32>(self + 0x98), 0x28);
-    call_this(0x00405c40, self);
+    Sprite_AnimateStep(self);
 }
 DECOMP_THISCALL(0x00423870, Obj_ForwardSlot28);
 
 // 00423890: when the part at +98 exists, calls its virtual slot 24h with arg; then 004061b0(arg).
-static void Obj_ForwardSlot24(P<u8> self, u32 arg) {
+void Obj_ForwardSlot24(P<u8> self, u32 arg) {
     if (*P<u32>(self + 0x98)) call_virtual(*P<u32>(self + 0x98), 0x24, arg);
-    call_this(0x004061b0, self, arg);
+    Obj_SetShown(self, arg);
 }
 DECOMP_THISCALL(0x00423890, Obj_ForwardSlot24);
 
@@ -649,7 +647,7 @@ static P<u8> List477b78_Construct(P<u8> self, u32 n) {
     *P<u32>(self) = 0x00477bd0;
     *P<u32>(self + 8) = 0;
     *P<u32>(self + 4) = 0;
-    call_this(0x00435d10, self, n);
+    PtrList_Resize(self, n);
     *P<u32>(self + 0xc) = 0;
     *P<u32>(self) = 0x00477b78;
     *P<u32>(self + 0x10) = 0;
@@ -661,7 +659,7 @@ static P<u8> List477ae8_Construct(P<u8> self, u32 n) {
     *P<u32>(self) = 0x00477b40;
     *P<u32>(self + 8) = 0;
     *P<u32>(self + 4) = 0;
-    call_this(0x00435d10, self, n);
+    PtrList_Resize(self, n);
     *P<u32>(self + 0xc) = 0;
     *P<u32>(self) = 0x00477ae8;
     *P<u32>(self + 0x10) = 0;
@@ -675,7 +673,7 @@ static P<u8> List477ae8_ConstructAlloc(P<u8> self) {
     *P<u32>(self) = 0x00477b40;
     *P<u32>(self + 8) = 0;
     *P<u32>(self + 4) = 0;
-    u32 data = rt_call(0x00465ce0, 0x190u);
+    u32 data = crt_new(0x190u);
     *P<u32>(self + 4) = data;
     mem_set(data, 0, 0x190);
     if (*P<u32>(self + 4) != 0) {
@@ -696,7 +694,7 @@ static P<u8> List477ae8_ConstructAlloc(P<u8> self) {
 // built inline (+4 and +1Ch of 100 entries, +34h allocated in place), then the last list's
 // virtual slot 4Ch called (0xC, -4).
 // DECOMP_SYMBOLS 40: STAND-IN, register choices of 00422ec0 and the list members 00424290, 004243c0, 00424790, 00424960 in this file (names in front of the list's owner, after the 17 that an earlier source file carries in front of the list templates' first use: 57 in all; only 40 of 38-42 matches, and 57 of 0-100 on the first line)
-static P<u8> Obj477ad0_Construct(P<u8> self) {
+P<u8> Obj477ad0_Construct(P<u8> self) {
     member_ctor(List477b78_Construct, self + 4, 0x64u);
     member_ctor(List477ae8_Construct, self + 0x1c, 0x64u);
     member_ctor(List477ae8_ConstructAlloc, self + 0x34);
@@ -708,9 +706,9 @@ DECOMP_CONSTRUCTOR(0x004238c0, Obj477ad0_Construct);
 
 // 004239c0: scalar deleting destructor around 004239e0.
 // DECOMP_COMPILER_MADE M_004238c0: VC5 makes this deleting destructor itself (with the class's vtable), as the original's compiler did; this text is for compilers that don't make it themselves
-static u32 Obj4239e0_Delete(P<u8> self, u32 flags) {
-    call_this(0x004239e0, self);
-    if (flags & 1) rt_call(0x00465cd0, self);
+u32 Obj4239e0_Delete(P<u8> self, u32 flags) {
+    Obj477ad0_Destroy(self);
+    if (flags & 1) crt_delete(self);
     return self;
 }
 DECOMP_THISCALL(0x004239c0, Obj4239e0_Delete);
@@ -724,14 +722,14 @@ static void Buffer477b40_Destroy(P<u8> self) {
     *P<u32>(self) = 0x00477b40;
     u32 data = *P<u32>(self + 4);
     *P<u32>(self + 8) = 0;
-    if (data != 0) rt_call(0x00465cd0, data);
+    if (data != 0) crt_delete(data);
     *P<u32>(self + 4) = 0;
 }
 static void Buffer477bd0_Destroy(P<u8> self) {
     *P<u32>(self) = 0x00477bd0;
     u32 data = *P<u32>(self + 4);
     *P<u32>(self + 8) = 0;
-    if (data != 0) rt_call(0x00465cd0, data);
+    if (data != 0) crt_delete(data);
     *P<u32>(self + 4) = 0;
 }
 
@@ -752,7 +750,7 @@ static void List477ae8_Destroy(P<u8> self) {
 
 // 004239e0: destructor of the class with vtable 00477ad0: its three list members (+34h, +1Ch,
 // +4), each destroyed inline.
-static void Obj477ad0_Destroy(P<u8> self) {
+void Obj477ad0_Destroy(P<u8> self) {
     *P<u32>(self) = 0x00477ad0;
     member_dtor(List477ae8_Destroy, self + 0x34);
     member_dtor(List477ae8_Destroy, self + 0x1c);
@@ -761,7 +759,7 @@ static void Obj477ad0_Destroy(P<u8> self) {
 DECOMP_DESTRUCTOR(0x004239e0, Obj477ad0_Destroy);
 
 // 00423a90: calls virtual slot 18h on the parts at +1C, +34 and +04.
-static void Obj_ReleaseParts3(P<u8> self) {
+void Obj_ReleaseParts3(P<u8> self) {
     call_virtual(self + 0x1c, 0x18);
     call_virtual(self + 0x34, 0x18);
     call_virtual(self + 4, 0x18);
@@ -786,15 +784,15 @@ struct PictureRec {
 // goes into the list at +34h (`front`) or +1Ch (slot 34h); any other is deleted. Returns the item
 // or 0. Matched with one shared `return item;`: the delete arm sets item to 0 and falls to it
 // (separate returns per arm let the `new` result carry the returns in ESI).
-static u32 Scene_AddItem(P<u8> self, u32 id, s16 a, s8 b, u32 c, u32 d, u8 front) {
+u32 Scene_AddItem(P<u8> self, u32 id, s16 a, s8 b, u32 c, u32 d, u8 front) {
     if (!((double)*P<u8>(G<u32>(0x004aa4a0) + 0x14) <= G<double>(0x00481170) || id == 0x3861)) return 0;
-    P<PictureRec> pic = call_this(0x00446ea0, 0x004855e8u, id);
+    P<PictureRec> pic = Text_GetByPointer(0x004855e8u, id);
     if (!pic || pic->used >= pic->most) return 0;
-    P<PictureRec> prev = call_this(0x00446ea0, 0x004855e8u, pic->prev);
+    P<PictureRec> prev = Text_GetByPointer(0x004855e8u, pic->prev);
     if (pic->prev != 0xffffffff && (!prev || !prev->used)) return 0;
-    P<PictureRec> next = call_this(0x00446ea0, 0x004855e8u, pic->next);
+    P<PictureRec> next = Text_GetByPointer(0x004855e8u, pic->next);
     if (next && next->used > 0u) return 0;
-    u32 item = new_object(0xa4, 0x00422ec0, id, a, b, c, d);
+    u32 item = new_object(0xa4, Wanderer_Construct, id, a, b, c, d);
     if (item && *P<u8>(item + 0x18) == 1) {
         if (front) call_virtual(self + 0x34, 0x34, item);
         else call_virtual(self + 0x1c, 0x34, item);
@@ -811,8 +809,8 @@ DECOMP_THISCALL(0x00423ab0, Scene_AddItem);
 // otherwise deletes it (slot 0 with 1). Returns the object, or 0.
 struct Spawned { u32 vtbl; u8 pad0[0x18 - 4]; u8 ok; u8 pad1[0x2c - 0x19]; u32 flags; };
 struct Spawner { u32 vtbl; u32 sink; };
-static P<Spawned> Spawner_Make(P<Spawner> self, u32 a, s16 b, u32 c, u32 d) {
-    P<Spawned> obj = (P<Spawned>)new_object(0x88, 0x00405790, a, (s16)b, 0u, 0u);
+P<Spawned> Spawner_Make(P<Spawner> self, u32 a, s16 b, u32 c, u32 d) {
+    P<Spawned> obj = (P<Spawned>)new_object(0x88, Obj477488_Construct, a, (s16)b, 0u, 0u);
     if (obj != 0 && obj->ok == 1) {
         call_virtual(obj, 0xc, c, d);
         obj->flags = obj->flags | 2;
@@ -826,14 +824,14 @@ static P<Spawned> Spawner_Make(P<Spawner> self, u32 a, s16 b, u32 c, u32 d) {
 DECOMP_THISCALL(0x00423c50, Spawner_Make);
 
 // 00423d00: calls virtual slot 18h on the parts at +1C and +34.
-static void Obj_ReleaseParts2(P<u8> self) {
+void Obj_ReleaseParts2(P<u8> self) {
     call_virtual(self + 0x1c, 0x18);
     call_virtual(self + 0x34, 0x18);
 }
 DECOMP_THISCALL(0x00423d00, Obj_ReleaseParts2);
 
 // 00423d20: finds the pointer in the list at +04 (virtual slot 20h item, 2Ch count) and removes it through slot 10h.
-static void List_RemoveItem(P<u8> self, u32 item) {
+void List_RemoveItem(P<u8> self, u32 item) {
     P<u8> list = self + 4;
     for (u32 i = 0; i < call_virtual(list, 0x2c); i++) {
         if (call_virtual(list, 0x20, i) == item) {
@@ -846,14 +844,14 @@ DECOMP_THISCALL(0x00423d20, List_RemoveItem);
 
 // 00423d70: walks the two lists at +34h and +1Ch (count slot 2Ch, get slot 20h, remove slot
 // 10h): each entry for which 00423560 answers 1 is removed (the index still advances).
-static void Owner_PurgeLists(P<u8> self) {
+void Owner_PurgeLists(P<u8> self) {
     u32 list = self + 0x34;
     u32 i = 0;
     if (call_virtual(list, 0x2c) > 0u) {
         do {
             u32 item = call_virtual(list, 0x20, i);
             if (item != 0) {
-                if (call_this<u8>(0x00423560, item) == true) call_virtual(list, 0x10, i);
+                if (Lift_Step(item) == true) call_virtual(list, 0x10, i);
             }
             i++;
         } while (i < call_virtual(list, 0x2c));
@@ -864,7 +862,7 @@ static void Owner_PurgeLists(P<u8> self) {
         do {
             u32 item = call_virtual(list, 0x20, i);
             if (item != 0) {
-                if (call_this<u8>(0x00423560, item) == true) call_virtual(list, 0x10, i);
+                if (Lift_Step(item) == true) call_virtual(list, 0x10, i);
             }
             i++;
         } while (i < call_virtual(list, 0x2c));
@@ -885,17 +883,17 @@ static void DrawListItems(u32 list, Rect r, u8 extra) {
             call_virtual(item, 0x2c, r, (u8)extra, *P<u32>(item + 0x2c));
     }
 }
-static void Panel_DrawList1(P<u8> self, Rect r, u8 extra) { DrawListItems(self + 0x04, r, extra); }
+void Panel_DrawList1(P<u8> self, Rect r, u8 extra) { DrawListItems(self + 0x04, r, extra); }
 DECOMP_THISCALL(0x00423e00, Panel_DrawList1);
-static void Panel_DrawList2(P<u8> self, Rect r, u8 extra) { DrawListItems(self + 0x1c, r, extra); }
+void Panel_DrawList2(P<u8> self, Rect r, u8 extra) { DrawListItems(self + 0x1c, r, extra); }
 DECOMP_THISCALL(0x00423e80, Panel_DrawList2);
-static void Panel_DrawList3(P<u8> self, Rect r, u8 extra) { DrawListItems(self + 0x34, r, extra); }
+void Panel_DrawList3(P<u8> self, Rect r, u8 extra) { DrawListItems(self + 0x34, r, extra); }
 DECOMP_THISCALL(0x00423f00, Panel_DrawList3);
 
 
 // 00423f80: calls virtual slot 24h with arg on every item of the lists at +34 and then +1C (each list: slot 20h
 // item, slot 2Ch count; null items skipped).
-static void Parts_NotifyAll(P<u8> self, u32 arg) {
+void Parts_NotifyAll(P<u8> self, u32 arg) {
     P<u8> list = self + 0x34;
     for (u32 i = 0; i < call_virtual(list, 0x2c); i++) {
         u32 item = call_virtual(list, 0x20, i);
@@ -911,22 +909,22 @@ DECOMP_THISCALL(0x00423f80, Parts_NotifyAll);
 
 // 00424000: the value at offset 0Ch (the size of a pointer list, see 00424530).
 // DECOMP_TEMPLATE_MEMBER ?Size@?$PtrListT@UM_004580a0@@$09@@UAEIXZ: VC5 makes this function as the container template instance's member (the template in this file); this text is for compilers that don't make it themselves
-static u32 Obj_Field0C(P<u32> self) { return self[3]; }
+u32 Obj_Field0C(P<u32> self) { return self[3]; }
 DECOMP_THISCALL(0x00424000, Obj_Field0C);
 
 // 00424010: the value at offset 08.
 // DECOMP_TEMPLATE_MEMBER ?Size@?$PtrArrayT@UM_004580a0@@$09@@UAEIXZ: VC5 makes this function as the container template instance's member (the template in this file); this text is for compilers that don't make it themselves
-static u32 Obj_Field08(P<u32> self) { return self[2]; }
+u32 Obj_Field08(P<u32> self) { return self[2]; }
 DECOMP_THISCALL(0x00424010, Obj_Field08);
 
 // 00424020: calls virtual slot 0 with 0 (the deleting destructor with the flag clear).
 // DECOMP_TEMPLATE_MEMBER ?Clear@?$PtrArrayT@UM_004580a0@@$09@@UAEXXZ: VC5 makes this function as the container template instance's member (the template in this file); this text is for compilers that don't make it themselves
-static u32 Obj_CallSlot0(P<u8> self) { return call_virtual(self, 0, 0u); }
+u32 Obj_CallSlot0(P<u8> self) { return call_virtual(self, 0, 0u); }
 DECOMP_THISCALL(0x00424020, Obj_CallSlot0);
 
 // 00424030: forwards to the object's virtual method 1Ch.
 // DECOMP_TEMPLATE_MEMBER ?Get@?$PtrArrayT@UM_004580a0@@$09@@UAEII@Z: VC5 makes this function as the container template instance's member (the template in this file); this text is for compilers that don't make it themselves
-static u32 Obj_Forward1C(P<u32> self, u32 arg) { return call_virtual(self, 0x1c, arg); }
+u32 Obj_Forward1C(P<u32> self, u32 arg) { return call_virtual(self, 0x1c, arg); }
 DECOMP_THISCALL(0x00424030, Obj_Forward1C);
 
 struct Quad { u32 a, b, c, d; };
@@ -955,8 +953,8 @@ struct Record88 {  // 88h bytes; vtable 00477488 (00477820 for a moment while it
 // 00424040: hands a copy (88h bytes, made field by field) of the record `rec` to this object's
 // virtual 28h together with `key`; with no memory it hands 0.
 // DECOMP_TEMPLATE_MEMBER ?AddCopy@?$PtrArrayT@UM_00405790@@$09@@UAEXIPAX@Z: VC5 makes this function as the container template instance's member (the template in this file); this text is for compilers that don't make it themselves
-static void Records_AddCopy(P<u8> self, u32 key, P<Record88> rec) {
-    P<Record88> copy = (P<Record88>)rt_call(0x00465ce0, 0x88u);
+void Records_AddCopy(P<u8> self, u32 key, P<Record88> rec) {
+    P<Record88> copy = (P<Record88>)(crt_new(0x88u));
     u32 arg;
     if (copy != 0) {
         copy->f04 = rec->f04;
@@ -999,7 +997,7 @@ DECOMP_THISCALL(0x00424040, Records_AddCopy);
 // the old entry is deleted (slot 0 of its table, argument 1). Returns the stored item.
 // DECOMP_FUNCS 1: STAND-IN, the function this file compiled here before VC5 made it as a template member
 // DECOMP_TEMPLATE_MEMBER ?Set@?$PtrArrayT@UM_00405790@@$09@@UAEIII@Z: VC5 makes this function as the container template instance's member (the template in this file); this text is for compilers that don't make it themselves
-static u32 Table_SetSlot(P<u8> self, u32 index, u32 item) {
+u32 Table_SetSlot(P<u8> self, u32 index, u32 item) {
     if (index >= *P<u32>(self + 8)) {
         call_virtual(self, 0, 1 - (s32)((double)(u64)index * -1.1));
     }
@@ -1017,13 +1015,13 @@ DECOMP_THISCALL(0x00424170, Table_SetSlot);
 // virtual slot 1Ch, closes the gap with a memmove (00466ea0), clears the last slot and decrements the count.
 // Returns the removed item (0 when there was none).
 // DECOMP_TEMPLATE_MEMBER ?Remove@?$PtrListT@UM_004580a0@@$09@@UAEII@Z: VC5 makes this function as the container template instance's member (the template in this file); this text is for compilers that don't make it themselves
-static u32 PtrList_RemoveAt(P<u8> self, u32 i) {
+u32 PtrList_RemoveAt(P<u8> self, u32 i) {
     u32 item = call_virtual(self, 0x1c, i);
     if (item) {
         if (i < *P<u32>(self + 0xc) - 1) {
             u32 next = i + 1;
             P<u32> items = *P<u32>(self + 4);
-            rt_call(0x00466ea0, (u32)(items + i), (u32)(items + next), (*P<u32>(self + 0xc) - next) * 4);
+            crt_memmove((u32)(items + i), (u32)(items + next), (*P<u32>(self + 0xc) - next) * 4);
         }
         P<u32> items2 = *P<u32>(self + 4);
         items2[*P<u32>(self + 0xc) - 1] = 0;
@@ -1035,14 +1033,14 @@ DECOMP_THISCALL(0x004241e0, PtrList_RemoveAt);
 
 // 00424250: while the count at +0C is not zero, calls virtual slot 0Ch with count - 1.
 // DECOMP_TEMPLATE_MEMBER ?ClearAll@?$PtrListT@UM_004580a0@@$09@@UAEXXZ: VC5 makes this function as the container template instance's member (the template in this file); this text is for compilers that don't make it themselves
-static void List_ClearViaSlot0C(P<u8> self) {
+void List_ClearViaSlot0C(P<u8> self) {
     while (*P<u32>(self + 0xc)) call_virtual(self, 0xc, *P<u32>(self + 0xc) - 1);
 }
 DECOMP_THISCALL(0x00424250, List_ClearViaSlot0C);
 
 // 00424270: the same through virtual slot 10h.
 // DECOMP_TEMPLATE_MEMBER ?DeleteAll@?$PtrListT@UM_004580a0@@$09@@UAEXXZ: VC5 makes this function as the container template instance's member (the template in this file); this text is for compilers that don't make it themselves
-static void List_ClearViaSlot10(P<u8> self) {
+void List_ClearViaSlot10(P<u8> self) {
     while (*P<u32>(self + 0xc)) call_virtual(self, 0x10, *P<u32>(self + 0xc) - 1);
 }
 DECOMP_THISCALL(0x00424270, List_ClearViaSlot10);
@@ -1057,7 +1055,7 @@ struct PtrListS {
 // count; grows through virtual slot 0 when i is past the capacity; deletes the old item (virtual slot 0 with 1),
 // stores the new one and returns it.
 // DECOMP_TEMPLATE_MEMBER ?Set@?$SortedListT@UM_00405790@@$09@@UAEIII@Z: VC5 makes this function as the container template instance's member (the template in this file); this text is for compilers that don't make it themselves
-static u32 PtrList_SetAt(P<PtrListS> self, u32 i, u32 value) {
+u32 PtrList_SetAt(P<PtrListS> self, u32 i, u32 value) {
     if (i > self->count) return 0;
     if (i >= self->capacity) call_virtual(self, 0, 1 - (s32)((double)i * -1.1));
     if (P<u32>(self->items)[i]) {
@@ -1081,7 +1079,7 @@ struct PtrTable {
 // (slot 0 with ftol(count * 00477c10)) when full, moves the tail up one entry (00466ea0 =
 // memmove), clears the gap, stores through slot 28h and counts it. Returns index.
 // DECOMP_TEMPLATE_MEMBER ?Insert@?$SortedListT@UM_00405790@@$09@@UAEHII@Z: VC5 makes this function as the container template instance's member (the template in this file); this text is for compilers that don't make it themselves
-static u32 PtrTable_Insert(P<PtrTable> self, u32 index, u32 item) {
+u32 PtrTable_Insert(P<PtrTable> self, u32 index, u32 item) {
     u32 count = self->count;
     if (index > count) return 0xffffffff;
     if (count + 1 > self->capacity) {
@@ -1089,7 +1087,7 @@ static u32 PtrTable_Insert(P<PtrTable> self, u32 index, u32 item) {
     }
     if (index != self->count) {
         P<u32> items = self->items;
-        rt_call(0x00466ea0, (u32)(items + (index + 1)), (u32)(items + index), (self->count - index) * 4);
+        crt_memmove((u32)(items + (index + 1)), (u32)(items + index), (self->count - index) * 4);
         self->items[index] = 0;
     }
     call_virtual(self, 0x28, index, item);
@@ -1109,7 +1107,7 @@ struct Sorter {
 // signed and -1 an unsigned 16-bit value, otherwise that many bytes); records with
 // equal keys keep their order (a - b).
 // DECOMP_TEMPLATE_MEMBER ?KeyCompare@?$SortedListT@UM_00405790@@$09@@UAEHII@Z: VC5 makes this function as the container template instance's member (the template in this file); this text is for compilers that don't make it themselves
-static s32 Sorter_Compare(P<Sorter> self, P<u8> a, P<u8> b) {
+s32 Sorter_Compare(P<Sorter> self, P<u8> a, P<u8> b) {
     s32 r;
     switch (self->kind) {
     case -4:
@@ -1140,12 +1138,12 @@ struct BufPart {
 
 // 00424460: destructor of the object with vtable 00477BD0: clears +0C and +08 and frees the buffer at +04.
 // DECOMP_TEMPLATE_MEMBER ??1?$SortedListT@UM_00405790@@$09@@UAE@XZ: VC5 makes this function as the container template instance's member (the template in this file); this text is for compilers that don't make it themselves
-static void Obj477bd0_Destroy(P<BufPart> self) {
+void Obj477bd0_Destroy(P<BufPart> self) {
     u32 buf = self->block;
     self->used = 0;
     self->vtable = 0x00477bd0;
     self->size = 0;
-    if (buf) rt_call(0x00465cd0, buf);
+    if (buf) crt_delete(buf);
     self->block = 0;
 }
 DECOMP_THISCALL(0x00424460, Obj477bd0_Destroy);
@@ -1153,7 +1151,7 @@ DECOMP_THISCALL(0x00424460, Obj477bd0_Destroy);
 
 // 00424490: stores two values at +10h/+14h, then runs virtual method 50h.
 // DECOMP_TEMPLATE_MEMBER ?SetKey@?$SortedListT@UM_00405790@@$09@@UAEIII@Z: VC5 makes this function as the container template instance's member (the template in this file); this text is for compilers that don't make it themselves
-static u32 Obj_SetPairAndNotify(P<u8> self, u32 a, u32 b) {
+u32 Obj_SetPairAndNotify(P<u8> self, u32 a, u32 b) {
     *P<u32>(self + 0x10) = a;
     u32 o = self;
     *P<u32>(o + 0x14) = b;
@@ -1165,7 +1163,7 @@ DECOMP_THISCALL(0x00424490, Obj_SetPairAndNotify);
 // 004244b0: with a nonempty list (count at +0Ch), calls virtual method 40h
 // (arg, 0, count - 1); returns -1 for an empty list, else the call's result.
 // DECOMP_TEMPLATE_MEMBER ?IndexOf@?$SortedListT@UM_00405790@@$09@@UAEHI@Z: VC5 makes this function as the container template instance's member (the template in this file); this text is for compilers that don't make it themselves
-static u32 List_CallLast(P<u8> self, u32 arg) {
+u32 List_CallLast(P<u8> self, u32 arg) {
     u32 n = *P<u32>(self + 0xc);
     u32 r = 0xffffffff;
     if (n > 0) r = call_virtual(self, 0x40, arg, 0u, n - 1);
@@ -1175,7 +1173,7 @@ DECOMP_THISCALL(0x004244b0, List_CallLast);
 
 // 004244d0: with more than one entry, calls virtual method 3Ch (0, count - 1); returns 0.
 // DECOMP_TEMPLATE_MEMBER ?SortAll@?$SortedListT@UM_00405790@@$09@@UAEIXZ: VC5 makes this function as the container template instance's member (the template in this file); this text is for compilers that don't make it themselves
-static u32 List_CallIfMany(P<u8> self) {
+u32 List_CallIfMany(P<u8> self) {
     u32 n = *P<u32>(self + 0xc);
     if (n > 1) call_virtual(self, 0x3c, 0u, n - 1);
     return 0;
@@ -1184,7 +1182,7 @@ DECOMP_THISCALL(0x004244d0, List_CallIfMany);
 
 // 004244f0: clears every item pointer of the list (items at +4, count at +8).
 // DECOMP_TEMPLATE_MEMBER ?ClearAll@?$PtrArrayT@UM_004580a0@@$09@@UAEXXZ: VC5 makes this function as the container template instance's member (the template in this file); this text is for compilers that don't make it themselves
-static u32 PtrList_Clear(P<u8> self) {
+u32 PtrList_Clear(P<u8> self) {
     u32 i = 0;
     if (*P<u32>(self + 8) > 0) {
         do {
@@ -1198,7 +1196,7 @@ DECOMP_THISCALL(0x004244f0, PtrList_Clear);
 
 // 00424510: calls virtual method 10h for each index 0..count-1 (count at +8).
 // DECOMP_TEMPLATE_MEMBER ?DeleteAll@?$PtrArrayT@UM_004580a0@@$09@@UAEXXZ: VC5 makes this function as the container template instance's member (the template in this file); this text is for compilers that don't make it themselves
-static void PtrList_ForEachIndex(P<u8> self) {
+void PtrList_ForEachIndex(P<u8> self) {
     u32 i = 0;
     if (*P<u32>(self + 8) > 0) {
         do {
@@ -1218,7 +1216,7 @@ struct PtrList {
 #pragma function(abs)
 // 00424530: the item at index i, or 0 when i is past the end.
 // DECOMP_TEMPLATE_MEMBER ?At@?$PtrArrayT@UM_004580a0@@$09@@UAEII@Z: VC5 makes this function as the container template instance's member (the template in this file); this text is for compilers that don't make it themselves
-static u32 PtrList_At(P<PtrList> self, u32 i) {
+u32 PtrList_At(P<PtrList> self, u32 i) {
     if (i >= self->count) return 0;
     return self->items[i];
 }
@@ -1261,9 +1259,9 @@ struct CloneSrc {  // an object of 0A4h bytes: 3 vtable generations, copied memb
 // 00424550: makes a 0A4h-byte copy of the object `src` (copying every field) and hands it to
 // the owner's virtual slot 28h together with `arg`; with no memory it hands 0.
 // DECOMP_TEMPLATE_MEMBER ?AddCopy@?$PtrArrayT@UM_00422ec0@@$0GE@@@UAEXIPAX@Z: VC5 makes this function as the container template instance's member (the template in this file); this text is for compilers that don't make it themselves
-static void Clone_Add(P<u32> self, u32 arg, P<CloneSrc> src) {
+void Clone_Add(P<u32> self, u32 arg, P<CloneSrc> src) {
     u32 r;
-    P<CloneSrc> c = rt_call(0x00465ce0, 0xa4u);
+    P<CloneSrc> c = crt_new(0xa4u);
     if (c != 0) {
         c->f04 = src->f04;
         c->r08 = src->r08;
@@ -1314,7 +1312,7 @@ DECOMP_THISCALL(0x00424550, Clone_Add);
 // the old entry is deleted (slot 0 of its table, argument 1). Returns the stored item.
 // DECOMP_FUNCS 1: STAND-IN, the function this file compiled here before VC5 made it as a template member
 // DECOMP_TEMPLATE_MEMBER ?Set@?$PtrArrayT@UM_00422ec0@@$0GE@@@UAEIII@Z: VC5 makes this function as the container template instance's member (the template in this file); this text is for compilers that don't make it themselves
-static u32 Table2_SetSlot(P<u8> self, u32 index, u32 item) {
+u32 Table2_SetSlot(P<u8> self, u32 index, u32 item) {
     if (index >= *P<u32>(self + 8)) {
         call_virtual(self, 0, 1 - (s32)((double)(u64)index * -1.1));
     }
@@ -1331,7 +1329,7 @@ DECOMP_THISCALL(0x004246f0, Table2_SetSlot);
 
 // 00424760: is there an item at index i (in range and not null)?
 // DECOMP_TEMPLATE_MEMBER ?Has@?$PtrArrayT@UM_004580a0@@$09@@UAE_NI@Z: VC5 makes this function as the container template instance's member (the template in this file); this text is for compilers that don't make it themselves
-static u32 PtrList_Has(P<u8> self, u32 i) {
+u32 PtrList_Has(P<u8> self, u32 i) {
     if (i < *P<u32>(self + 8) && (*P<P<u32> >(self + 4))[i] != 0) return 1;
     return 0;
 }
@@ -1345,7 +1343,7 @@ struct PtrTable424 { u32 vtbl; P<u32> items; u32 capacity; u32 used; };
 // DECOMP_FUNCS 1: STAND-IN, the function this file compiled here before VC5 made it as a template member
 // DECOMP_TEMPLATE_MEMBER ?Set@?$SortedListT@UM_00422ec0@@$0GE@@@UAEIII@Z: VC5 makes this function as the container template instance's member (the template in this file); this text is for compilers that don't make it themselves
 // DECOMP_SYMBOLS 43: STAND-IN, names the original declared before this function that this file lacks
-static u32 Table_SetSlotChecked(P<PtrTable424> self, u32 index, u32 item) {
+u32 Table_SetSlotChecked(P<PtrTable424> self, u32 index, u32 item) {
     if (index > self->used) return 0;
     if (index >= self->capacity) {
         call_virtual(self, 0, 1 - (s32)((double)(u64)index * -1.1));
@@ -1369,7 +1367,7 @@ struct SortedList {
 // hi; virtual method 48h compares (key, item), method 40h is this search. Returns the index, or
 // -1 when it is not there.
 // DECOMP_TEMPLATE_MEMBER ?Find@?$SortedListT@UM_00405790@@$09@@UAEHIII@Z: VC5 makes this function as the container template instance's member (the template in this file); this text is for compilers that don't make it themselves
-static s32 SortedList_Find(P<SortedList> self, u32 key, u32 lo, u32 hi) {
+s32 SortedList_Find(P<SortedList> self, u32 key, u32 lo, u32 hi) {
     if (hi - lo <= 2) {
         while (lo <= hi && (s32)call_virtual(self, 0x48, key, self->items[lo]) > 0) lo++;
         if (lo <= hi && key == self->items[lo]) return lo;
@@ -1386,7 +1384,7 @@ DECOMP_THISCALL(0x00424820, SortedList_Find);
 // (00466ea0 = memmove), clears the gap, stores through slot 28h and counts it. Returns index.
 // DECOMP_FUNCS 1: STAND-IN, the function this file compiled here before VC5 made it as a template member
 // DECOMP_TEMPLATE_MEMBER ?Insert@?$SortedListT@UM_00422ec0@@$0GE@@@UAEHII@Z: VC5 makes this function as the container template instance's member (the template in this file); this text is for compilers that don't make it themselves
-static u32 Table_Insert(P<u8> self, u32 index, u32 item) {
+u32 Table_Insert(P<u8> self, u32 index, u32 item) {
     u32 count = *P<u32>(self + 0xc);
     if (index > count) return 0xffffffff;
     if (count + 1 > *P<u32>(self + 8)) {
@@ -1394,7 +1392,7 @@ static u32 Table_Insert(P<u8> self, u32 index, u32 item) {
     }
     if (index != *P<u32>(self + 0xc)) {
         P<u32> items = *P<u32>(self + 4);
-        rt_call(0x00466ea0, (u32)(items + (index + 1)), (u32)(items + index), (*P<u32>(self + 0xc) - index) * 4);
+        crt_memmove((u32)(items + (index + 1)), (u32)(items + index), (*P<u32>(self + 0xc) - index) * 4);
         P<u32>(*P<u32>(self + 4))[index] = 0;
     }
     call_virtual(self, 0x28, index, item);
@@ -1417,7 +1415,7 @@ struct Sorter2 {
 // DECOMP_FUNCS 1: STAND-IN, the function this file compiled here before VC5 made it as a template member
 // DECOMP_TEMPLATE_MEMBER ?KeyCompare@?$SortedListT@UM_00422ec0@@$0GE@@@UAEHII@Z: VC5 makes this function as the container template instance's member (the template in this file); this text is for compilers that don't make it themselves
 // DECOMP_SYMBOLS 1: STAND-IN, names the original declared before this function that this file lacks
-static s32 Sorter2_Compare(P<Sorter2> self, P<u8> a, P<u8> b) {
+s32 Sorter2_Compare(P<Sorter2> self, P<u8> a, P<u8> b) {
     s32 r;
     switch (self->kind) {
     case -4:
@@ -1446,12 +1444,12 @@ struct PtrListObj {
 
 // 00424a00: resets the list to the empty base state (vtable 00477B40) and frees its item array.
 // DECOMP_TEMPLATE_MEMBER ??1?$SortedListT@UM_00422ec0@@$0GE@@@UAE@XZ: VC5 makes this function as the container template instance's member (the template in this file); this text is for compilers that don't make it themselves
-static void PtrList_Reset(P<u8> self) {
+void PtrList_Reset(P<u8> self) {
     P<PtrListObj> l = self;
     l->count = 0;
     l->vtable = 0x00477b40;
     l->used = 0;
-    if (l->items) rt_call(0x00465cd0, l->items);
+    if (l->items) crt_delete(l->items);
     l->items = 0;
 }
 DECOMP_THISCALL(0x00424a00, PtrList_Reset);
@@ -1459,42 +1457,42 @@ DECOMP_THISCALL(0x00424a00, PtrList_Reset);
 // 00424a30: destructor of a list class with vtable 00477BD0; frees the item
 // array, and the object itself when bit 0 of flags is set (the deleting form).
 // DECOMP_TEMPLATE_MEMBER ??_G?$PtrArrayT@UM_00405790@@$09@@UAEPAXI@Z: VC5 makes this function as the container template instance's member (the template in this file); this text is for compilers that don't make it themselves
-static P<PtrListObj> PtrListB_Destroy(P<PtrListObj> self, u32 flags) {
+P<PtrListObj> PtrListB_Destroy(P<PtrListObj> self, u32 flags) {
     self->vtable = 0x00477bd0;
     self->used = 0;
-    if (self->items) rt_call(0x00465cd0, self->items);
+    if (self->items) crt_delete(self->items);
     self->items = 0;
-    if (flags & 1) rt_call(0x00465cd0, self);
+    if (flags & 1) crt_delete(self);
     return self;
 }
 DECOMP_THISCALL(0x00424a30, PtrListB_Destroy);
 
 // 00424a70: deleting form of the destructor that calls 00424460.
 // DECOMP_TEMPLATE_MEMBER ??_G?$SortedListT@UM_00405790@@$09@@UAEPAXI@Z: VC5 makes this function as the container template instance's member (the template in this file); this text is for compilers that don't make it themselves
-static P<PtrListObj> PtrListC_Destroy(P<PtrListObj> self, u32 flags) {
-    call_this(0x00424460, self);
-    if (flags & 1) rt_call(0x00465cd0, self);
+P<PtrListObj> PtrListC_Destroy(P<PtrListObj> self, u32 flags) {
+    Obj477bd0_Destroy(self);
+    if (flags & 1) crt_delete(self);
     return self;
 }
 DECOMP_THISCALL(0x00424a70, PtrListC_Destroy);
 
 // 00424a90: the same for vtable 00477B40.
 // DECOMP_TEMPLATE_MEMBER ??_G?$PtrArrayT@UM_00422ec0@@$0GE@@@UAEPAXI@Z: VC5 makes this function as the container template instance's member (the template in this file); this text is for compilers that don't make it themselves
-static P<PtrListObj> PtrListA_Destroy(P<PtrListObj> self, u32 flags) {
+P<PtrListObj> PtrListA_Destroy(P<PtrListObj> self, u32 flags) {
     self->vtable = 0x00477b40;
     self->used = 0;
-    if (self->items) rt_call(0x00465cd0, self->items);
+    if (self->items) crt_delete(self->items);
     self->items = 0;
-    if (flags & 1) rt_call(0x00465cd0, self);
+    if (flags & 1) crt_delete(self);
     return self;
 }
 DECOMP_THISCALL(0x00424a90, PtrListA_Destroy);
 
 // 00424ad0: deleting form of the destructor that calls 00424a00 (PtrList_Reset).
 // DECOMP_TEMPLATE_MEMBER ??_G?$SortedListT@UM_00422ec0@@$0GE@@@UAEPAXI@Z: VC5 makes this function as the container template instance's member (the template in this file); this text is for compilers that don't make it themselves
-static P<PtrListObj> PtrListD_Destroy(P<PtrListObj> self, u32 flags) {
-    call_this(0x00424a00, self);
-    if (flags & 1) rt_call(0x00465cd0, self);
+P<PtrListObj> PtrListD_Destroy(P<PtrListObj> self, u32 flags) {
+    PtrList_Reset(self);
+    if (flags & 1) crt_delete(self);
     return self;
 }
 DECOMP_THISCALL(0x00424ad0, PtrListD_Destroy);

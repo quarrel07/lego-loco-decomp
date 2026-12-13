@@ -1,5 +1,5 @@
 // obj30_00427370: object 30 of the game code, functions 00427370..004290a0; where it starts: guess (config/files.tsv)
-#include "decomp/decomp.h"
+#include "game/functions.h"
 #include <stdlib.h>
 
 struct OwnerWin {
@@ -19,10 +19,10 @@ struct OwnerWin {
 };
 // 00427370: constructor of the owner window class (vtable 00477CC8): its base (004544e0), the members at
 // +3F0h (00405790 with -1, -1, 0, 0) and +478h (0042a110), then kind 0Ch at +4 and its fields cleared.
-static P<u8> Owner_Construct(P<u8> self) {
-    base_ctor(0x004544e0, self);
-    member_ctor(0x00405790, self + 0x3f0, 0xffffffffu, 0xffffffffu, 0u, 0u);
-    member_ctor(0x0042a110, self + 0x478);
+P<u8> Owner_Construct(P<u8> self) {
+    base_ctor(Win4784c8_Construct, self);
+    member_ctor(Obj477488_Construct, self + 0x3f0, 0xffffffffu, 0xffffffffu, 0u, 0u);
+    member_ctor(Ctor_477d28, self + 0x478);
     P<OwnerWin> w(self.a);
     *P<u32>(self) = 0x00477cc8;
     w->f49c = 0;
@@ -47,9 +47,9 @@ DECOMP_CONSTRUCTOR(0x00427370, Owner_Construct);
 
 // 00427440: deleting form of the destructor that calls 00427460.
 // DECOMP_COMPILER_MADE M_00427370: VC5 makes this deleting destructor itself (with the class's vtable), as the original's compiler did; this text is for compilers that don't make it themselves
-static P<u8> Window2_DestroyDelete(P<u8> self, u32 flags) {
-    call_this(0x00427460, self);
-    if (flags & 1) rt_call(0x00465cd0, self);
+P<u8> Window2_DestroyDelete(P<u8> self, u32 flags) {
+    Win477cc8_Destroy(self);
+    if (flags & 1) crt_delete(self);
     return self;
 }
 DECOMP_THISCALL(0x00427440, Window2_DestroyDelete);
@@ -61,7 +61,7 @@ DECOMP_THISCALL(0x00427440, Window2_DestroyDelete);
 struct ChildNode { u8 _0[0x22c]; P<ChildNode> next; };
 struct ChildWin { u32 vtbl; u8 _4[0x4d8 - 4]; P<ChildNode> children; };
 #pragma function(abs)
-static void Win477cc8_Destroy(P<u8> self) {
+void Win477cc8_Destroy(P<u8> self) {
     *P<u32>(self) = 0x00477cc8;
     P<ChildWin> win = self;
     P<ChildNode> node = win->children;
@@ -72,10 +72,10 @@ static void Win477cc8_Destroy(P<u8> self) {
     }
     call_virtual(self, 0x18, 0u, -1, 0u);
     call_virtual(self + 0x3f0, 0x18, 0u, -1, 0u);
-    call_this(0x00454630, self);
-    member_dtor(0x0042a370, self + 0x478);
-    member_dtor(0x00405870, self + 0x3f0);
-    base_dtor(0x004545a0, self);
+    Window_ReleaseParts(self);
+    member_dtor(Obj477d28_Release, self + 0x478);
+    member_dtor(Holder_Destroy, self + 0x3f0);
+    base_dtor(Win4784c8_Destroy, self);
 }
 DECOMP_DESTRUCTOR(0x00427460, Win477cc8_Destroy);
 #pragma intrinsic(abs)
@@ -83,7 +83,7 @@ DECOMP_DESTRUCTOR(0x00427460, Win477cc8_Destroy);
 // 00427520: deletes every object of the chain starting at +4D8h (next link at +22Ch of
 // each), then runs virtual method 18h (0, -1, 0) on this object and on the one embedded
 // at +3F0h, and finishes with 00454630.
-static void Window2_ReleaseChain(P<u8> self) {
+void Window2_ReleaseChain(P<u8> self) {
     P<u8> n = *P<u32>(self + 0x4d8);
     while (n) {
         *P<u32>(self + 0x4d8) = *P<u32>(n + 0x22c);
@@ -92,7 +92,7 @@ static void Window2_ReleaseChain(P<u8> self) {
     }
     call_virtual(self, 0x18, 0u, 0xffffffffu, 0u);
     call_virtual(self + 0x3f0, 0x18, 0u, 0xffffffffu, 0u);
-    call_this(0x00454630, self);
+    Window_ReleaseParts(self);
 }
 DECOMP_THISCALL(0x00427520, Window2_ReleaseChain);
 #pragma function(abs)
@@ -104,7 +104,7 @@ DECOMP_THISCALL(0x00427520, Window2_ReleaseChain);
 // 00427580: creates the child objects of the screen from the resource records 2C00h..2C13h: the ones that have
 // a role are remembered in the slots from 4A0h on (the six buttons at 4C0h are spaced 19h pixels apart); returns
 // false when the first two virtual initializations (slot 18h) fail.
-static bool Screen_CreateChildren(P<u8> self) {
+bool Screen_CreateChildren(P<u8> self) {
     bool ok;
     u32 rec = 0;
     ok = call_virtual<bool>(self, 0x18, 0x2c00u, 0xffffffffu, rec) &&
@@ -116,48 +116,48 @@ static bool Screen_CreateChildren(P<u8> self) {
             *P<u32>(self + 0x4a0) = rec;
             u32 id = 0x2c00;
             for (int n = 0x14; n != 0; n--, id++) {
-                rec = call_this(0x00446ea0, 0x004855e8u, id);
-                if (rec != 0 && call_this<bool>(0x004255f0, rec)) {
+                rec = Text_GetByPointer(0x004855e8u, id);
+                if (rec != 0 && ItemSlot_Usable(rec)) {
                     switch (*P<u32>(rec + 4)) {
                     case 0x2c02:
-                        *P<u32>(self + 0x4a0) = call_this(0x004546d0, self, rec, 0u, 0u);
+                        *P<u32>(self + 0x4a0) = List_AppendEntry(self, rec, 0u, 0u);
                         break;
                     case 0x2c03:
-                        *P<u32>(self + 0x4a4) = call_this(0x004546d0, self, rec, 0u, 0u);
+                        *P<u32>(self + 0x4a4) = List_AppendEntry(self, rec, 0u, 0u);
                         break;
                     case 0x2c05:
-                        *P<u32>(self + 0x4a8) = call_this(0x004546d0, self, rec, 0u, 0u);
+                        *P<u32>(self + 0x4a8) = List_AppendEntry(self, rec, 0u, 0u);
                         break;
                     case 0x2c0c:
-                        *P<u32>(self + 0x4ac) = call_this(0x004546d0, self, rec, 0u, 0u);
+                        *P<u32>(self + 0x4ac) = List_AppendEntry(self, rec, 0u, 0u);
                         break;
                     case 0x2c04: {
-                        u32 o = call_this(0x004546d0, self, rec, 0u, 0u);
+                        u32 o = List_AppendEntry(self, rec, 0u, 0u);
                         *P<u32>(self + 0x4b0) = o;
                         *P<u32>(self + 0xdc) = o;
                         break;
                     }
                     case 0x2c09: {
-                        u32 b = call_this(0x004546d0, self, rec, 0u, 10u);
+                        u32 b = List_AppendEntry(self, rec, 0u, 10u);
                         *P<u32>(self + 0x4bc) = b;
                         call_virtual(b, 0x0c, 0xbu, 0x82u);
                         *P<u8>(*P<u32>(self + 0x4bc) + 0x58) = 1;
-                        call_this(0x00449070, *P<u32>(self + 0x4bc), 0x004851d0u);
+                        Text_SetUpper(*P<u32>(self + 0x4bc), 0x004851d0u);
                         for (s16 i = 0; i < 6; i++) {
-                            u32 c = call_this(0x004546d0, self, rec, 0u, 10u);
+                            u32 c = List_AppendEntry(self, rec, 0u, 10u);
                             P<u32>(self + 0x4c0)[i] = c;
                             if (c != 0) call_virtual(c, 0x0c, *P<u32>(c + 8), *P<u32>(c + 0xc) + i * 0x19);
                         }
                         break;
                     }
                     case 0x2c07:
-                        *P<u32>(self + 0x4b4) = call_this(0x004546d0, self, rec, 0u, 0u);
+                        *P<u32>(self + 0x4b4) = List_AppendEntry(self, rec, 0u, 0u);
                         break;
                     case 0x2c08:
-                        *P<u32>(self + 0x4b8) = call_this(0x004546d0, self, rec, 0u, 0u);
+                        *P<u32>(self + 0x4b8) = List_AppendEntry(self, rec, 0u, 0u);
                         break;
                     default:
-                        call_this(0x004546d0, self, rec, 0u, 0u);
+                        List_AppendEntry(self, rec, 0u, 0u);
                         break;
                     }
                 }
@@ -201,7 +201,7 @@ struct FileDialog {
 // from the path at +0E0h on pages 2 and 3, empty on 4 and 5) and step the list (00429850)
 // forward or back until its entry (+4C0h) sorts next to the name. Then marks the dialog
 // as recently opened (+0ADh) while it is shown. False when the window can't be opened.
-static bool FileDialog_SetPage(P<FileDialog> self, u32 arg, u16 mode) {
+bool FileDialog_SetPage(P<FileDialog> self, u32 arg, u16 mode) {
     StackBuf buf(261);
     u32 next;
     *P<u8>(buf.a) = G<u8>(0x004851d0);
@@ -212,7 +212,7 @@ static bool FileDialog_SetPage(P<FileDialog> self, u32 arg, u16 mode) {
         call_virtual(self, 4);
         self->shown = 0;
         G<u32>(0x004fd3e0) = (u32)P<u8>(&G<u8>(0x004aa5b8));
-        call_this(0x0044ab80, 0x004aa5b8u);
+        Obj_ResetList(0x004aa5b8u);
         self->mode = mode;
         break;
     case 1: {
@@ -222,7 +222,7 @@ static bool FileDialog_SetPage(P<FileDialog> self, u32 arg, u16 mode) {
         bool ok;
         if (call_virtual<bool>(self, 0x18, 0x2c00u, 0u, 1u) && call_virtual<bool>(self.a + 0x3f0, 0x18, 0x2c01u, 0xffffffffu, 0u)) ok = true;
         else ok = false;
-        call_this(0x00447930, 0x004855e8u, 0x502du);
+        Handle_Notify(0x004855e8u, 0x502du);
         if (!ok) return false;
         call_virtual(self->tab0, 0xc, 0x14u, 0x21u);
         call_virtual(self->tab1, 0xc, 0xe9u, 0x21u);
@@ -234,8 +234,8 @@ static bool FileDialog_SetPage(P<FileDialog> self, u32 arg, u16 mode) {
         *P<u8>(self->tab2 + 0x56) = 1;
         *P<u8>(self->tab3 + 0x56) = 0;
         *P<u8>(self->nameBox + 0x56) = 0;
-        call_this(0x00429490, self);
-        call_this(0x0041d9b0, 0x004a9990u, 0x0047e2a0u);
+        FileList_Refresh(self);
+        Game_Save(0x004a9990u, 0x0047e2a0u);
         break;
     }
     case 2:
@@ -251,17 +251,17 @@ static bool FileDialog_SetPage(P<FileDialog> self, u32 arg, u16 mode) {
         call_virtual(self->tab0, 0xc, 10u, 0x9du);
         call_virtual(self->tab0, 0x20);
         call_virtual(self->okButton, 0xc, 0x51u, 0x9du);
-        call_this(0x00429850, self, self->firstEntry);
-        rt_call(0x004678a0, self.a + 0xe0, 0u, 0u, buf.a, 0u);
-        call_this(0x00449070, self->nameBox, buf.a);
+        Panel_Show(self, self->firstEntry);
+        crt_splitpath(self.a + 0xe0, 0u, 0u, buf.a, 0u);
+        Text_SetUpper(self->nameBox, buf.a);
         *P<u8>(self->nameBox + 0x56) = 1;
         call_virtual(self->nameBox, 0x20);
-        while (str_cmp(call_this(0x004490d0, self->listEntry), call_this(0x004490d0, self->nameBox)) > 0 &&
+        while (str_cmp(Obj_Field60(self->listEntry), Obj_Field60(self->nameBox)) > 0 &&
                (next = *P<u32>(self->current + 0x228)) != 0)
-            call_this(0x00429850, self, next);
-        while (str_cmp(call_this(0x004490d0, self->listEntry), call_this(0x004490d0, self->nameBox)) < 0 &&
-               call_this(0x004490e0, self->list) > 0u)
-            call_this(0x00429850, self, *P<u32>(self->current + 0x22c));
+            Panel_Show(self, next);
+        while (str_cmp(Obj_Field60(self->listEntry), Obj_Field60(self->nameBox)) < 0 &&
+               Text_Length(self->list) > 0u)
+            Panel_Show(self, *P<u32>(self->current + 0x22c));
         break;
     case 3:
         self->shown = 1;
@@ -275,17 +275,17 @@ static bool FileDialog_SetPage(P<FileDialog> self, u32 arg, u16 mode) {
         call_virtual(self->tab1, 0xc, 10u, 0x9du);
         call_virtual(self->tab1, 0x20);
         call_virtual(self->okButton, 0xc, 0x51u, 0x9du);
-        call_this(0x00429850, self, self->firstEntry);
-        rt_call(0x004678a0, self.a + 0xe0, 0u, 0u, buf.a, 0u);
-        call_this(0x00449070, self->nameBox, buf.a);
+        Panel_Show(self, self->firstEntry);
+        crt_splitpath(self.a + 0xe0, 0u, 0u, buf.a, 0u);
+        Text_SetUpper(self->nameBox, buf.a);
         *P<u8>(self->nameBox + 0x56) = 1;
         call_virtual(self->nameBox, 0x20);
-        while (str_cmp(call_this(0x004490d0, self->listEntry), call_this(0x004490d0, self->nameBox)) > 0 &&
+        while (str_cmp(Obj_Field60(self->listEntry), Obj_Field60(self->nameBox)) > 0 &&
                (next = *P<u32>(self->current + 0x228)) != 0)
-            call_this(0x00429850, self, next);
-        while (str_cmp(call_this(0x004490d0, self->listEntry), call_this(0x004490d0, self->nameBox)) < 0 &&
-               call_this(0x004490e0, self->list) > 0u)
-            call_this(0x00429850, self, *P<u32>(self->current + 0x22c));
+            Panel_Show(self, next);
+        while (str_cmp(Obj_Field60(self->listEntry), Obj_Field60(self->nameBox)) < 0 &&
+               Text_Length(self->list) > 0u)
+            Panel_Show(self, *P<u32>(self->current + 0x22c));
         break;
     case 4:
         self->shown = 1;
@@ -299,16 +299,16 @@ static bool FileDialog_SetPage(P<FileDialog> self, u32 arg, u16 mode) {
         call_virtual(self->tab2, 0xc, 10u, 0x9du);
         call_virtual(self->tab2, 0x20);
         call_virtual(self->okButton, 0xc, 0x51u, 0x9du);
-        call_this(0x00429850, self, self->firstEntry);
-        call_this(0x00449070, self->nameBox, 0x004851d0u);
+        Panel_Show(self, self->firstEntry);
+        Text_SetUpper(self->nameBox, 0x004851d0u);
         *P<u8>(self->nameBox + 0x56) = 1;
         call_virtual(self->nameBox, 0x20);
-        while (str_cmp(call_this(0x004490d0, self->listEntry), call_this(0x004490d0, self->nameBox)) > 0 &&
+        while (str_cmp(Obj_Field60(self->listEntry), Obj_Field60(self->nameBox)) > 0 &&
                (next = *P<u32>(self->current + 0x228)) != 0)
-            call_this(0x00429850, self, next);
-        while (str_cmp(call_this(0x004490d0, self->listEntry), call_this(0x004490d0, self->nameBox)) < 0 &&
-               call_this(0x004490e0, self->list) > 0u)
-            call_this(0x00429850, self, *P<u32>(self->current + 0x22c));
+            Panel_Show(self, next);
+        while (str_cmp(Obj_Field60(self->listEntry), Obj_Field60(self->nameBox)) < 0 &&
+               Text_Length(self->list) > 0u)
+            Panel_Show(self, *P<u32>(self->current + 0x22c));
         break;
     case 5:
         self->shown = 1;
@@ -323,17 +323,17 @@ static bool FileDialog_SetPage(P<FileDialog> self, u32 arg, u16 mode) {
         call_virtual(self->tab3, 0xc, 10u, 0x9du);
         call_virtual(self->tab3, 0x20);
         call_virtual(self->okButton, 0xc, 0x51u, 0x9du);
-        call_this(0x00429490, self);
-        call_this(0x00429850, self, self->firstEntry);
-        call_this(0x00449070, self->nameBox, 0x004851d0u);
+        FileList_Refresh(self);
+        Panel_Show(self, self->firstEntry);
+        Text_SetUpper(self->nameBox, 0x004851d0u);
         *P<u8>(self->nameBox + 0x56) = 1;
         call_virtual(self->nameBox, 0x20);
-        while (str_cmp(call_this(0x004490d0, self->listEntry), call_this(0x004490d0, self->nameBox)) > 0 &&
+        while (str_cmp(Obj_Field60(self->listEntry), Obj_Field60(self->nameBox)) > 0 &&
                (next = *P<u32>(self->current + 0x228)) != 0)
-            call_this(0x00429850, self, next);
-        while (str_cmp(call_this(0x004490d0, self->listEntry), call_this(0x004490d0, self->nameBox)) < 0 &&
-               call_this(0x004490e0, self->list) > 0u)
-            call_this(0x00429850, self, *P<u32>(self->current + 0x22c));
+            Panel_Show(self, next);
+        while (str_cmp(Obj_Field60(self->listEntry), Obj_Field60(self->nameBox)) < 0 &&
+               Text_Length(self->list) > 0u)
+            Panel_Show(self, *P<u32>(self->current + 0x22c));
         break;
     }
     if (self->shown == 1) {
@@ -350,10 +350,10 @@ DECOMP_THISCALL(0x004277d0, FileDialog_SetPage);
 struct PanelItem { u8 p[0x28]; P<PanelItem> next; };
 struct Panel4282 { u32 vt; u8 p0[0xd0 - 4]; P<PanelItem> first; u8 p1[0x3f0 - 0xd4]; u8 sub[0x28]; s32 state; };
 // 004282b0: runs the children of the list at +D0h (slots 4Ch, 50h), then the sub-panel at +3F0h.
-static void Panel_Update(P<Panel4282> self) {
+void Panel_Update(P<Panel4282> self) {
     bool b = false;
     Point pt;
-    pt = call_this<Point>(0x00436a40, self, G<u32>(0x00485564), G<u32>(0x00485568));
+    pt = Obj_ToLocal(self, G<u32>(0x00485564), G<u32>(0x00485568));
     for (P<PanelItem> item = self->first; item != 0; item = item->next) {
         if (b || call_virtual<bool>(self, 0x4c, item, pt.x, pt.y) != false) b = true;
         call_virtual(self, 0x50, item);
@@ -370,8 +370,8 @@ DECOMP_THISCALL(0x004282b0, Panel_Update);
 
 // 00428380: sets the area through 00454900; in mode 1 (+49Ch) the child object at +3F0h is
 // told the same area (slot 2Ch, with 0 as its last argument).
-static void Owner_SetArea(P<u8> self, Rect area, u32 a, u32 b) {
-    call_this(0x00454900, self, area, a, b);
+void Owner_SetArea(P<u8> self, Rect area, u32 a, u32 b) {
+    Sprite_RedrawShaded(self, area, a, b);
     if (*P<s16>(self + 0x49c) == 1) call_virtual(self + 0x3f0, 0x2c, area, a, 0u);
 }
 DECOMP_THISCALL(0x00428380, Owner_SetArea);
@@ -386,34 +386,34 @@ struct SubItemSize { u8 p[0xb2]; u16 w; u16 h; };
 // the copy buffer. Ends with 00428550.
 // DECOMP_SYMBOLS 2: STAND-IN, register choices of 00428400 with the container functions above as template members; 1-3 and 9-11 of 0-12 match with the picture class 00477D28 in another file
 // DECOMP_SYMBOLS 1: STAND-IN, register choices of 00428400 in this file
-static void Owner_ShowPreview(P<u8> self, P<u8> item) {
+void Owner_ShowPreview(P<u8> self, P<u8> item) {
     StackBuf text(0x108);
     if (item == 0 || *P<u32>(self + 0x490) != 0) {
         *P<u32>(self + 0x498) = 0;
-        call_this(0x0042aa90, self + 0x478, 8u, 0u);
-        call_this(0x00428550, self);
+        Surface_Fill(self + 0x478, 8u, 0u);
+        ZoomView_Redraw(self);
     }
     if (item != 0) {
         if (*P<s16>(self + 0x49c) != 5) {
             item = item + 0x50;
-            if (!call_this<bool>(0x00448030, item)) return;
+            if (!Obj_Is8(item)) return;
             *P<u32>(self + 0x498) = item;
-            call_this(0x0042a850, self + 0x478, (u32)*P<u16>(item + 0xb2), (u32)*P<u16>(item + 0xb4), 0u, 0u, 8u);
+            Surface_Create(self + 0x478, (u32)*P<u16>(item + 0xb2), (u32)*P<u16>(item + 0xb4), 0u, 0u, 8u);
             P<u8> sub = *P<u32>(self + 0x498);
             if (*P<u32>(sub + 0x1c4) != 0) {
                 P<SubItemSize> sz(sub.a);
                 u32 bytes = (u32)sz->w * (u32)sz->h;
                 mem_copy(*P<u32>(self + 0x490), *P<u32>(sub + 0x1c4), bytes);
-                call_this(0x00428550, self);
+                ZoomView_Redraw(self);
                 return;
             }
         } else {
             *P<u32>(self + 0x498) = 0;
-            rt_call(0x00466d60, text.a, 0x0047e8a0u, 0x004a99c8u, item + 0xf);
-            call_this(0x0042a850, self + 0x478, (s32)G<s16>(0x004aad46), (s32)G<s16>(0x004aad48), 1u, 0u, 0u);
-            call_this(0x0042ab10, self + 0x478, text.a, 0u, (s32)G<s16>(0x004aad46), (s32)G<s16>(0x004aad48));
+            crt_sprintf(text.a, 0x0047e8a0u, 0x004a99c8u, item + 0xf);
+            Surface_Create(self + 0x478, (s32)G<s16>(0x004aad46), (s32)G<s16>(0x004aad48), 1u, 0u, 0u);
+            Picture_Load(self + 0x478, text.a, 0u, (s32)G<s16>(0x004aad46), (s32)G<s16>(0x004aad48));
         }
-        call_this(0x00428550, self);
+        ZoomView_Redraw(self);
     }
 }
 DECOMP_THISCALL(0x00428400, Owner_ShowPreview);
@@ -433,31 +433,31 @@ struct ZoomView {
 // 00428550: redraws the zoom view: sizes 50 and 64 copy the 0Fh,1Ah-8Eh,79h source area scaled
 // (00425a50) to twice the view size with mode 4, sizes 72 and 80 at the view size with mode 0 (0042b960
 // into the picture at +478h from the owner's picture at +10h); then marks its area dirty (00455840).
-static void ZoomView_Redraw(P<ZoomView> self) {
+void ZoomView_Redraw(P<ZoomView> self) {
     StackBuf src(16);
     StackBuf full(16);
     StackBuf part(16);
-    call_import(0x00477384, part.a, 0xfu, 0x1au, 0x8eu, 0x79u);
-    call_import(0x00477384, full.a, 0u, 0u, self->width, self->height);
+    SetRect(part.a, 0xfu, 0x1au, 0x8eu, 0x79u);
+    SetRect(full.a, 0u, 0u, self->width, self->height);
     switch (self->width) {
     case 0x32:
-        call_import(0x00477384, src.a, 0u, 0u, self->width * 2, self->height << 1);
-        rt_call(0x00425a50, part.a, src.a);
-        call_this(0x0042b960, (u32)P<u8>(self->picture), *P<Rect>(src.a), *P<u32>(self->owner + 0x10), *P<Rect>(full.a), 4u);
+        SetRect(src.a, 0u, 0u, self->width * 2, self->height << 1);
+        Rect_CenterIn(part.a, src.a);
+        Surface_BlitForward((u32)P<u8>(self->picture), *P<Rect>(src.a), *P<u32>(self->owner + 0x10), *P<Rect>(full.a), 4u);
         break;
     case 0x40:
-        call_import(0x00477384, src.a, 0u, 0u, self->width * 2, self->height << 1);
-        rt_call(0x00425a50, part.a, src.a);
-        call_this(0x0042b960, (u32)P<u8>(self->picture), *P<Rect>(src.a), *P<u32>(self->owner + 0x10), *P<Rect>(full.a), 4u);
+        SetRect(src.a, 0u, 0u, self->width * 2, self->height << 1);
+        Rect_CenterIn(part.a, src.a);
+        Surface_BlitForward((u32)P<u8>(self->picture), *P<Rect>(src.a), *P<u32>(self->owner + 0x10), *P<Rect>(full.a), 4u);
         break;
     case 0x48:
     case 0x50:
-        call_import(0x00477384, src.a, 0u, 0u, self->width, self->height);
-        rt_call(0x00425a50, part.a, src.a);
-        call_this(0x0042b960, (u32)P<u8>(self->picture), *P<Rect>(src.a), *P<u32>(self->owner + 0x10), *P<Rect>(full.a), 0u);
+        SetRect(src.a, 0u, 0u, self->width, self->height);
+        Rect_CenterIn(part.a, src.a);
+        Surface_BlitForward((u32)P<u8>(self->picture), *P<Rect>(src.a), *P<u32>(self->owner + 0x10), *P<Rect>(full.a), 0u);
         break;
     }
-    call_this(0x00455840, 0x004aad08u, *P<Rect>(&self->area));
+    ScreenUpdates_MarkRect(0x004aad08u, *P<Rect>(&self->area));
 }
 DECOMP_THISCALL(0x00428550, ZoomView_Redraw);
 
@@ -478,8 +478,8 @@ struct MoveWin {
 #pragma intrinsic(abs)
 // 00428770: runs 00454820 (x, y), then virtual method 0Ch of the object at +3F0h with
 // (x, y) moved by the shorts at +2Eh/+30h of the object at +430h.
-static void Window3_Move(P<MoveWin> self, s32 x, s32 y) {
-    call_this(0x00454820, self, x, y);
+void Window3_Move(P<MoveWin> self, s32 x, s32 y) {
+    Obj_SetEdgeRects(self, x, y);
     P<MovePart> part = &self->part;
     call_virtual(part, 0xc, x + P<MoveOffset>(self->offset)->dx, y + P<MoveOffset>(self->offset)->dy);
 }
@@ -516,14 +516,14 @@ struct DropTarget {  // the receiving object: mode word at +49Ch, count at +490h
 // at +48h is 1) tell the object 0040D170(2) and set its phase +54h to 6 (2C0Ch: result true, 2C07h/2C08h:
 // false). 2C09h with mode 2..5 and a different held object swaps it (004490d0 name, 00449070 on the
 // held one, 428400 when it has none, then the held object's virtual 20h) and answers true.
-static bool Target_Drop(P<DropTarget> self, P<DropObj> obj, s32 x, s32 y) {
+bool Target_Drop(P<DropTarget> self, P<DropObj> obj, s32 x, s32 y) {
     bool ok = false;
     if (obj == 0 || obj->live == 0 || !call_virtual<bool>(obj, 8, x, y)) return false;
     switch (obj->info->kind - 0x2c02) {
     case 0:
         if (self->mode == 1 || self->mode == 2) {
             if (obj->state == 1) {
-                call_this(0x0040d170, obj, 2u);
+                Button_SetState(obj, 2u);
                 obj->phase = 6;
             }
             ok = true;
@@ -533,7 +533,7 @@ static bool Target_Drop(P<DropTarget> self, P<DropObj> obj, s32 x, s32 y) {
     case 1:
         if (self->mode == 1 || self->mode == 3) {
             if (obj->state == 1) {
-                call_this(0x0040d170, obj, 2u);
+                Button_SetState(obj, 2u);
                 obj->phase = 6;
             }
             ok = true;
@@ -543,7 +543,7 @@ static bool Target_Drop(P<DropTarget> self, P<DropObj> obj, s32 x, s32 y) {
     case 3:
         if (self->mode == 1 || self->mode == 4) {
             if (obj->state == 1) {
-                call_this(0x0040d170, obj, 2u);
+                Button_SetState(obj, 2u);
                 obj->phase = 6;
             }
             ok = true;
@@ -553,7 +553,7 @@ static bool Target_Drop(P<DropTarget> self, P<DropObj> obj, s32 x, s32 y) {
     case 10:
         if (self->mode != 5) goto fail;
         if (obj->state == 1) {
-            call_this(0x0040d170, obj, 2u);
+            Button_SetState(obj, 2u);
             ok = true;
             obj->phase = 6;
             goto done;
@@ -562,7 +562,7 @@ static bool Target_Drop(P<DropTarget> self, P<DropObj> obj, s32 x, s32 y) {
         goto done;
     case 2:
         if (obj->state == 1) {
-            call_this(0x0040d170, obj, 2u);
+            Button_SetState(obj, 2u);
             obj->phase = 6;
         }
         ok = true;
@@ -571,7 +571,7 @@ static bool Target_Drop(P<DropTarget> self, P<DropObj> obj, s32 x, s32 y) {
     case 6:
         if (self->mode == 0 || self->mode == 2 || self->mode == 3 || self->mode == 4 || self->mode == 5) {
             if (obj->state == 1) {
-                call_this(0x0040d170, obj, 2u);
+                Button_SetState(obj, 2u);
                 obj->phase = 6;
                 goto fail0;
             }
@@ -581,9 +581,9 @@ static bool Target_Drop(P<DropTarget> self, P<DropObj> obj, s32 x, s32 y) {
         if (self->mode == 2 || self->mode == 3 || self->mode == 4 || self->mode == 5) {
             if (obj.a != self->held) {
                 ok = true;
-                call_this(0x00449070, self->held, call_this(0x004490d0, obj));
-                u32 named = call_this(0x004490e0, self->held);  // the named call result is what puts `this` in ESI
-                if (named == 0 && self->pending != 0) call_this(0x00428400, self, 0u);
+                Text_SetUpper(self->held, Obj_Field60(obj));
+                u32 named = Text_Length(self->held);  // the named call result is what puts `this` in ESI
+                if (named == 0 && self->pending != 0) Owner_ShowPreview(self, 0u);
                 call_virtual(self->held, 0x20);
                 goto done;
             }
@@ -609,7 +609,7 @@ DECOMP_THISCALL(0x004287b0, Target_Drop);
 // 004289a0: a button message for the owner: when the button takes it (slot 8) and the owner is
 // in mode 1 (+49Ch), the kinds 2C02h, 2C03h, 2C04h, 2C05h tell the child at +3F0h (slot 1Ch)
 // the view 1, 2, 4, 3. True when it did.
-static bool Owner_OnChildViewButton(P<u8> self, P<u8> btn, u32 a, u32 b) {
+bool Owner_OnChildViewButton(P<u8> self, P<u8> btn, u32 a, u32 b) {
     bool handled = false;
     if (btn == 0) return false;
     if (!call_virtual<bool>(btn, 8, a, b)) return false;
@@ -643,7 +643,7 @@ DECOMP_THISCALL(0x004289a0, Owner_OnChildViewButton);
 // 00428a80: takes an item off the list: its counter at +54h counts down (unless negative),
 // the owner's step (slot 54h for mode 1, 58h for modes 2 to 5; mode at +49Ch) runs, then the
 // item's slot 1Ch (called with the item as this).
-static bool Owner_RemoveItem(P<u8> self, P<u8> item) {
+bool Owner_RemoveItem(P<u8> self, P<u8> item) {
     if (item != 0) {
         if (*P<s16>(item + 0x54) >= 0) *P<s16>(item + 0x54) -= 1;
         s16 mode = *P<s16>(self + 0x49c);
@@ -661,27 +661,27 @@ DECOMP_THISCALL(0x00428a80, Owner_RemoveItem);
 // 00428af0: a button message for the owner (buttons idle: +54h = 0): a button in state 2 is
 // reset (0040d170(1)); kinds 2C02h, 2C03h, 2C05h select view 2, 3, 4 of the one at +D4h through
 // 004277d0 and then 00449dc0 on the toolbox; kind 2C04h resets +D4h and shows `btn` as view 0.
-static bool Owner_OnViewButton(P<u8> self, P<u8> btn) {
+bool Owner_OnViewButton(P<u8> self, P<u8> btn) {
     if (*P<s16>(btn + 0x54) != 0) return false;
-    if (*P<s16>(btn + 0x48) == 2) call_this(0x0040d170, btn, 1u);
+    if (*P<s16>(btn + 0x48) == 2) Button_SetState(btn, 1u);
     switch (*P<u32>(*P<u32>(btn + 0x44) + 4)) {
     case 0x2c02:
-        call_this(0x004277d0, self, *P<u32>(self + 0xd4), 2u);
-        call_this(0x00449dc0, 0x004aa5b8u, G<u32>(0x004aa5c0), G<u32>(0x004aa5c4));
+        FileDialog_SetPage(self, *P<u32>(self + 0xd4), 2u);
+        Cursor_MoveTo_449dc0(0x004aa5b8u, G<u32>(0x004aa5c0), G<u32>(0x004aa5c4));
         break;
     case 0x2c03:
-        call_this(0x004277d0, self, *P<u32>(self + 0xd4), 3u);
-        call_this(0x00449dc0, 0x004aa5b8u, G<u32>(0x004aa5c0), G<u32>(0x004aa5c4));
+        FileDialog_SetPage(self, *P<u32>(self + 0xd4), 3u);
+        Cursor_MoveTo_449dc0(0x004aa5b8u, G<u32>(0x004aa5c0), G<u32>(0x004aa5c4));
         break;
     case 0x2c04: {
         P<u8> cur = *P<u32>(self + 0xd4);
-        if (cur != 0 && *P<s16>(cur + 0x48) == 2) call_this(0x0040d170, cur, 1u);
-        call_this(0x004277d0, self, btn, 0u);
+        if (cur != 0 && *P<s16>(cur + 0x48) == 2) Button_SetState(cur, 1u);
+        FileDialog_SetPage(self, btn, 0u);
         return true;
     }
     case 0x2c05:
-        call_this(0x004277d0, self, *P<u32>(self + 0xd4), 4u);
-        call_this(0x00449dc0, 0x004aa5b8u, G<u32>(0x004aa5c0), G<u32>(0x004aa5c4));
+        FileDialog_SetPage(self, *P<u32>(self + 0xd4), 4u);
+        Cursor_MoveTo_449dc0(0x004aa5b8u, G<u32>(0x004aa5c0), G<u32>(0x004aa5c4));
         break;
     }
     return true;
@@ -708,69 +708,69 @@ struct SaveDialog {
 // backdrop 00429ef0, 0041d320); 2C09h goes to 00428f90; 2C07h and 2C08h step the list to the
 // previous (+228h) or next (+22Ch) entry with sound 5015h and press the button (state 1,
 // slot 8 at the pointer's local position, 004855AE set: 0040d170(2), +54h = 6). Always true.
-static bool SaveDialog_OnButton(P<SaveDialog> self, P<u8> btn) {
+bool SaveDialog_OnButton(P<SaveDialog> self, P<u8> btn) {
     switch (*P<u32>(*P<u32>(btn + 0x44) + 4)) {
     case 0x2c04:
         if (*P<s16>(btn + 0x54) != 0) break;
-        call_this(0x0040d170, btn, 1u);
-        if (btn != 0 && *P<s16>(btn + 0x48) == 2) call_this(0x0040d170, btn, 1u);
-        call_this(0x004277d0, self, btn, 0u);
+        Button_SetState(btn, 1u);
+        if (btn != 0 && *P<s16>(btn + 0x48) == 2) Button_SetState(btn, 1u);
+        FileDialog_SetPage(self, btn, 0u);
         return true;
     case 0x2c02:
         if (*P<s16>(btn + 0x54) != 0) break;
-        if (*P<s16>(btn + 0x48) == 2) call_this(0x0040d170, btn, 1u);
-        if (call_this(0x004490e0, self->nameBox) == 0) break;
-        call_this(0x00429a10, self);
+        if (*P<s16>(btn + 0x48) == 2) Button_SetState(btn, 1u);
+        if (Text_Length(self->nameBox) == 0) break;
+        Save_LoadFile(self);
         return true;
     case 0x2c03: {
         if (*P<s16>(btn + 0x54) != 0) break;
-        if (*P<s16>(btn + 0x48) == 2) call_this(0x0040d170, btn, 1u);
-        if (call_this(0x004490e0, self->nameBox) == 0) break;
+        if (*P<s16>(btn + 0x48) == 2) Button_SetState(btn, 1u);
+        if (Text_Length(self->nameBox) == 0) break;
         P<char> path = self->path;
         str_copy(path, 0x0047e8a8u);
-        str_cat(path, call_this(0x004490d0, self->nameBox));
+        str_cat(path, Obj_Field60(self->nameBox));
         str_cat(path, 0x0047e4f4u);
-        if (rt_call(0x00471480, path, self->savedName) != 0) {
+        if (crt_stricmp(path, self->savedName) != 0) {
             u32 e;
             for (e = self->firstEntry; e != 0; e = *P<u32>(e + 0x22c)) {
-                u32 differs = rt_call(0x00471480, path, e + 0xf);  // stricmp
+                u32 differs = crt_stricmp(path, e + 0xf);  // stricmp
                 if (differs == 0) break;
             }
             if (e != 0) {
-                call_this(0x00436ec0, G<u32>(0x00485258), 6u, 0u);
+                Dialog_Open(G<u32>(0x00485258), 6u, 0u);
                 return true;
             }
         }
-        call_this(0x00429b20, self);
+        SaveDialog_Save(self);
         return true;
     }
     case 0x2c05:
         if (*P<s16>(btn + 0x54) != 0) break;
-        if (*P<s16>(btn + 0x48) == 2) call_this(0x0040d170, btn, 1u);
-        if (call_this(0x004490e0, self->nameBox) == 0) break;
-        call_this(0x00436ec0, G<u32>(0x00485258), 7u, 0u);
+        if (*P<s16>(btn + 0x48) == 2) Button_SetState(btn, 1u);
+        if (Text_Length(self->nameBox) == 0) break;
+        Dialog_Open(G<u32>(0x00485258), 7u, 0u);
         return true;
     case 0x2c0c:
         if (*P<s16>(btn + 0x54) != 0) break;
-        if (*P<s16>(btn + 0x48) == 2) call_this(0x0040d170, btn, 1u);
-        if (call_this(0x004490e0, self->nameBox) == 0) break;
-        call_this(0x0041d9b0, 0x004a9990u, 0x0047e2a0u);
-        call_this(0x00429ef0, self, call_this(0x004490d0, self->nameBox));
-        call_this(0x0041d320, 0x004a9990u, 0x0047e2a0u);
+        if (*P<s16>(btn + 0x48) == 2) Button_SetState(btn, 1u);
+        if (Text_Length(self->nameBox) == 0) break;
+        Game_Save(0x004a9990u, 0x0047e2a0u);
+        World_LoadBackdrop(self, Obj_Field60(self->nameBox));
+        Layout_Load(0x004a9990u, 0x0047e2a0u);
         return true;
     case 0x2c09:
-        call_this(0x00428f90, self, btn);
+        Card_Select(self, btn);
         return true;
     case 0x2c07: {
         if (*P<s16>(btn + 0x54) != 0) break;
         if (*P<s16>(btn + 0x48) == 2) {
-            call_this(0x004479d0, 0x004855e8u, 0x5015u, G<u32>(0x00485574), G<u32>(0x00485578), 4u);
-            call_this(0x00429850, self, *P<u32>(self->current + 0x228));
+            Sounds_Play(0x004855e8u, 0x5015u, G<u32>(0x00485574), G<u32>(0x00485578), 4u);
+            Panel_Show(self, *P<u32>(self->current + 0x228));
         }
         Point p1;
-        p1 = call_this<Point>(0x00436a40, self, G<u32>(0x00485564), G<u32>(0x00485568));
+        p1 = Obj_ToLocal(self, G<u32>(0x00485564), G<u32>(0x00485568));
         if (*P<s16>(btn + 0x48) == 1 && call_virtual<bool>(btn, 8, p1.x, p1.y) && G<u8>(0x004855ae) != 0) {
-            call_this(0x0040d170, btn, 2u);
+            Button_SetState(btn, 2u);
             *P<u16>(btn + 0x54) = 6;
         }
         break;
@@ -778,13 +778,13 @@ static bool SaveDialog_OnButton(P<SaveDialog> self, P<u8> btn) {
     case 0x2c08: {
         if (*P<s16>(btn + 0x54) != 0) break;
         if (*P<s16>(btn + 0x48) == 2) {
-            call_this(0x004479d0, 0x004855e8u, 0x5015u, G<u32>(0x00485574), G<u32>(0x00485578), 4u);
-            call_this(0x00429850, self, *P<u32>(self->current + 0x22c));
+            Sounds_Play(0x004855e8u, 0x5015u, G<u32>(0x00485574), G<u32>(0x00485578), 4u);
+            Panel_Show(self, *P<u32>(self->current + 0x22c));
         }
         Point p2;
-        p2 = call_this<Point>(0x00436a40, self, G<u32>(0x00485564), G<u32>(0x00485568));
+        p2 = Obj_ToLocal(self, G<u32>(0x00485564), G<u32>(0x00485568));
         if (*P<s16>(btn + 0x48) == 1 && call_virtual<bool>(btn, 8, p2.x, p2.y) && G<u8>(0x004855ae) != 0) {
-            call_this(0x0040d170, btn, 2u);
+            Button_SetState(btn, 2u);
             *P<u16>(btn + 0x54) = 6;
         }
         break;
@@ -809,21 +809,21 @@ struct CardItem {
     s16 state;          // +48
 };
 #pragma pack()
-static void Card_Select(P<CardWin> self, P<CardItem> item) {
+void Card_Select(P<CardWin> self, P<CardItem> item) {
     if (item.a != self->selected && item->state != 3) {
-        if (call_this(0x004490e0, self->selected) != 0) {
-            u32 a = call_this(0x004490d0, self->selected);
-            u32 b = call_this(0x004490d0, item);
+        if (Text_Length(self->selected) != 0) {
+            u32 a = Obj_Field60(self->selected);
+            u32 b = Obj_Field60(item);
             if (str_cmp(b, a) != 0 && item->state == 2) {
                 u32 link = item->link;
-                if (self->view != 0 && self->view_target == link + 0x50) call_this(0x00428400, self, 0u);
-                call_this(0x0040d170, item, 1u);
+                if (self->view != 0 && self->view_target == link + 0x50) Owner_ShowPreview(self, 0u);
+                Button_SetState(item, 1u);
             }
-            a = call_this(0x004490d0, self->selected);
-            b = call_this(0x004490d0, item);
+            a = Obj_Field60(self->selected);
+            b = Obj_Field60(item);
             if (str_cmp(b, a) == 0 && item->state == 1) {
-                call_this(0x0040d170, item, 2u);
-                call_this(0x00428400, self, item->link);
+                Button_SetState(item, 2u);
+                Owner_ShowPreview(self, item->link);
             }
         }
     }
@@ -849,15 +849,15 @@ struct ListDialog {
 // 2-5 the up and down keys (26h, 28h) press the up or down button (0040d170, state 6); other keys
 // go to the name box (00449100) and the list steps to the entry that sorts next to the typed
 // name (00429850). Backspace and Delete return whether the name box took the key.
-static bool ListDialog_Key(P<ListDialog> self, u32 key) {
-    bool done = call_this<bool>(0x00454ae0, self, key);
+bool ListDialog_Key(P<ListDialog> self, u32 key) {
+    bool done = Keys_EnterEscape(self, key);
     s16 mode;
     u32 next;
     if (done == 0 && ((mode = self->mode) == 2 || mode == 3 || mode == 4 || mode == 5)) switch (key) {
     case 0x26:
         done = true;
         if (self->upButton != 0 && *P<s16>(self->upButton + 0x48) == 1) {
-            call_this(0x0040d170, self->upButton, 2u);
+            Button_SetState(self->upButton, 2u);
             *P<u16>(self->upButton + 0x54) = 6;
             return done;
         }
@@ -865,29 +865,29 @@ static bool ListDialog_Key(P<ListDialog> self, u32 key) {
     case 0x28:
         done = true;
         if (self->downButton != 0 && *P<s16>(self->downButton + 0x48) == 1) {
-            call_this(0x0040d170, self->downButton, 2u);
+            Button_SetState(self->downButton, 2u);
             *P<u16>(self->downButton + 0x54) = 6;
             return done;
         }
         break;
     case 8:
     case 0x2e:
-        done = call_this<u8>(0x00449100, self->nameBox, key) != 0 ? true : false;
-        while (str_cmp(call_this(0x004490d0, self->listEntry), call_this(0x004490d0, self->nameBox)) > 0 &&
+        done = (u8)TextEntry_Char(self->nameBox, key) != 0 ? true : false;
+        while (str_cmp(Obj_Field60(self->listEntry), Obj_Field60(self->nameBox)) > 0 &&
                (next = *P<u32>(self->current + 0x228)) != 0)
-            call_this(0x00429850, self, next);
-        while (str_cmp(call_this(0x004490d0, self->listEntry), call_this(0x004490d0, self->nameBox)) < 0 &&
-               call_this(0x004490e0, self->list) > 0u)
-            call_this(0x00429850, self, *P<u32>(self->current + 0x22c));
+            Panel_Show(self, next);
+        while (str_cmp(Obj_Field60(self->listEntry), Obj_Field60(self->nameBox)) < 0 &&
+               Text_Length(self->list) > 0u)
+            Panel_Show(self, *P<u32>(self->current + 0x22c));
         break;
     default:
-        call_this(0x00449100, self->nameBox, key);
-        while (str_cmp(call_this(0x004490d0, self->listEntry), call_this(0x004490d0, self->nameBox)) > 0 &&
+        TextEntry_Char(self->nameBox, key);
+        while (str_cmp(Obj_Field60(self->listEntry), Obj_Field60(self->nameBox)) > 0 &&
                (next = *P<u32>(self->current + 0x228)) != 0)
-            call_this(0x00429850, self, next);
-        while (str_cmp(call_this(0x004490d0, self->listEntry), call_this(0x004490d0, self->nameBox)) < 0 &&
-               call_this(0x004490e0, self->list) > 0u)
-            call_this(0x00429850, self, *P<u32>(self->current + 0x22c));
+            Panel_Show(self, next);
+        while (str_cmp(Obj_Field60(self->listEntry), Obj_Field60(self->nameBox)) < 0 &&
+               Text_Length(self->list) > 0u)
+            Panel_Show(self, *P<u32>(self->current + 0x22c));
         done = true;
         break;
     }

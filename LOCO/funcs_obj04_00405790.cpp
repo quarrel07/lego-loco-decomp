@@ -1,5 +1,5 @@
 // obj04_00405790: object 4 of the game code, functions 00405790..00405900; where it starts: stand-in (config/files.tsv)
-#include "decomp/decomp.h"
+#include "game/functions.h"
 
 // 00405790: constructor of the class with vtable 00477488: its base (004369d0), the two
 // values (c, d) at +74h and +78h, kind 2 at +4, clears its fields, sets +24h to 1, copies the
@@ -28,8 +28,8 @@ struct Obj477488 {
     u32 f78;
     char text[1];
 };
-static P<Obj477488> Obj477488_Construct(P<Obj477488> self, s32 a, s16 b, u32 c, u32 d) {
-    base_ctor(0x004369d0, self);
+P<Obj477488> Obj477488_Construct(P<Obj477488> self, s32 a, s16 b, u32 c, u32 d) {
+    base_ctor(RectObj_Ctor, self);
     *P<u32>(self) = 0x00477488;
     self->f74 = c;
     self->f78 = d;
@@ -45,7 +45,7 @@ static P<Obj477488> Obj477488_Construct(P<Obj477488> self, s32 a, s16 b, u32 c, 
     self->f58 = 0;
     self->f24 = 1;
     str_copy((u32)self + 0x7c, 0x004851d0u);
-    if (a > 0) call_this(0x00405900, self, a, (s32)b, 0u);
+    if (a > 0) SpriteObj_Load(self, a, (s32)b, 0u);
     self->f70 = 0;
     return self;
 }
@@ -53,9 +53,9 @@ DECOMP_CONSTRUCTOR(0x00405790, Obj477488_Construct);
 
 // 00405850: deleting destructor, destructor step 00405870.
 // DECOMP_COMPILER_MADE M_00405790: VC5 makes this deleting destructor itself (with the class's vtable), as the original's compiler did; this text is for compilers that don't make it themselves
-static P<u32> ObjC_Delete(P<u32> self, u32 flags) {
-    call_this(0x00405870, self);
-    if (flags & 1) rt_call(0x00465cd0, self);
+P<u32> ObjC_Delete(P<u32> self, u32 flags) {
+    Holder_Destroy(self);
+    if (flags & 1) crt_delete(self);
     return self;
 }
 DECOMP_THISCALL(0x00405850, ObjC_Delete);
@@ -74,25 +74,25 @@ struct Holder {
     u32 f5c;  // +5Ch
 };
 struct PartFlags { u8 pad[0x162]; u8 open; };
-static void Holder_Destroy(P<Holder> self) {
+void Holder_Destroy(P<Holder> self) {
     *P<u32>(self) = 0x00477488;
     if (self->child != 0) {
-        call_this(0x0040eca0, self->child);
+        Player_Release(self->child);
         self->f5c = 0;
     }
     if (self->part != 0) {
         if (P<PartFlags>(self->part)->open == 1) {
-            call_this(0x00436ab0, self);
+            Obj_MarkForRedraw(self);
             call_virtual(self->part, 8);
         }
         self->part = 0;
     }
     if (self->view != 0) {
         self->f5c = 0;
-        call_this(0x00448ee0, self->view);
+        Obj_Unuse(self->view);
         self->view = 0;
     }
-    base_dtor(0x00436a00, self);
+    base_dtor(Ctor_477820, self);
 }
 DECOMP_DESTRUCTOR(0x00405870, Holder_Destroy);
 
@@ -129,7 +129,7 @@ struct SpriteObj {
 // is already loaded and `force` is 0: releases the old one, sets the rectangles at +8 and +30h from
 // the new one's 16-bit size, then selects frame n (the record's first frame at +1Eh when n < 0)
 // through virtual slot 1Ch. Returns whether a frame was selected.
-static bool SpriteObj_Load(P<SpriteObj> self, s32 id, s32 n, u8 force) {
+bool SpriteObj_Load(P<SpriteObj> self, s32 id, s32 n, u8 force) {
     self->f58 = 0;
     if (self->res == 0u || force != 0 || self->res->id != id) {
         self->busy = 1;
@@ -138,9 +138,9 @@ static bool SpriteObj_Load(P<SpriteObj> self, s32 id, s32 n, u8 force) {
             call_virtual(self->res, 8);
             self->res = 0u;
         }
-        if (id > 0) self->res = call_this(0x00446ea0, 0x004855e8u, id);
+        if (id > 0) self->res = Text_GetByPointer(0x004855e8u, id);
         if (self->res == 0u) {
-            call_this(0x00405ab0, self, -1);
+            Shower_Show(self, -1);
             self->busy = 0;
             return false;
         }
@@ -151,8 +151,8 @@ static bool SpriteObj_Load(P<SpriteObj> self, s32 id, s32 n, u8 force) {
         }
         s32 top = self->area.top;
         s32 left = self->area.left;
-        call_import(0x00477384, P<Rect>(&self->area), left, top, self->res->w + left, self->res->h + top);
-        call_import(0x00477384, P<Rect>(&self->frame_rect), 0u, 0u, (u32)self->res->w, (u32)self->res->h);
+        SetRect(P<Rect>(&self->area), left, top, self->res->w + left, self->res->h + top);
+        SetRect(P<Rect>(&self->frame_rect), 0u, 0u, (u32)self->res->w, (u32)self->res->h);
         self->frame = -1;
     }
     self->f2c = self->res->f164;

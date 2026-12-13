@@ -1,5 +1,5 @@
 // obj10_0040b5a0: object 10 of the game code, functions 0040b5a0..0040d340; where it starts: guess (config/files.tsv)
-#include "decomp/decomp.h"
+#include "game/functions.h"
 
 // ---- More small ones ----
 
@@ -7,7 +7,7 @@
 static inline bool ModeIs10() { return G<u32>(0x004851f4) == 10; }
 
 // 0040b5a0: drops the reference at 14h: decrements the 16-bit count at +114h of the target (unless the global mode at 4851F4 is 10) and clears the pointer.
-static void Ref_Drop(P<u8> self) {
+void Ref_Drop(P<u8> self) {
     if (*P<u32>(self + 0x14) != 0 && !ModeIs10()) {
         *P<s16>(*P<u32>(self + 0x14) + 0x114) -= 1;
         *P<u32>(self + 0x14) = 0;
@@ -16,7 +16,7 @@ static void Ref_Drop(P<u8> self) {
 DECOMP_THISCALL(0x0040b5a0, Ref_Drop);
 
 // 0040b5d0: copies the seven values at +4..+1Ch from another object.
-static void Obj_CopyFields(P<u32> self, P<u32> src) {
+void Obj_CopyFields(P<u32> self, P<u32> src) {
     self[1] = src[1];
     self[2] = src[2];
     self[3] = src[3];
@@ -51,7 +51,7 @@ struct TabFinder {
 // +8Ah, 16 pixels per cell): when x is not the first entry's, an entry with that x (stores its
 // absolute x at +0Ch), else when y is not the first entry's, one with that y (+10h); the index
 // goes to +8. True when found.
-static u8 Table_Find(P<TabFinder> self, s32 x, s32 y) {
+u8 Table_Find(P<TabFinder> self, s32 x, s32 y) {
     u8 ok = 0;
     P<TabOwner> owner = self->owner;
     if (owner == 0) return 0;
@@ -120,14 +120,14 @@ static inline s32 CellOf(s32 v) {
 // of the record's offset (+630h, count +636h) matching x inside the cell at +8, with the point it
 // names (offset plus origin times 16) at +0Ch/+10h. The origin is assigned to a local declared
 // first (`o = call(...)`), then stored: the cell pointer is read again after the call, as the original.
-static bool Obj_LocateCell(P<CellSeeker> self, s32 x, s32 y, u32 unused) {
-    self->cell = call_this(0x00455620, 0x004aad08u, CellOf(x), CellOf(y), 0u);
+bool Obj_LocateCell(P<CellSeeker> self, s32 x, s32 y, u32 unused) {
+    self->cell = World_ObjectAt(0x004aad08u, CellOf(x), CellOf(y), 0u);
     if (self->cell == 0) return false;
-    if ((u8)rt_call(0x00446030, self->cell->rec->id) != 3) return false;
+    if ((u8)(u32)PackedValueFilter(self->cell->rec->id) != 3) return false;
     P<CellRec> rec = self->cell->rec;
     self->state = 1;
     CellPair o;
-    o = call_this<struct CellPair>(0x00455740, 0x004aad08u, CellOf(x), CellOf(y), 0u);
+    o = CellMap_ItemValue(0x004aad08u, CellOf(x), CellOf(y), 0u);
     self->cell->origin = o;
     P<CellInfo> cell = self->cell;
     u16 count = rec->count;
@@ -178,7 +178,7 @@ struct RouteView {  // a train's view moving along the track
 };
 #pragma pack()
 
-static u32 RouteView_NextPiece(P<RouteView> self) {
+u32 RouteView_NextPiece(P<RouteView> self) {
     P<RoutePiece> item;
     P<s16> at = self->piece->rec->points + self->index * 2;
     Point pt;
@@ -187,16 +187,16 @@ static u32 RouteView_NextPiece(P<RouteView> self) {
     item = self->piece;
     if (pt.x >= 0 && pt.y >= 0) {
         GridPos id;
-        id = *P<GridPos>(call_this(0x004557c0, 0x004aad08u, P<GridPos>(&id), pt.x >> 4, pt.y >> 4, 0u));
+        id = *P<GridPos>((u32)World_ObjectIdAt(0x004aad08u, P<GridPos>(&id), pt.x >> 4, pt.y >> 4, 0u));
         if (id.x >= 0) {
             s32 bx, y;
             // STAND-IN: three identical arms on the flags of the id.x test (C2 merges them back, no code left); their two
             // extra id reads put id below by in the frame, as the original (a tie between frame slots)
             if (id.x > 0) { bx = id.x * 16; y = id.y; } else if (id.x == 0) { bx = id.x * 16; y = id.y; } else { bx = id.x * 16; y = id.y; }
             s32 by = y * 16;
-            P<RoutePiece> obj = call_this(0x00455620, 0x004aad08u, pt.x >> 4, pt.y >> 4, 0u);
+            P<RoutePiece> obj = World_ObjectAt(0x004aad08u, pt.x >> 4, pt.y >> 4, 0u);
             // each failure returns self->piece on its own path (C2 merges them): the extra uses of self give it ESI over obj
-            if ((u8)rt_call(0x00446030, *P<u32>(obj->rec.a + 4)) != 3) return self->piece.a;
+            if ((u8)(u32)PackedValueFilter(*P<u32>(obj->rec.a + 4)) != 3) return self->piece.a;
             if (obj != 0) {
                 P<RouteRec> rec = obj->rec;
                 if (obj->mode != 4 || rec->kind == 0x0d) {
@@ -261,11 +261,11 @@ DECOMP_THISCALL(0x0040b880, RouteView_NextPiece);
 // The train either goes on (0044d5e0, when 0044d630 agrees) or waits:
 // 0044d740(1), with +90h = 1 and the 16-bit +36h = 2.
 static void Train_GoOnOrWait(u32 train) {
-    if (call_this<bool>(0x0044d630, train)) {
-        call_this(0x0044d5e0, train, *P<u32>(train + 8) == 0 ? 1u : 0u, 1u);
+    if (Holder44_SameLink(train)) {
+        Obj_RunIfChanged(train, *P<u32>(train + 8) == 0 ? 1u : 0u, 1u);
         return;
     }
-    call_this(0x0044d740, train, 1u);
+    Group_SetMode(train, 1u);
     *P<u8>(train + 0x90) = 1;
     *P<u16>(train + 0x36) = 2;
 }
@@ -286,19 +286,19 @@ static void Train_GoOnOrWait(u32 train) {
 // view one route point (states 0) or along the piece (states 1 and 4).
 // STAND-IN (two empty tests, r1 and r2): each makes its piece record pointer an allocator value. r1 held in
 // EAX at the byte load byte-cuts `state` to EDI; r2 puts the second switch's temps in the original's rotation.
-static bool RouteView_Move(P<u32> self, u32 train) {
+bool RouteView_Move(P<u32> self, u32 train) {
     u8 moved = 0;
     bool result = false;
     u32 piece = self[5];
     if (piece == 0 || *P<u8>(piece + 0x18) != 1) return false;
     u32 rec = *P<u32>(piece + 0x40);
     if (self[6] != 4 && self[6] != 2 && self[7] != 4 && self[7] != 5) {
-        if (call_this<bool>(0x0044bcd0, rec, (s16)*P<u16>(self + 2)) == true) {
-            u32 next = call_this(0x0040b880, self);
+        if (Item_AcceptsId(rec, (s16)*P<u16>(self + 2)) == true) {
+            u32 next = RouteView_NextPiece(self);
             if (next == 0) {
                 moved = 1;
                 rec = *P<u32>(self[5] + 0x40);
-                if (call_this<bool>(0x0044bd10, rec) == true) {
+                if (Item_IsKind1to4(rec) == true) {
                     u32 station = *P<u32>(*P<u32>(train + 0x20) + 0x14);
                     if (*P<u32>(station + 0x11c) == 1 && *P<u32>(train + 0x60) != 1) {
                         Train_GoOnOrWait(train);
@@ -308,33 +308,33 @@ static bool RouteView_Move(P<u32> self, u32 train) {
                     self[6] = 1;
                     *P<u32>(train + 0x60) = 1;
                     *P<u32>(train + 0x2e) = *P<u32>(*P<u32>(*P<u32>(train + 0x20) + 0x14) + 0x88);
-                } else if (call_this<bool>(0x0044bd30, rec) == true) {
+                } else if (Item_IsKind7to10(rec) == true) {
                     if (*P<u32>(train + 0x64) != 0) {
                         Train_GoOnOrWait(train);
                         return false;
                     }
-                    if (call_this<bool>(0x004129c0, self[5], train)) self[7] = 1;
+                    if (Obj_Accept(self[5], train)) self[7] = 1;
                 }
                 if (*P<u32>(piece + 0x118) == train) *P<u32>(piece + 0x118) = 0;
             } else {
                 u32 kind = *P<u32>(next + 0x10c);
                 if (kind == 8) {
-                    call_this(0x0044d740, train, 0u);
+                    Group_SetMode(train, 0u);
                     return false;
                 }
                 if (kind == 2) {
-                    if (!call_this<bool>(0x0040c460, self, train, next)) return false;
+                    if (!Step_Toggle(self, train, next)) return false;
                 } else if (kind == 7) {
                     bool go_on = false;
-                    if (call_this(0x00435020, 0x00485448u, *P<Rect>(next + 8)) != 0) {
-                        call_this(0x0044d740, train, 1u);
+                    if (Holder_Hit(0x00485448u, *P<Rect>(next + 8)) != 0) {
+                        Group_SetMode(train, 1u);
                         self[5] = piece;
                     } else {
                         call_virtual(next, 0x1c, 0u);
-                        if (call_this(0x0040b880, self) != 0) {
-                            call_this(0x0044d740, train, 1u);
+                        if (RouteView_NextPiece(self) != 0) {
+                            Group_SetMode(train, 1u);
                         } else {
-                            call_this(0x0044d740, train, 2u);
+                            Group_SetMode(train, 2u);
                             go_on = true;
                         }
                     }
@@ -343,18 +343,18 @@ static bool RouteView_Move(P<u32> self, u32 train) {
                     Train_GoOnOrWait(train);
                     return false;
                 } else {
-                    call_this(0x0044d740, train, 1u);
+                    Group_SetMode(train, 1u);
                     return false;
                 }
             }
         }
-        if (call_this<bool>(0x0040c3d0, self, train)) return false;
+        if (Spot_TryCatch(self, train)) return false;
         if (*P<u32>(train + 0x5c) == 1) {
             u32 p = self[5];
             if (p != 0) {
                 switch (*P<u32>(p + 0x10c)) {
                 case 1:
-                    call_this(0x0044ca50, train);
+                    Group_OnState(train);
                     break;
                 case 2: {
                     if (*P<s16>(p + 0x114) > 1) return false;
@@ -363,7 +363,7 @@ static bool RouteView_Move(P<u32> self, u32 train) {
                     if ((dir == 1 && self[2] == 1) || (dir == 0 && self[2] == (u32)*P<u16>(prec + 0x636) - 1) ||
                         (dir == 1 && self[2] == (u32)*P<u16>(prec + 0x636) + 2) ||
                         (dir == 0 && self[2] == (u32)*P<u16>(prec + 0x638) - 1)) {
-                        call_this(0x0044d740, train, 2u);
+                        Group_SetMode(train, 2u);
                     } else if (*P<u32>(p + 0x110) == 4) {
                         *P<u32>(p + 0x110) = 5;
                     } else if (*P<u32>(p + 0x110) == 5) {
@@ -372,18 +372,18 @@ static bool RouteView_Move(P<u32> self, u32 train) {
                     break;
                 }
                 case 7:
-                    if (call_this(0x00435020, 0x00485448u, *P<Rect>(p + 8)) == 0) {
+                    if (Holder_Hit(0x00485448u, *P<Rect>(p + 8)) == 0) {
                         *P<u32>(self[5] + 0x110) = 5;
                         call_virtual(self[5], 0x1c, 0u);
-                        call_this(0x0044d740, train, 2u);
+                        Group_SetMode(train, 2u);
                     }
                     break;
                 default:
-                    if (moved == 1) call_this(0x0044d740, train, 2u);
+                    if (moved == 1) Group_SetMode(train, 2u);
                     break;
                 }
             } else {
-                call_this(0x0044d740, train, 1u);
+                Group_SetMode(train, 1u);
             }
         } else {
             u32 p = self[5];
@@ -412,7 +412,7 @@ static bool RouteView_Move(P<u32> self, u32 train) {
                         }
                         result = true;
                     } else if (self[7] == 4 || self[7] == 5) {
-                        if (call_this<bool>(0x0040cb10, self)) call_virtual(self[5], 0x1c, 0u);
+                        if (View_ScrollStep(self)) call_virtual(self[5], 0x1c, 0u);
                         result = true;
                     }
                 } else {
@@ -467,7 +467,7 @@ static bool RouteView_Move(P<u32> self, u32 train) {
         }
         result = true;
     } else if (self[7] == 4 || self[7] == 5) {
-        if (call_this<bool>(0x0040cb10, self)) call_virtual(self[5], 0x1c, 0u);
+        if (View_ScrollStep(self)) call_virtual(self[5], 0x1c, 0u);
         result = true;
     }
 done:
@@ -476,7 +476,7 @@ done:
 DECOMP_THISCALL(0x0040bbd0, RouteView_Move);
 
 // 0040c3d0: tries to catch a piece on this spot: only for kinds 12h/13h of the record at 40h. A piece with 16-bit state 1 at +36h is reset to 0 (returns false); otherwise when 0044c370 accepts it and the spot is the first (4: 0, 8: 1) or the last (4: 1, 8: the record's 16-bit count at +636h minus 1), it is stored at 118h of the owner (14h), its state set to 200 (0044d740(1)) and true is returned.
-static bool Spot_TryCatch(P<u8> self, P<u8> piece) {
+bool Spot_TryCatch(P<u8> self, P<u8> piece) {
     bool caught = false;
     P<u8> rec = *P<u32>(*P<u32>(self + 0x14) + 0x40);
     s8 kind = rec[0x63a];
@@ -484,12 +484,12 @@ static bool Spot_TryCatch(P<u8> self, P<u8> piece) {
         if (*P<s16>(piece + 0x36) == 1) {
             *P<s16>(piece + 0x36) = 0;
         } else {
-            s8 ok = call_this<s8>(0x0044c370, piece);
+            s8 ok = (s8)Obj_AnySlotState2(piece);
             if (ok != 0 && ((*P<s32>(self + 4) == 0 && *P<s32>(self + 8) == 1) ||
                             (*P<s32>(self + 4) == 1 && *P<s32>(self + 8) == *P<u16>(rec + 0x636) - 1))) {
                 *P<u32>(*P<u32>(self + 0x14) + 0x118) = piece;
                 *P<s16>(piece + 0x36) = 200;
-                call_this(0x0044d740, piece, 1u);
+                Group_SetMode(piece, 1u);
                 caught = true;
             }
         }
@@ -499,10 +499,10 @@ static bool Spot_TryCatch(P<u8> self, P<u8> piece) {
 DECOMP_THISCALL(0x0040c3d0, Spot_TryCatch);
 
 // 0040c460: steps the state (4 <-> 5 at +110h of the second object) unless the position at +8 sits on an end given by the mode at +4 and the counts in the record at +40h; when the move is not possible the owner at +14h gets slot 1Ch (1 when its state is 4, 0 when 5); true when that path was taken.
-static bool Step_Toggle(P<u8> self, P<u8> first, P<u8> other) {
+bool Step_Toggle(P<u8> self, P<u8> first, P<u8> other) {
     bool ok = false;
     if (*P<s16>(other + 0x114) >= 1) {
-        call_this(0x0044d740, first, 1u);
+        Group_SetMode(first, 1u);
         return false;
     }
     u32 mode = *P<u32>(self + 4);
@@ -514,7 +514,7 @@ static bool Step_Toggle(P<u8> self, P<u8> first, P<u8> other) {
         u32 st = *P<u32>(other + 0x110);
         if (st == 4) *P<u32>(other + 0x110) = 5;
         else if (st == 5) *P<u32>(other + 0x110) = 4;
-        if (call_this(0x0040b880, self) == 0) {
+        if (RouteView_NextPiece(self) == 0) {
             P<u8> h = *P<u32>(self + 0x14);
             u32 hs = *P<u32>(h + 0x110);
             if (hs == 4) {
@@ -550,7 +550,7 @@ DECOMP_THISCALL(0x0040c460, Step_Toggle);
 // (004AAD0C x 004AAD10) goes to state 2. False only when there's no item.
 // STAND-IN: the four `if (rN == 0) { }` tests give each record pointer a second use, so it is the
 // allocator's value (not a rotation pick); this sets the scratch registers of the switch heads and v[5]'s weight.
-static bool RouteView_Step(P<s32> self, u32 train, u32 piece) {
+bool RouteView_Step(P<s32> self, u32 train, u32 piece) {
     P<u32> v(self.a);
     u32 rec;
     u32 item;
@@ -568,14 +568,14 @@ static bool RouteView_Step(P<s32> self, u32 train, u32 piece) {
     }
     rec = *P<u32>(v[5] + 0x40);
     if (self[6] == 4 || self[7] == 4 || self[7] == 5) goto back;
-    if (call_this<u8>(0x0044bcd0, rec, (s16)*P<s16>(self.a + 8)) == 1) {
-        u32 engine = call_this(0x0044d4c0, train);
-        if (call_this(0x0040b880, self) == 0) {
+    if ((u8)Item_AcceptsId(rec, (s16)*P<s16>(self.a + 8)) == 1) {
+        u32 engine = Train_EngineRecord(train);
+        if (RouteView_NextPiece(self) == 0) {
             rec = *P<u32>(v[5] + 0x40);
-            if (*P<u32>(train + 0x60) != 4 && call_this<bool>(0x0044bd10, rec)) {
+            if (*P<u32>(train + 0x60) != 4 && Item_IsKind1to4(rec)) {
                 self[6] = 1;
                 *P<u32>(piece + 0x440) = 1;
-            } else if (*P<u32>(train + 0x64) != 4 && *P<u32>(train + 0x64) != 5 && call_this<bool>(0x0044bd30, rec)) {
+            } else if (*P<u32>(train + 0x64) != 4 && *P<u32>(train + 0x64) != 5 && Item_IsKind7to10(rec)) {
                 self[7] = 1;
                 *P<u32>(piece + 0x444) = 1;
             }
@@ -591,7 +591,7 @@ static bool RouteView_Step(P<s32> self, u32 train, u32 piece) {
                 case 4: if (self[4] >= G<s32>(0x004aad10)) self[6] = 2; break;
             }
             if (self[6] != 2 && self[6] != 3) {
-                call_this(0x0044d740, train, 1u);
+                Group_SetMode(train, 1u);
             } else {
                 switch (*P<u8>(*P<u32>(it2 + 0x40) + 0x63a)) {
                     case 1: case 7: self[3] -= 1; break;
@@ -642,7 +642,7 @@ static bool RouteView_Step(P<s32> self, u32 train, u32 piece) {
             case 4: if (self[4] <= G<s32>(0x004aad10)) { self[6] = 0; goto done; } break;
         }
     } else if (self[7] == 4 || self[7] == 5) {
-        call_this(0x0040cb10, self);
+        View_ScrollStep(self);
     }
 done:
     return true;
@@ -661,7 +661,7 @@ back:
                 case 4: if (self[4] <= G<s32>(0x004aad10)) { self[6] = 0; goto done; } break;
             }
         } else if (self[7] == 4 || self[7] == 5) {
-            call_this(0x0040cb10, self);
+            View_ScrollStep(self);
         }
         goto done;
 }
@@ -673,7 +673,7 @@ DECOMP_THISCALL(0x0040c580, RouteView_Step);
 // edge of the visible area (sizes at +88h / +8Ah of the item, +16Bh / +16Ch of
 // the record, in 16-pixel tiles), re-centers through 0040b610 and clears +1Ch.
 // True when +1Ch is 0 afterwards.
-static bool View_ScrollStep(P<u8> self) {
+bool View_ScrollStep(P<u8> self) {
     u32 item = *P<u32>(self + 0x14);
     u32 rec = *P<u32>(item + 0x40);
     P<s32> x(self.a + 0xc), y(self.a + 0x10);
@@ -686,25 +686,25 @@ static bool View_ScrollStep(P<u8> self) {
     switch (*P<u8>(rec + 0x63a)) {
         case 7:
             if (*x > (s32)(((u32)*P<u8>(rec + 0x16b) + *P<s16>(item + 0x88)) * 16 - 16)) {
-                call_this(0x0040b610, self, (u32)*x, (u32)*y);
+                Table_Find(self, (u32)*x, (u32)*y);
                 *P<u32>(self + 0x1c) = 0;
             }
             break;
         case 8:
             if (*x < (*P<s16>(item + 0x88) + 1) * 16) {
-                call_this(0x0040b610, self, (u32)*x, (u32)*y);
+                Table_Find(self, (u32)*x, (u32)*y);
                 *P<u32>(self + 0x1c) = 0;
             }
             break;
         case 9:
             if (*y > (s32)(((u32)*P<u8>(rec + 0x16c) + *P<s16>(item + 0x8a) - 2) * 16)) {
-                call_this(0x0040b610, self, (u32)*x, (u32)*y);
+                Table_Find(self, (u32)*x, (u32)*y);
                 *P<u32>(self + 0x1c) = 0;
             }
             break;
         case 10:
             if (*y < (*P<s16>(item + 0x8a) + 1) * 16) {
-                call_this(0x0040b610, self, (u32)*x, (u32)*y);
+                Table_Find(self, (u32)*x, (u32)*y);
                 *P<u32>(self + 0x1c) = 0;
             }
             break;
@@ -714,7 +714,7 @@ static bool View_ScrollStep(P<u8> self) {
 DECOMP_THISCALL(0x0040cb10, View_ScrollStep);
 
 // 0040cc20: checks the object's position against the world edges by its kind (byte at 63Ah of the record at 40h of the owner at 14h): kinds 1/2 test the value at +0Ch against 0 / the limit at 4AAD0C, kinds 3/4 the value at +10h against 0 / the limit at 4AAD10; past an edge the state at 18h becomes 2.
-static void Mover_CheckEdges(P<u8> self) {
+void Mover_CheckEdges(P<u8> self) {
     switch (*P<u8>(*P<u32>(*P<u32>(self + 0x14) + 0x40) + 0x63a)) {
     case 1:
         if (*P<s32>(self + 0x0c) < 1) {
@@ -742,7 +742,7 @@ DECOMP_THISCALL(0x0040cc20, Mover_CheckEdges);
 
 // DECOMP_SYMBOLS 100: names the original declared before this function; without them Visual C++ 5.0 swaps eax and edx here (100..136 match, 0..63 do not)
 // 0040cc90: while the state at 1Ch is 1, checks the position (+0Ch / +10h) against the owner's (14h) cell box by the kind in the record (63Ah): kinds 7..10 test one edge each (box origin from the owner's 16-bit cell at +88h / +8Ah, size from the record's byte at +16Bh / +16Ch, 16 pixels per cell); past that edge the state becomes 2.
-static void Mover_CheckBox(P<u8> self) {
+void Mover_CheckBox(P<u8> self) {
     if (*P<s32>(self + 0x1c) == 1) {
         P<u8> owner = *P<u32>(self + 0x14);
         P<u8> rec = *P<u32>(owner + 0x40);
@@ -800,13 +800,13 @@ struct Mover {  // a train's mover: the piece index, position and two states
 // 0040cd60: one step of a train's mover: flips +4, advances the edge state at 18h (4 = left the
 // world: back to 0 inside the edges, then re-centered or its index reset by the record's kind) and
 // the action state at 1Ch by the input and the record id.
-static void Mover_Step(P<Mover> self, u32 input) {
+void Mover_Step(P<Mover> self, u32 input) {
     P<MoverRecord> rec = self->owner->rec;
     u32 move_at = input + 0x60;
-    call_this<bool>(0x0044bcd0, rec, (s16)self->index);
-    if (call_this<bool>(0x0044bcd0, rec, (s16)self->index) == false) {
+    (bool)Item_AcceptsId(rec, (s16)self->index);
+    if (Item_AcceptsId(rec, (s16)self->index) == false) {
         self->flipped = self->flipped == 0;
-    } else if (call_this(0x0040b880, self) == 0) {
+    } else if (RouteView_NextPiece(self) == 0) {
         self->flipped = self->flipped == 0;
     } else {
         self->flipped = self->flipped == 0;
@@ -844,7 +844,7 @@ static void Mover_Step(P<Mover> self, u32 input) {
             break;
         }
         if (self->state == 0 && self->owner->mode == 3) {
-            call_this(0x0040b610, self, self->x, self->y);
+            Table_Find(self, self->x, self->y);
         } else if (self->state != 0) {
             switch (rec->kind) {
             case 1:
@@ -919,8 +919,8 @@ struct Obj477568 {
     u16 f54;
     u8 f56;
 };
-static P<Obj477568> Obj477568_Construct(P<Obj477568> self, u32 a, u32 b, u32 c) {
-    base_ctor(0x004369d0, self);
+P<Obj477568> Obj477568_Construct(P<Obj477568> self, u32 a, u32 b, u32 c) {
+    base_ctor(RectObj_Ctor, self);
     *P<u32>(self) = 0x00477568;
     self->f28 = 0;
     self->f2c = 0;
@@ -930,31 +930,31 @@ static P<Obj477568> Obj477568_Construct(P<Obj477568> self, u32 a, u32 b, u32 c) 
     self->kind = 7;
     self->f54 = 0xffff;
     self->f56 = 1;
-    call_this(0x0040d0b0, self, a, b, c);
+    Obj_AttachImage(self, a, b, c);
     return self;
 }
 DECOMP_CONSTRUCTOR(0x0040cfa0, Obj477568_Construct);
 
 // 0040d020 / 0040d660 / 0040e660 / 0040f270 / 00410660: deleting destructors (flags bit 0: free the memory).
 // DECOMP_COMPILER_MADE M_0040cfa0: VC5 makes this deleting destructor itself (with the class's vtable), as the original's compiler did; this text is for compilers that don't make it themselves
-static P<u32> Obj_Delete_0040d040(P<u32> self, u32 flags) {
-    call_this(0x0040d040, self);
-    if (flags & 1) rt_call(0x00465cd0, self);
+P<u32> Obj_Delete_0040d040(P<u32> self, u32 flags) {
+    Obj477568_Destroy(self);
+    if (flags & 1) crt_delete(self);
     return self;
 }
 DECOMP_THISCALL(0x0040d020, Obj_Delete_0040d040);
 
 // 0040d040: destructor of the class with vtable 00477568: 00436a00 first, deletes the
 // object at +28h (virtual deleting destructor, argument 1) and clears it, then its base (00436a00).
-static void Obj477568_Destroy(P<u8> self) {
+void Obj477568_Destroy(P<u8> self) {
     *P<u32>(self) = 0x00477568;
-    call_this(0x00436a00, self);
+    Ctor_477820(self);
     u32 held = *P<u32>(self + 0x28);
     if (held != 0) {
         call_virtual(held, 0, 1u);
         *P<u32>(self + 0x28) = 0;
     }
-    base_dtor(0x00436a00, self);
+    base_dtor(Ctor_477820, self);
 }
 DECOMP_DESTRUCTOR(0x0040d040, Obj477568_Destroy);
 
@@ -991,15 +991,15 @@ struct AttachObj {
     u8 pad4[0x54 - 0x4a];
     u16 f54;
 };
-static void Obj_AttachImage(P<AttachObj> self, P<ImgOwner> owner, P<ImgInfo> img, u16 flags) {
+void Obj_AttachImage(P<AttachObj> self, P<ImgOwner> owner, P<ImgInfo> img, u16 flags) {
     self->owner = owner;
     self->img = img;
     if (owner == 0 || img == 0) {
         self->flag = 0;
     } else {
-        call_import(0x00477384, (u32)self + 8, (s32)img->x, (s32)img->y,
+        SetRect((u32)self + 8, (s32)img->x, (s32)img->y,
                     (u32)img->w + (s32)img->x, (u32)img->h + (s32)img->y);
-        call_import(0x00477384, (u32)self + 0x34, 0u, 0u, (u32)self->img->w, (u32)self->img->h);
+        SetRect((u32)self + 0x34, 0u, 0u, (u32)self->img->w, (u32)self->img->h);
         self->step = 1;
         self->flags = flags;
         self->f54 = 0xffff;
@@ -1022,10 +1022,9 @@ DECOMP_THISCALL(0x0040d0b0, Obj_AttachImage);
 struct WorldRect {  // a rectangle, copied as one
     u32 left, top, right, bottom;
 };
-static void Button_SetState(P<u8> self, s16 state) {
+void Button_SetState(P<u8> self, s16 state) {
     if (self[0x18] != 1) return;
     if (*P<s16>(self + 0x48) == state) {
-        leave_eax((incoming_eax() & 0xffff0000u) | (u16)state);
         return;
     }
     *P<s16>(self + 0x48) = state;
@@ -1047,11 +1046,10 @@ static void Button_SetState(P<u8> self, s16 state) {
             *P<WorldRect>(*P<u32>(*P<u32>(self + 0x24) + 0x9c) + 8) = *P<WorldRect>(self + 8);
             P<u32>(*P<u32>(*P<u32>(self + 0x24) + 0x9c))[2] += 0u - *P<u32>(*P<u32>(self + 0x24) + 0xa4) * 57;
             P<u32>(*P<u32>(*P<u32>(self + 0x24) + 0x9c))[4] += 0u - *P<u32>(*P<u32>(self + 0x24) + 0xa4) * 57;
-            call_this(0x0040d170, *P<u32>(*P<u32>(self + 0x24) + 0x9c), 2u);
+            Button_SetState(*P<u32>(*P<u32>(self + 0x24) + 0x9c), 2u);
             call_virtual(*P<u32>(*P<u32>(self + 0x24) + 0x9c), 0x20);
             return;
     }
-    leave_eax((u32)((s32)state - 1));
 }
 DECOMP_THISCALL(0x0040d170, Button_SetState);
 
@@ -1076,7 +1074,7 @@ struct FrameObj {  // an animated object
 
 // 0040d2a0: selects frame n (state byte 18h = 1): stores it at 4Ch, sets 34h / 3Ch to its start and
 // end from the 16-bit frame size at +28h of the record at 44h, calls virtual slot 20h and clears 50h.
-static void FrameObj_SelectFrame(P<FrameObj> self, s32 n) {
+void FrameObj_SelectFrame(P<FrameObj> self, s32 n) {
     if (self->state == 1) {
         self->frame = n;
         P<FrameRec> rec = self->rec;
@@ -1101,7 +1099,7 @@ struct StepObj {
     u32 pos;
     s32 steps;
 };
-static bool Obj_StepPosition(P<StepObj> self) {
+bool Obj_StepPosition(P<StepObj> self) {
     if (self->kind == 1) {
         s32 steps = self->steps + 1;
         self->steps = steps;
@@ -1123,7 +1121,7 @@ static bool Obj_StepPosition(P<StepObj> self) {
 }
 DECOMP_THISCALL(0x0040d2f0, Obj_StepPosition);
 
-static const u32 OffsetRect = 0x00477374;
+// DECOMP_NAME OffsetRect = 0x00477374;
 
 // 0040d340: draws a button that is active (+18h = 1) and visible (+56h) onto
 // its panel (+24h). The button's rectangle (+8), shifted left by 57 pixels per
@@ -1133,10 +1131,9 @@ static const u32 OffsetRect = 0x00477374;
 // onto the panel's surface (+40h, its +10h). The rectangle, moved by the
 // panel's screen position (+8, +0Ch) with OffsetRect, is then marked for
 // redraw. The result is the marking's, or what the original leaves in EAX.
-static void Button_Draw(P<u8> self) {
+void Button_Draw(P<u8> self) {
     if (self[0x18] != 1) return;
     if (!self[0x56]) {
-        leave_eax(incoming_eax() & ~0xffu);
         return;
     }
     Rect r = *P<Rect>(self + 8);
@@ -1152,12 +1149,11 @@ static void Button_Draw(P<u8> self) {
     r.left += ox;
     r.right += ox;
     if (r.left < ox || r.top < *P<s32>(panel + 0x34) || r.right > *P<s32>(panel + 0x38) || r.bottom > *P<s32>(panel + 0x3c)) {
-        leave_eax((u32)r.left);
         return;
     }
-    call_this(0x0042b960, *P<u32>(*P<u32>(self + 0x44) + 0x24), r, *P<u32>(*P<u32>(panel + 0x40) + 0x10), *P<Rect>(self + 0x34), 1u);
+    Surface_BlitForward(*P<u32>(*P<u32>(self + 0x44) + 0x24), r, *P<u32>(*P<u32>(panel + 0x40) + 0x10), *P<Rect>(self + 0x34), 1u);
     panel = *P<u32>(self + 0x24);
-    call_import(OffsetRect, rect.a, *P<u32>(panel + 8), *P<u32>(panel + 0xc));
-    call_this(0x00455840, 0x004aad08u, *P<Rect>(rect.a));
+    OffsetRect(rect.a, *P<u32>(panel + 8), *P<u32>(panel + 0xc));
+    ScreenUpdates_MarkRect(0x004aad08u, *P<Rect>(rect.a));
 }
 DECOMP_THISCALL(0x0040d340, Button_Draw);

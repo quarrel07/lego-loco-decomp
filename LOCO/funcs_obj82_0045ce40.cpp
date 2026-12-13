@@ -1,7 +1,6 @@
 // obj82_0045ce40: object 82 of the game code, functions 0045ce40..0045eab0; where it starts: stand-in (config/files.tsv)
-#include "decomp/decomp.h"
+#include "game/functions.h"
 
-#ifndef __clang__
 // The pointer containers as the original's source wrote them (Visual C++ 5.0 only): a class template per
 // container, instantiated per record class. VC5 emits an instance's members and its ??_G at the end of each object
 // that builds one (LINK keeps the first: 00410510's, 00412140 .. 004125c0 for the 10Ch-byte record). The record classes of that list
@@ -319,7 +318,6 @@ template <class T, u32 N> bool SortedListT<T, N>::IsUnsorted() {
     }
     return cmp < 0;
 }
-#endif
 
 // ---- 0045ce40: a local pointer list built and destroyed inline (LocalObject with functions of the file) ----
 
@@ -329,14 +327,14 @@ static P<u8> PtrBuf477798_Construct(P<u8> self, u32 n) {
     *P<u32>(self) = 0x00477798;
     *P<u32>(self + 8) = 0;
     *P<u32>(self + 4) = 0;
-    call_this(0x00435d10, self, n);
+    PtrList_Resize(self, n);
     return self;
 }
 static void PtrBuf477798_Destroy(P<u8> self) {
     *P<u32>(self) = 0x00477798;
     u32 data = *P<u32>(self + 4);
     *P<u32>(self + 8) = 0;
-    if (data != 0) rt_call(0x00465cd0, data);
+    if (data != 0) crt_delete(data);
     *P<u32>(self + 4) = 0;
 }
 // The list on it (vtable 00477758): its count at +0Ch.
@@ -390,7 +388,7 @@ static inline u8 Side_Opposite(s32 d) {
     case 2: return 0;
     case 3: return 1;
     }
-    call_import(0x00477090, 0x00481198u);
+    OutputDebugStringA(0x00481198u);
     return 0xff;
 }
 
@@ -399,14 +397,14 @@ static inline u8 Side_Opposite(s32 d) {
 // grow arm and stored as `count = ++used`; the node offset `j * 4` is a local (base/index order).
 // nodes of its four neighbors (+C4h) by 10h-byte links shared by both sides; then a fresh
 // count x (count - 1) / 2 matrix filled with 80h.
-static void TrackGraph_Rebuild(P<TrackGraph> self) {
+void TrackGraph_Rebuild(P<TrackGraph> self) {
     LocalObject list(0x10, PtrList477758_Construct, PtrList477758_Destroy, 10u);
-    call_this(0x0045d8c0, self);
+    Graph_Free(self);
     u32 i;
     for (i = 0; i < G<u32>(0x004a99a0); i++) {
         u32 piece = call_virtual(0x004a9994u, 0x20, i);
         *P<s32>(piece + 0xe4) = -1;
-        if (call_this<u8>(0x004573e0, 0x004aad08u, piece, (s16)self.p->kind)) {
+        if (Grid_CountSides(0x004aad08u, piece, (s16)self.p->kind)) {
             u32 used = *P<u32>(list.a + 0xc);
             if (used >= *P<u32>(list.a + 8)) {
                 call_virtual(list.a, 0, 1 - (s32)(s64)((double)(u64)used * G<double>(0x004785a0)));
@@ -420,18 +418,18 @@ static void TrackGraph_Rebuild(P<TrackGraph> self) {
     u32 count = *P<u32>(list.a + 0xc);
     self.p->count = count;
     if (count > 0) {
-        u32 nodes = rt_call(0x004673c0, count * 4);
+        u32 nodes = crt_malloc(count * 4);
         self.p->nodes = nodes;
         mem_set(nodes, 0, self.p->count * 4);
     }
     for (i = 0; i < self.p->count; i++) {
-        *P<u32>(self.p->nodes + i * 4) = rt_call(0x00465ce0, 0x2cu);
+        *P<u32>(self.p->nodes + i * 4) = crt_new(0x2cu);
         mem_set(*P<u32>(self.p->nodes + i * 4), 0, 0x2c);
         *P<u32>(*P<u32>(self.p->nodes + i * 4)) = i;
         *P<u32>(call_virtual(list.a, 0x20, i) + 0xe4) = i;
     }
     for (i = 0; i < G<u32>(0x004a99a0); i++)
-        call_this(0x00457830, 0x004aad08u, call_virtual(0x004a9994u, 0x20, i));
+        Neighbors_Scan(0x004aad08u, call_virtual(0x004a9994u, 0x20, i));
     for (u32 n = 0; n < self.p->count; n++) {
         P<TrackPiece> piece = call_virtual(list.a, 0x20, n);
         P<TrackNode> node = *P<u32>(self.p->nodes + n * 4);
@@ -446,7 +444,7 @@ static void TrackGraph_Rebuild(P<TrackGraph> self) {
                     u32 off = j * 4;
                     *P<u32>(node.a + 0x18 + k * 4) = *P<u32>(self.p->nodes + off);
                     if (*P<u32>(node.a + 8 + k * 4) == 0) {
-                        *P<u32>(node.a + 8 + k * 4) = rt_call(0x00465ce0, 0x10u);
+                        *P<u32>(node.a + 8 + k * 4) = crt_new(0x10u);
                         P<TrackLink>(*P<u32>(node.a + 8 + k * 4))->x4 = 0;
                         P<TrackLink>(*P<u32>(node.a + 8 + k * 4))->node = *P<u32>(piece.a + 0xd4 + k * 4);
                         P<TrackLink>(*P<u32>(node.a + 8 + k * 4))->from = n;
@@ -460,13 +458,13 @@ static void TrackGraph_Rebuild(P<TrackGraph> self) {
     }
     while (*P<u32>(list.a + 0xc) != 0) call_virtual(list.a, 0xc, *P<u32>(list.a + 0xc) - 1);
     if (self.p->matrix != 0) {
-        rt_call(0x00466c70, self.p->matrix);
+        crt_free(self.p->matrix);
         self.p->matrix = 0;
     }
     u32 c = self.p->count;
     if (c > 0) {
         u32 bytes = (c - 1) * c >> 1;
-        self.p->matrix = rt_call(0x004673c0, bytes);
+        self.p->matrix = crt_malloc(bytes);
         mem_set(self.p->matrix, 0x80, bytes);
     }
 }
@@ -475,14 +473,14 @@ DECOMP_THISCALL(0x0045ce40, TrackGraph_Rebuild);
 // 0045d1c0: the twin of 0045ce40 for the other piece list layout: neighbors at the piece's +E8h,
 // its node number at +108h, accepted by 004576b0; for graph kind 7 the node number is stored at
 // +E4h instead. Same forms as 0045ce40.
-static void TrackGraph2_Rebuild(P<TrackGraph> self) {
+void TrackGraph2_Rebuild(P<TrackGraph> self) {
     LocalObject list(0x10, PtrList477758_Construct, PtrList477758_Destroy, 10u);
-    call_this(0x0045d8c0, self);
+    Graph_Free(self);
     u32 i;
     for (i = 0; i < G<u32>(0x004a99a0); i++) {
         u32 piece = call_virtual(0x004a9994u, 0x20, i);
         *P<s32>(piece + 0x108) = -1;
-        if (call_this<u8>(0x004576b0, 0x004aad08u, piece, (s16)self.p->kind)) {
+        if (Cell457_Neighbors(0x004aad08u, piece, (s16)self.p->kind)) {
             u32 used = *P<u32>(list.a + 0xc);
             if (used >= *P<u32>(list.a + 8)) {
                 call_virtual(list.a, 0, 1 - (s32)(s64)((double)(u64)used * G<double>(0x004785a0)));
@@ -496,19 +494,19 @@ static void TrackGraph2_Rebuild(P<TrackGraph> self) {
     u32 count = *P<u32>(list.a + 0xc);
     self.p->count = count;
     if (count > 0) {
-        u32 nodes = rt_call(0x004673c0, count * 4);
+        u32 nodes = crt_malloc(count * 4);
         self.p->nodes = nodes;
         mem_set(nodes, 0, self.p->count * 4);
     }
     for (i = 0; i < self.p->count; i++) {
-        *P<u32>(self.p->nodes + i * 4) = rt_call(0x00465ce0, 0x2cu);
+        *P<u32>(self.p->nodes + i * 4) = crt_new(0x2cu);
         mem_set(*P<u32>(self.p->nodes + i * 4), 0, 0x2c);
         *P<u32>(*P<u32>(self.p->nodes + i * 4)) = i;
         if (self.p->kind == 7) P<TrackPiece>(call_virtual(list.a, 0x20, i)).p->number = i;
         else P<TrackPiece>(call_virtual(list.a, 0x20, i)).p->number2 = i;
     }
     for (i = 0; i < G<u32>(0x004a99a0); i++)
-        call_this(0x00457900, 0x004aad08u, call_virtual(0x004a9994u, 0x20, i));
+        Neighbors_Scan2(0x004aad08u, call_virtual(0x004a9994u, 0x20, i));
     for (u32 n = 0; n < self.p->count; n++) {
         P<TrackPiece> piece = call_virtual(list.a, 0x20, n);
         P<TrackNode> node = *P<u32>(self.p->nodes + n * 4);
@@ -523,7 +521,7 @@ static void TrackGraph2_Rebuild(P<TrackGraph> self) {
                     u32 off = j * 4;
                     *P<u32>(node.a + 0x18 + k * 4) = *P<u32>(self.p->nodes + off);
                     if (*P<u32>(node.a + 8 + k * 4) == 0) {
-                        *P<u32>(node.a + 8 + k * 4) = rt_call(0x00465ce0, 0x10u);
+                        *P<u32>(node.a + 8 + k * 4) = crt_new(0x10u);
                         P<TrackLink>(*P<u32>(node.a + 8 + k * 4))->x4 = 0;
                         P<TrackLink>(*P<u32>(node.a + 8 + k * 4))->node = *P<u32>(piece.a + 0xf8 + k * 4);
                         P<TrackLink>(*P<u32>(node.a + 8 + k * 4))->from = n;
@@ -537,13 +535,13 @@ static void TrackGraph2_Rebuild(P<TrackGraph> self) {
     }
     while (*P<u32>(list.a + 0xc) != 0) call_virtual(list.a, 0xc, *P<u32>(list.a + 0xc) - 1);
     if (self.p->matrix != 0) {
-        rt_call(0x00466c70, self.p->matrix);
+        crt_free(self.p->matrix);
         self.p->matrix = 0;
     }
     u32 c = self.p->count;
     if (c > 0) {
         u32 bytes = (c - 1) * c >> 1;
-        self.p->matrix = rt_call(0x004673c0, bytes);
+        self.p->matrix = crt_malloc(bytes);
         mem_set(self.p->matrix, 0x80, bytes);
     }
 }
@@ -561,17 +559,17 @@ struct WorkTable {  // a table object with work arrays (count at +0)
 
 // 0045d560: sets up and tears down the work arrays of the table object: allocates +10h (count
 // bytes) and +20h/+24h/+28h (count dwords), runs 0045d5f0 for each index, then frees them.
-static void Table_Rebuild(P<WorkTable> self) {
+void Table_Rebuild(P<WorkTable> self) {
     WorkTable* t = self.n();
-    t->bytes = rt_call(0x004673c0, t->count);
-    t->words20 = rt_call(0x004673c0, t->count << 2);
-    t->words24 = rt_call(0x004673c0, t->count << 2);
-    t->words28 = rt_call(0x004673c0, t->count << 2);
-    for (u32 i = 0; i < t->count; i++) call_this(0x0045d5f0, self, i);
-    rt_call(0x00466c70, t->words20);
-    rt_call(0x00466c70, t->words24);
-    rt_call(0x00466c70, t->words28);
-    rt_call(0x00466c70, t->bytes);
+    t->bytes = crt_malloc(t->count);
+    t->words20 = crt_malloc(t->count << 2);
+    t->words24 = crt_malloc(t->count << 2);
+    t->words28 = crt_malloc(t->count << 2);
+    for (u32 i = 0; i < t->count; i++) Table_Rebuild_c7(self, i);
+    crt_free(t->words20);
+    crt_free(t->words24);
+    crt_free(t->words28);
+    crt_free(t->bytes);
 }
 DECOMP_THISCALL(0x0045d560, Table_Rebuild);
 
@@ -588,7 +586,7 @@ struct Table {
     u32 words2;  // +28h
 };
 struct TreeNode { u8 pad[0x18]; u32 kids[4]; };
-static void Table_Rebuild_c7(P<Table> self, u32 arg) {
+void Table_Rebuild_c7(P<Table> self, u32 arg) {
     u32 i = 0;
     if (self->count > 0u) {
         do {
@@ -599,11 +597,11 @@ static void Table_Rebuild_c7(P<Table> self, u32 arg) {
     mem_set(self->words1, 0, self->count * 4);
     mem_set(self->words2, 0, self->count * 4);
     mem_set(self->flags, 0, self->count);
-    P<TreeNode> node = call_this(0x0045d6c0, self, arg, 0u, 0u, 0u);
+    P<TreeNode> node = PathNet_Walk(self, arg, 0u, 0u, 0u);
     i = 0;
     if (self->count > 0u) {
         do {
-            call_this(0x0045dbc0, self, node, arg, i);
+            Route_Pick(self, node, arg, i);
             i++;
         } while (i < self->count);
     }
@@ -611,11 +609,11 @@ static void Table_Rebuild_c7(P<Table> self, u32 arg) {
         u32* kid = &node->kids[0];
         s32 n = 4;
         do {
-            if (*kid != 0) call_this(0x0045d810, self, *kid);
+            if (*kid != 0) Tree_FreeNode(self, *kid);
             kid++;
             n--;
         } while (n != 0);
-        rt_call(0x00465cd0, node);
+        crt_delete(node);
     }
 }
 DECOMP_THISCALL(0x0045d5f0, Table_Rebuild_c7);
@@ -641,15 +639,15 @@ struct PathRec { u32 d0, d1; P<PathLink> link[4]; u32 sub[4]; u32 d10; };
 // clearing each link's mark (+4) around the recursion. Returns the copy, or 0.
 static inline bool GameStateIs3() { return G<s32>(0x004851f4) == 3; }
 // DECOMP_SYMBOLS 67: STAND-IN, register choices of 0045d6c0 in this file (52-82 match)
-static u32 PathNet_Walk(P<PathNet> self, u32 node, s32 depth, u32 cost, u32 from) {
+u32 PathNet_Walk(P<PathNet> self, u32 node, s32 depth, u32 cost, u32 from) {
     if (GameStateIs3() && node <= self->count) {
         *P<u8>(self->seen + node) = 1;
         if (cost < *P<u32>(self->best + node * 4)) {
             *P<u32>(self->best + node * 4) = cost;
-            P<PathRec> rec = rt_call(0x00465ce0, 0x2cu);
+            P<PathRec> rec = crt_new(0x2cu);
             *rec = *P<PathRec>(*P<u32>(self->recs + node * 4));
             u32 old = *P<u32>(self->result + node * 4);
-            if (old != 0) call_this(0x0045d850, self, old);
+            if (old != 0) Tree_Remove(self, old);
             *P<u32>(self->result + node * 4) = rec;
             *P<u32>(self->parent + node * 4) = from;
             u32 saved[4];
@@ -668,7 +666,7 @@ static u32 PathNet_Walk(P<PathNet> self, u32 node, s32 depth, u32 cost, u32 from
                     (*lp)->mark = 1;
                     P<PathLink> link = *lp;
                     u32 next = link->a == node ? link->b : link->a;
-                    lp[4] = call_this(0x0045d6c0, self, next, depth + 1, cost + link->cost, rec);
+                    lp[4] = PathNet_Walk(self, next, depth + 1, cost + link->cost, rec);
                 }
                 lp += 1;
             }
@@ -683,16 +681,16 @@ static u32 PathNet_Walk(P<PathNet> self, u32 node, s32 depth, u32 cost, u32 from
 DECOMP_THISCALL(0x0045d6c0, PathNet_Walk);
 
 // 0045d810: frees a tree node and, first, its 4 children (pointers at +18h..+24h).
-static void Tree_FreeNode(P<u8> self, P<u32> node) {
+void Tree_FreeNode(P<u8> self, P<u32> node) {
     if (node.a) {
         P<u32> child = node + 6;
         s32 left = 4;
         do {
-            if (*child) call_this(0x0045d810, self, *child);
+            if (*child) Tree_FreeNode(self, *child);
             child++;
             left--;
         } while (left != 0);
-        rt_call(0x00465cd0, node);
+        crt_delete(node);
     }
 }
 DECOMP_THISCALL(0x0045d810, Tree_FreeNode);
@@ -710,16 +708,16 @@ struct Tree {
 // 0045d850: unlinks a node from the tree: clears its entry in the node list (+24h) and the
 // parent's child pointer to it (parent from the list at +28h), then removes its 4 children the
 // same way and frees it.
-static void Tree_Remove(P<Tree> self, P<TreeNode_g2> node) {
+void Tree_Remove(P<Tree> self, P<TreeNode_g2> node) {
     if (node != 0u) {
         self->nodes[node->index] = 0u;
         for (u32 k = 0; k < 4; k++) {
             if (self->parents[node->index]->children[k] == node) self->parents[node->index]->children[k] = 0u;
         }
         for (u32 c = 0; c < 4; c++) {
-            if (node->children[c] != 0u) call_this(0x0045d850, self, node->children[c]);
+            if (node->children[c] != 0u) Tree_Remove(self, node->children[c]);
         }
-        rt_call(0x00465cd0, node);
+        crt_delete(node);
     }
 }
 DECOMP_THISCALL(0x0045d850, Tree_Remove);
@@ -733,13 +731,8 @@ struct GraphEdge {
     u32 to;    // +0Ch: the other end
 };
 struct GraphNode;
-#ifdef __clang__
-typedef P<GraphEdge> GraphEdgeRef;
-typedef P<P<GraphNode> > GraphNodeTable;
-#else
 typedef GraphEdge* GraphEdgeRef;
 typedef GraphNode** GraphNodeTable;
-#endif
 struct GraphNode {
     u8 pad0[8];
     GraphEdgeRef edges[4];  // +8..+14h
@@ -751,7 +744,7 @@ struct Graph {
 };
 // 0045d8c0: frees the graph's tables: for each node, each of its 4 edges is cleared in the other
 // end's slots and freed; then the nodes and the table (00466c70); count and table are cleared.
-static void Graph_Free(P<Graph> self) {
+void Graph_Free(P<Graph> self) {
     if (self->nodes != 0) {
         u32 i;
         for (i = 0; i < self->count; i++) {
@@ -763,15 +756,15 @@ static void Graph_Free(P<Graph> self) {
                     for (u32 k = 0; k < 4; k++) {
                         if (self->nodes[other]->edges[k] == e) self->nodes[other]->edges[k] = 0;
                     }
-                    rt_call(0x00465cd0, e);
+                    crt_delete(e);
                 }
             }
         }
         for (i = 0; i < self->count; i++) {
-            rt_call(0x00465cd0, self->nodes[i]);
+            crt_delete(self->nodes[i]);
             self->nodes[i] = 0;
         }
-        rt_call(0x00466c70, self->nodes);
+        crt_free(self->nodes);
         self->count = 0;
         self->nodes = 0;
     }
@@ -789,7 +782,7 @@ struct RouteNode {  // a tree node: id, four links (cost at the link's +0) and t
 // 0045d980: finds the cheapest route from tree node `node` to the node with id `target`:
 // -1 when there is none or the depth limit (`limit`, against the depth so far) is reached;
 // otherwise the cost. The best link's index is stored at +28h; `pass` goes on unchanged.
-static s32 Route_Cost(P<u8> self, P<RouteNode> node, u32 pass, s32 target, u32 limit, u32 depth) {
+s32 Route_Cost(P<u8> self, P<RouteNode> node, u32 pass, s32 target, u32 limit, u32 depth) {
     s32 best = -1;
     u8 bestIndex = 0xff;
     if (node == 0) return -1;
@@ -797,7 +790,7 @@ static s32 Route_Cost(P<u8> self, P<RouteNode> node, u32 pass, s32 target, u32 l
     if (depth >= limit) return -1;
     for (u8 i = 0; i < 4; i++) {
         if (node->links[i] != 0) {
-            s32 cost = call_this(0x0045d980, self, node->children[i], pass, target, limit, depth + *node->links[i]);
+            s32 cost = (u32)Route_Cost(self, node->children[i], pass, target, limit, depth + *node->links[i]);
             if (cost != -1) {
                 cost += *node->links[i];
                 if (best == -1 || cost < best) {
@@ -815,7 +808,7 @@ DECOMP_THISCALL(0x0045d980, Route_Cost);
 // 0045da40: walks a tree from node until a node whose first field is key:
 // each step follows the child chosen by the node's byte at +28h (children from
 // +18h). Counts the visited nodes in +14h. Returns the node found.
-static u32 Tree_Find(P<u32> self, u32 node, u32 key) {
+u32 Tree_Find(P<u32> self, u32 node, u32 key) {
     self[0x14 / 4] += 1;
     while (*P<u32>(node) != key) {
         node = *P<u32>(node + 0x18 + (u32)*P<u8>(node + 0x28) * 4);
@@ -827,7 +820,7 @@ DECOMP_THISCALL(0x0045da40, Tree_Find);
 
 // 0045da70: records the path from `node` up to the node whose id (first field) is `stop`: appends each
 // node's id to the list at +1Ch and its byte at +28h to the list at +18h (count at +14h).
-static void Path_Record(P<u8> self, P<s32> node, s32 stop) {
+void Path_Record(P<u8> self, P<s32> node, s32 stop) {
     *P<s32>(*P<u32>(self + 0x1c) + *P<s32>(self + 0x14) * 4) = node[0];
     *P<u8>(*P<u32>(self + 0x18) + *P<s32>(self + 0x14)) = (u8)node[10];
     s32 count = *P<s32>(self + 0x14) + 1;
@@ -854,7 +847,7 @@ struct PathTable {
     P<u8> dirs;
     P<u32> nodes;
 };
-static void Paths_FillOpposites(P<PathTable> self) {
+void Paths_FillOpposites(P<PathTable> self) {
     u32 i = 0;
     u8 opposite;
     if (self->count - 1 > 0u) {
@@ -865,8 +858,8 @@ static void Paths_FillOpposites(P<PathTable> self) {
             if (j < self->count) {
                 do {
                     u32 b = self->nodes[j];
-                    if ((u8)call_this(0x0045dd80, self, a, b) == 0x80) {
-                        call_this(0x0045dde0, self, a, b, (u8)self->dirs[i]);
+                    if ((u8)(u32)PairTable_Get(self, a, b) == 0x80) {
+                        PairTable_Set(self, a, b, (u8)self->dirs[i]);
                         switch (self->dirs[j - 1]) {
                         case 0:
                             opposite = 2;
@@ -881,10 +874,10 @@ static void Paths_FillOpposites(P<PathTable> self) {
                             opposite = 1;
                             break;
                         default:
-                            call_import(0x00477090, 0x00481198u);
+                            OutputDebugStringA(0x00481198u);
                             opposite = 0xff;
                         }
-                        call_this(0x0045dde0, self, b, a, (u8)opposite);
+                        PairTable_Set(self, b, a, (u8)opposite);
                     }
                     j++;
                 } while (j < self->count);
@@ -912,7 +905,7 @@ struct PickNode {  // a route tree node (as in 0045d980): id, its subtrees at +1
 // result (0045dde0) when the target is not reachable or is `from` itself.
 static inline bool Route_CanPick(P<PickSet> self, u32 from, s32 target) {
     if (*P<u8>(self->reach + target) == 0 || from == (u32)target) {
-        call_this(0x0045dde0, self, from, target, 0xffu);
+        PairTable_Set(self, from, target, 0xffu);
         return false;
     }
     return true;
@@ -924,21 +917,21 @@ static inline u8 Route_Record(P<PickSet> self, P<PickNode> node, u32 from, s32 t
     if (total != -1) {
         node->best = r;
         self->count = 1;
-        if (node->id != target) call_this(0x0045da40, self, node->children[node->best], target);
-        self->steps = rt_call(0x004673c0, self->count);
-        u32 ids = rt_call(0x004673c0, self->count << 2);
+        if (node->id != target) Tree_Find(self, node->children[node->best], target);
+        self->steps = crt_malloc(self->count);
+        u32 ids = crt_malloc(self->count << 2);
         self->ids = ids;
         self->count = 0;
         *P<s32>(ids) = node->id;
         *P<u8>(self->steps + self->count) = node->best;
         self->count = self->count + 1;
-        if (node->id != target) call_this(0x0045da70, self, node->children[node->best], target);
-        call_this(0x0045dad0, self);
-        rt_call(0x00466c70, self->steps);
-        rt_call(0x00466c70, self->ids);
+        if (node->id != target) Path_Record(self, node->children[node->best], target);
+        Paths_FillOpposites(self);
+        crt_free(self->steps);
+        crt_free(self->ids);
     }
     if (total == -1) {
-        call_this(0x0045dde0, self, from, target, 0xffu);
+        PairTable_Set(self, from, target, 0xffu);
         r = 0xff;
     }
     return r;
@@ -948,13 +941,13 @@ static inline u8 Route_Record(P<PickSet> self, P<PickNode> node, u32 from, s32 t
 // choice (+28h) and, when one exists, builds the route in the scratch lists at +18h/+1Ch (0045da40,
 // 0045da70, 0045dad0) before freeing them; else stores 0FFh as the route result (0045dde0). Returns the
 // chosen link number or 0FFh.
-static u8 Route_Pick(P<PickSet> self, P<PickNode> node, u32 from, s32 target) {
-    if (call_this<u8>(0x0045dd80, self, from, target) != 0x80) return 0xff;
+u8 Route_Pick(P<PickSet> self, P<PickNode> node, u32 from, s32 target) {
+    if (PairTable_Get(self, from, target) != 0x80) return 0xff;
     if (!Route_CanPick(self, from, target)) return 0xff;
     s32 best = -1;
     s32 costs[4];
     for (s32 i = 0; i < 4; i++) {
-        s32 c = call_this<s32>(0x0045d980, self, node->children[i], from, target, best, 0u);
+        s32 c = Route_Cost(self, node->children[i], from, target, best, 0u);
         costs[i] = c;
         if (c != -1 && (best == -1 || c < best)) best = c;
     }
@@ -977,7 +970,7 @@ DECOMP_THISCALL(0x0045dbc0, Route_Pick);
 // lower); 80h means "none yet" and FFh "blocked".
 // 0045dd80 reads the direction from a to b: FFh when a == b, out of range or
 // blocked, 80h when none. Returns a byte (callers read AL only).
-static u8 PairTable_Get(P<u32> self, u32 a, u32 b) {
+u8 PairTable_Get(P<u32> self, u32 a, u32 b) {
     if (a == b || a >= self[0] || b >= self[0]) return 0xff;
     u32 lo, hi;
     bool a_lower;
@@ -1002,7 +995,7 @@ DECOMP_THISCALL(0x0045dd80, PairTable_Get);
 // 0045dde0: adds a direction (2 bits) from a to b to the pair's byte ("none
 // yet" counts as 0); FFh blocks the pair. No range check, nothing returned
 // (callers ignore AL). The direction comes in as a full argument and is used as a byte.
-static void PairTable_Set(P<u32> self, u32 a, u32 b, u8 dir_arg) {
+void PairTable_Set(P<u32> self, u32 a, u32 b, u8 dir_arg) {
     if (a == b) return;
     u32 lo, hi;
     bool a_lower;
@@ -1032,7 +1025,7 @@ static inline bool LoadStateIs(s32 state) { return G<s32>(0x004851f4) == state; 
 // 0041f6e0, 00454fe0, 00449600, the parts window 00458c90, 0042ce10), posting message 10h with an
 // error code (1, 3, 5, 6, 7) to the main window when one fails; waits for the loading state to
 // end, then (unless cancelled) loads the layout as 00408350 does and finishes (00448970).
-static void Loader_Run() {
+void Loader_Run() {
     bool ok;
     StackBuf path(0x100);
     *P<u8>(path.a) = G<u8>(0x004851d0);
@@ -1043,55 +1036,55 @@ static void Loader_Run() {
     *P<u8>(name.a) = G<u8>(0x004851d0);
     mem_set(layout.a + 1, 0, 0x104);
     mem_set(name.a + 1, 0, 0x104);
-    if (!call_this<bool>(0x00410750, 0x004854c8u)) {
-        call_import(0x00477340, *P<u32>(G<u32>(0x004aa4a0) + 8), 0x10u, 1u, 0u);
+    if (!Obj_CheckRecords(0x004854c8u)) {
+        PostMessageA(*P<u32>(G<u32>(0x004aa4a0) + 8), 0x10u, 1u, 0u);
         return;
     }
-    ok = call_this<bool>(0x0041f6e0, 0x004a99b0u, 0x0047e29cu);
+    ok = TimeEvents_Load(0x004a99b0u, 0x0047e29cu);
     if (!ok) ok = false;  // STAND-IN: redundant clear; gives the original's doubled `test al,al; jne`
     if (!ok) {
-        call_import(0x00477340, *P<u32>(G<u32>(0x004aa4a0) + 8), 0x10u, 3u, 0u);
+        PostMessageA(*P<u32>(G<u32>(0x004aa4a0) + 8), 0x10u, 3u, 0u);
         return;
     }
-    call_this(0x00454fe0, 0x004aad08u);
-    ok = call_this<bool>(0x00449600, 0x004aa5b8u);
+    Grid_Reset(0x004aad08u);
+    ok = (bool)Dialog_Open_449600(0x004aa5b8u);
     if (!ok) ok = false;  // STAND-IN: redundant clear; gives the original's doubled `test al,al; jne`
     if (!ok) {
-        call_import(0x00477340, *P<u32>(G<u32>(0x004aa4a0) + 8), 0x10u, 5u, 0u);
+        PostMessageA(*P<u32>(G<u32>(0x004aa4a0) + 8), 0x10u, 5u, 0u);
         return;
     }
-    ok = call_this<bool>(0x00458c90, 0x004a9ef0u);
+    ok = PartsWnd_Build(0x004a9ef0u);
     if (!ok) ok = false;  // STAND-IN: redundant clear; gives the original's doubled `test al,al; jne`
     if (!ok) {
-        call_import(0x00477340, *P<u32>(G<u32>(0x004aa4a0) + 8), 0x10u, 6u, 0u);
+        PostMessageA(*P<u32>(G<u32>(0x004aa4a0) + 8), 0x10u, 6u, 0u);
         return;
     }
-    ok = call_this<bool>(0x0042ce10, 0x004852a0u);
+    ok = ButtonScreen_Setup(0x004852a0u);
     if (!ok) ok = false;  // STAND-IN: redundant clear; gives the original's doubled `test al,al; jne`
     if (!ok) {
-        call_import(0x00477340, *P<u32>(G<u32>(0x004aa4a0) + 8), 0x10u, 7u, 0u);
+        PostMessageA(*P<u32>(G<u32>(0x004aa4a0) + 8), 0x10u, 7u, 0u);
         return;
     }
-    rt_call(0x00466d60, path.a, 0x004811c0u, 0x004a99c8u);
-    while (!LoadStateIs(1) && !LoadStateIs(10)) call_import(0x004770c4, 0x14u);
+    crt_sprintf(path.a, 0x004811c0u, 0x004a99c8u);
+    while (!LoadStateIs(1) && !LoadStateIs(10)) Sleep(0x14u);
     if (LoadStateIs(10)) return;
     if (G<u32>(0x004a9918) == 1) {
-        call_this(0x004481b0, 0x004a9910u, name.a);
-        if (!call_this<u8>(0x0041d320, 0x004a9990u, name.a) && G<u8>(0x00485218) != 0)
-            call_this(0x0041d320, 0x004a9990u, 0x0047e2a0u);
+        Saver_PickLayout(0x004a9910u, name.a);
+        if (!Layout_Load(0x004a9990u, name.a) && G<u8>(0x00485218) != 0)
+            Layout_Load(0x004a9990u, 0x0047e2a0u);
     } else if (*P<u32>(G<u32>(0x004fd3ac) + 0x7c4) == 2) {
-        u32 board_layout = call_this(0x0043d210, G<u32>(0x004fd3ac));
+        u32 board_layout = Obj_ValueIfState2(G<u32>(0x004fd3ac));
         if (board_layout != 0) {
-            call_import(0x00477370, layout.a, 0x0047e2a8u, board_layout + 0x12);
-            call_this(0x0041d320, 0x004a9990u, layout.a);
-            call_this(0x0041d9b0, 0x004a9990u, 0x0047e2a0u);
-            call_this(0x00448970, 0x004a9910u);
+            wsprintfA(layout.a, 0x0047e2a8u, board_layout + 0x12);
+            Layout_Load(0x004a9990u, layout.a);
+            Game_Save(0x004a9990u, 0x0047e2a0u);
+            PostMainWindowMsg405(0x004a9910u);
             return;
         }
     } else if (G<u8>(0x00485218) != 0) {
-        call_this(0x0041d320, 0x004a9990u, 0x0047e2a0u);
+        Layout_Load(0x004a9990u, 0x0047e2a0u);
     }
-    call_this(0x00448970, 0x004a9910u);
+    PostMainWindowMsg405(0x004a9910u);
 }
 DECOMP_CDECL(0x0045de40, Loader_Run);
 
@@ -1101,70 +1094,70 @@ DECOMP_CDECL(0x0045de40, Loader_Run);
 // less half its picture's height), shows it (slot 1Ch), draws it (slot 2Ch) and redraws the area
 // 00485220 (00401280) for the main window.
 // Rect g_00485220_Rect;
-static void Banner_Create() {
+void Banner_Create() {
     StackBuf dc(4);
     *P<u32>(dc.a) = 0;
-    call_import(0x004773b8, 0u, 0u, 0u);
+    PlaySoundA(0u, 0u, 0u);
     call_iface(G<u32>(0x004fd3c4), 0x44, dc.a);
-    call_import(0x004772e8, *P<u32>(dc.a), 0x00485220u, call_import(0x00477074, 0u));
+    FillRect(*P<u32>(dc.a), 0x00485220u, (u32)GetStockObject(0u));
     call_iface(G<u32>(0x004fd3c4), 0x68, *P<u32>(dc.a));
-    G<u32>(0x004fd3d8) = new_object(0x88, 0x00405790, 0x402u, -1, 0u, 0u);
-    call_virtual(G<u32>(0x004fd3d8), 0xc, (s32)call_import(0x00477338, 0u) / 4,
-                 (s32)call_import(0x00477338, 1u) / 2 - (*P<u16>(*P<u32>(G<u32>(0x004fd3d8) + 0x40) + 0x16) >> 1));
+    G<u32>(0x004fd3d8) = new_object(0x88, Obj477488_Construct, 0x402u, -1, 0u, 0u);
+    call_virtual(G<u32>(0x004fd3d8), 0xc, (s32)(u32)GetSystemMetrics(0u) / 4,
+                 (s32)(u32)GetSystemMetrics(1u) / 2 - (*P<u16>(*P<u32>(G<u32>(0x004fd3d8) + 0x40) + 0x16) >> 1));
     call_virtual(G<u32>(0x004fd3d8), 0x1c, 0u);
     call_virtual(G<u32>(0x004fd3d8), 0x2c, *P<Rect>(G<u32>(0x004fd3d8) + 8), 0u, 0u);
-    rt_call(0x00401280, 0x00485220u, *P<u32>(G<u32>(0x004aa4a0) + 8), 0u, 0u);
+    Screen_ShowRect(0x00485220u, *P<u32>(G<u32>(0x004aa4a0) + 8), 0u, 0u);
 }
 DECOMP_CDECL(0x0045e090, Banner_Create);
-static const u32 SendMessageA = 0x00477260;
+// DECOMP_NAME SendMessageA = 0x00477260;
 
 // 0045e1e0: sends message 407h (value = the argument's low byte, 0) to the main window at 004aa4a0's +8.
-static u32 MainWindow_SendByte(u32 value) {
-    return call_import(SendMessageA, *P<u32>(G<u32>(0x004aa4a0) + 8), 0x407u, value & 0xff, 0u);
+u32 MainWindow_SendByte(u32 value) {
+    return (u32)SendMessageA(*P<u32>(G<u32>(0x004aa4a0) + 8), 0x407u, value & 0xff, 0u);
 }
 DECOMP_CDECL(0x0045e1e0, MainWindow_SendByte);
 
 // 0045e210: flashes the object at 004FD3D8 (when there is one): clears 004AA4A4, then with the flag 0 runs
 // its virtual slot 28h once; otherwise slot 1Ch(1) and, three times with pauses of 75 ms (250 ms the last
 // time), slot 28h; each step is followed by slot 2Ch (given its rectangle at +8) and the screen update 00401280.
-static void Flash_Run(u8 flag) {
+void Flash_Run(u8 flag) {
     G<u8>(0x004aa4a4) = 0;
     if (G<u32>(0x004fd3d8) != 0) {
         if (flag == 0) {
             call_virtual(G<u32>(0x004fd3d8), 0x28);
             call_virtual(G<u32>(0x004fd3d8), 0x2c, *P<Rect>(G<u32>(0x004fd3d8) + 8), 0u, 0u);
-            rt_call(0x00401280, G<u32>(0x004fd3d8) + 8, *P<u32>(G<u32>(0x004aa4a0) + 8), 0u, 0u);
+            Screen_ShowRect(G<u32>(0x004fd3d8) + 8, *P<u32>(G<u32>(0x004aa4a0) + 8), 0u, 0u);
             return;
         }
         call_virtual(G<u32>(0x004fd3d8), 0x1c, 1u);
         call_virtual(G<u32>(0x004fd3d8), 0x2c, *P<Rect>(G<u32>(0x004fd3d8) + 8), 0u, 0u);
-        rt_call(0x00401280, G<u32>(0x004fd3d8) + 8, *P<u32>(G<u32>(0x004aa4a0) + 8), 0u, 0u);
-        call_import(0x004770c4, 0x4bu);
+        Screen_ShowRect(G<u32>(0x004fd3d8) + 8, *P<u32>(G<u32>(0x004aa4a0) + 8), 0u, 0u);
+        Sleep(0x4bu);
         call_virtual(G<u32>(0x004fd3d8), 0x28);
         call_virtual(G<u32>(0x004fd3d8), 0x2c, *P<Rect>(G<u32>(0x004fd3d8) + 8), 0u, 0u);
-        rt_call(0x00401280, G<u32>(0x004fd3d8) + 8, *P<u32>(G<u32>(0x004aa4a0) + 8), 0u, 0u);
-        call_import(0x004770c4, 0x4bu);
+        Screen_ShowRect(G<u32>(0x004fd3d8) + 8, *P<u32>(G<u32>(0x004aa4a0) + 8), 0u, 0u);
+        Sleep(0x4bu);
         call_virtual(G<u32>(0x004fd3d8), 0x28);
         call_virtual(G<u32>(0x004fd3d8), 0x2c, *P<Rect>(G<u32>(0x004fd3d8) + 8), 0u, 0u);
-        rt_call(0x00401280, G<u32>(0x004fd3d8) + 8, *P<u32>(G<u32>(0x004aa4a0) + 8), 0u, 0u);
-        call_import(0x004770c4, 0x4bu);
+        Screen_ShowRect(G<u32>(0x004fd3d8) + 8, *P<u32>(G<u32>(0x004aa4a0) + 8), 0u, 0u);
+        Sleep(0x4bu);
         call_virtual(G<u32>(0x004fd3d8), 0x28);
         call_virtual(G<u32>(0x004fd3d8), 0x2c, *P<Rect>(G<u32>(0x004fd3d8) + 8), 0u, 0u);
-        rt_call(0x00401280, G<u32>(0x004fd3d8) + 8, *P<u32>(G<u32>(0x004aa4a0) + 8), 0u, 0u);
-        call_import(0x004770c4, 0xfau);
+        Screen_ShowRect(G<u32>(0x004fd3d8) + 8, *P<u32>(G<u32>(0x004aa4a0) + 8), 0u, 0u);
+        Sleep(0xfau);
     }
 }
 DECOMP_CDECL(0x0045e210, Flash_Run);
-static const u32 PlaySoundA = 0x004773b8;
-static const u32 EnableWindow = 0x00477304;
-static const u32 SetFocus = 0x00477360;
+// DECOMP_NAME PlaySoundA = 0x004773b8;
+// DECOMP_NAME EnableWindow = 0x00477304;
+// DECOMP_NAME SetFocus = 0x00477360;
 
 // 0045e400: closes the sound/intro state: tells the main window (004aa4a0's +8) 407h with 1, calls 00408130 with 3,
 // deletes the two objects at 004fd3d4 and 004fd3d8 (virtual destructor with 1), stops any sound, then
 // enables the main window and gives it the focus.
-static void Sound_Shutdown() {
-    call_import(SendMessageA, *P<u32>(G<u32>(0x004aa4a0) + 8), 0x407u, 1u, 0u);
-    rt_call(0x00408130, 3u);
+void Sound_Shutdown() {
+    SendMessageA(*P<u32>(G<u32>(0x004aa4a0) + 8), 0x407u, 1u, 0u);
+    Screen_Switch(3u);
     if (G<u32>(0x004fd3d4)) {
         call_virtual(G<u32>(0x004fd3d4), 0, 1u);
         G<u32>(0x004fd3d4) = 0;
@@ -1173,15 +1166,15 @@ static void Sound_Shutdown() {
         call_virtual(G<u32>(0x004fd3d8), 0, 1u);
         G<u32>(0x004fd3d8) = 0;
     }
-    call_import(PlaySoundA, 0u, 0u, 0u);
-    call_import(EnableWindow, *P<u32>(G<u32>(0x004aa4a0) + 8), 1u);
-    call_import(SetFocus, *P<u32>(G<u32>(0x004aa4a0) + 8));
+    PlaySoundA(0u, 0u, 0u);
+    EnableWindow(*P<u32>(G<u32>(0x004aa4a0) + 8), 1u);
+    SetFocus(*P<u32>(G<u32>(0x004aa4a0) + 8));
 }
 DECOMP_CDECL(0x0045e400, Sound_Shutdown);
 
 // 0045e490: calls 0045e4b0 with the two arguments. Returns `this`.
-static P<u8> Forward_0045e4b0(P<u8> self, u32 a, u32 b) {
-    call_this(0x0045e4b0, self, a, b);
+P<u8> Forward_0045e4b0(P<u8> self, u32 a, u32 b) {
+    Lobby_Reset(self, a, b);
     return self;
 }
 DECOMP_THISCALL(0x0045e490, Forward_0045e4b0);
@@ -1232,7 +1225,7 @@ struct Lobby {
     u32 f_15dc;
     u32 f_15e0;
 };
-static void Lobby_Reset(P<Lobby> self, u32 a, u32 b) {
+void Lobby_Reset(P<Lobby> self, u32 a, u32 b) {
     self->f_944 = 1;
     self->f_2 = 1;
     self->f_d4c = 0;
@@ -1263,7 +1256,7 @@ static void Lobby_Reset(P<Lobby> self, u32 a, u32 b) {
     self->f_d5c = 10;
     self->f_15dc = 0;
     self->f_15e0 = 0;
-    self->f_d48 = rt_call(0x004637d2, 0u, self.a + 0x15dc, 0u, 0u, 0u);
+    self->f_d48 = (u32)DirectPlayLobbyCreateA(0u, self.a + 0x15dc, 0u, 0u, 0u);
     self->f_d48 = call_iface(self->f_15dc, 0, 0x00479048u, self.a + 0x15e0);
     call_iface(self->f_15dc, 8);
     self->f_15dc = 0;
@@ -1291,53 +1284,53 @@ struct NetHolder {
     u32 sink;
 };
 // DECOMP_PLAIN
-static void NetHolder_Free(P<NetHolder> self) {
+void NetHolder_Free(P<NetHolder> self) {
     u32 next;
     P<NetHolder> holder = self;  // a second name for self: the next links are read through it
-    call_this(0x0045fc30, self);
+    Lobby_FreeAll(self);
     u32 obj = self->sink;
     if (obj != 0) {
         call_iface(obj, 8);
         self->sink = 0;
     }
     if (self->buf != 0) {
-        rt_call(0x00465cd0, self->buf);
+        crt_delete(self->buf);
         self->buf = 0;
         self->buf_len = 0;
     }
     while (self->list_a != 0) {
         next = holder->list_a->next;
-        if (self->list_a->block != 0) rt_call(0x00465cd0, self->list_a->block);
-        rt_call(0x00465cd0, self->list_a);
+        if (self->list_a->block != 0) crt_delete(self->list_a->block);
+        crt_delete(self->list_a);
         self->list_a = next;
     }
     while (self->list_b != 0) {
         next = holder->list_b->next;
-        if (self->list_b->block != 0) rt_call(0x00465cd0, self->list_b->block);
+        if (self->list_b->block != 0) crt_delete(self->list_b->block);
         if (self->list_b->handle != 0) {
-            call_import(0x0047712c, call_import(0x00477130, self->list_b->handle));
-            call_import(0x00477128, call_import(0x00477130, self->list_b->handle));
+            GlobalUnlock((u32)GlobalHandle(self->list_b->handle));
+            GlobalFree((u32)GlobalHandle(self->list_b->handle));
             self->list_b->handle = 0;
         }
-        rt_call(0x00465cd0, self->list_b);
+        crt_delete(self->list_b);
         self->list_b = next;
     }
     while (self->list_c != 0) {
         next = holder->list_c->next;
-        if (self->list_c->block != 0) rt_call(0x00465cd0, self->list_c->block);
-        rt_call(0x00465cd0, self->list_c);
+        if (self->list_c->block != 0) crt_delete(self->list_c->block);
+        crt_delete(self->list_c);
         self->list_c = next;
     }
     while (self->list_d != 0) {
         next = holder->list_d->next;
-        rt_call(0x00465cd0, self->list_d);
+        crt_delete(self->list_d);
         self->list_d = next;
     }
 }
 DECOMP_THISCALL(0x0045e5a0, NetHolder_Free);
 
 // 0045e700: stores three bytes (+0, +1, +2) and a dword (+920h). Returns nothing.
-static void Fields_Set4(P<u8> self, u8 a, u32 d, u8 b, u8 c) {
+void Fields_Set4(P<u8> self, u8 a, u32 d, u8 b, u8 c) {
     self[0] = a;
     *P<u32>(self + 0x920) = d;
     self[1] = b;
@@ -1390,14 +1383,14 @@ static inline bool Net_CreatePlayer(P<NetGame> self, u32 name, u32 err, u32 msg)
     P<NetName>(name)->shortName = 0x004851d0;
     self->result = call_iface(play, 0x18, &self->playerId, name, 0u, 0u, 0u, 0u);
     if (self->result != 0) {
-        call_this(0x0045ff30, G<u32>(0x0048525c), err, self->result);
-        call_import(0x00477370, msg, 0x004811c4u, P<char>(self->player).a, err);
-        call_this(0x00460ea0, self, 0u, msg);
+        DirectPlay_ErrorName(G<u32>(0x0048525c), err, self->result);
+        wsprintfA(msg, 0x004811c4u, P<char>(self->player).a, err);
+        Error_Show(self, 0u, msg);
         return false;
     }
     return true;
 }
-static bool NetGame_Start(P<NetGame> self, u32 player, u32 session, u32 other) {
+bool NetGame_Start(P<NetGame> self, u32 player, u32 session, u32 other) {
     StackBuf name(0x10);
     StackBuf err(0xc8);
     StackBuf msg(0x12c);
@@ -1408,31 +1401,31 @@ static bool NetGame_Start(P<NetGame> self, u32 player, u32 session, u32 other) {
     Net_CopyName(P<char>(self->other).a, other);
     bool ok;
     if (self->host != 0) {
-        if (self->play == 0 && !call_this<bool>(0x0045f390, self, 0u, 0u, 0u)) {
-            call_this(0x0045fc30, self);
+        if (self->play == 0 && !DpSetup_Open(self, 0u, 0u, 0u)) {
+            Lobby_FreeAll(self);
             ok = false;
-        } else if (!call_this<u8>(0x0045fd80, self)) {
+        } else if (!Session_Open(self)) {
             if (self->quiet != 0 && self->result == 0x8877015e) {
                 ok = false;
             } else {
-                call_this(0x0045fc30, self);
+                Lobby_FreeAll(self);
                 ok = false;
             }
         } else if (!Net_CreatePlayer(self, name.a, err.a, msg.a)) {
-            call_this(0x0045fc30, self);
+            Lobby_FreeAll(self);
             ok = false;
         } else {
             ok = true;
         }
     } else {
-        if (self->play == 0 && !call_this<bool>(0x0045f390, self, 0u, 0u, 0u)) {
-            call_this(0x0045fc30, self);
+        if (self->play == 0 && !DpSetup_Open(self, 0u, 0u, 0u)) {
+            Lobby_FreeAll(self);
             ok = false;
-        } else if (!call_this<bool>(0x00460360, self)) {
-            call_this(0x0045fc30, self);
+        } else if (!Lobby_Join(self)) {
+            Lobby_FreeAll(self);
             ok = false;
         } else if (!Net_CreatePlayer(self, name.a, err.a, msg.a)) {
-            call_this(0x0045fc30, self);
+            Lobby_FreeAll(self);
             ok = false;
         } else {
             ok = true;
@@ -1467,21 +1460,21 @@ struct LinkObj {
 // 0045eab0: lists the connections once, the list at +D6Ch, none while +1588h is set: kind 1 when
 // 0045EEC0 opens the lobby, then each DirectPlay service provider whose object answers the interface
 // 00478F88: ids 00478FA8 (kind 4), 00478FB8 (kind 2) and, when one of COM1-COM4 opens, 00478FC8 (kind 3).
-static u32 Link_List(P<LinkObj> self) {
+u32 Link_List(P<LinkObj> self) {
     StackBuf id(16);
     StackBuf port(8);
     bool found;
     u32 file;
     if (self->links != 0) return self->links;
     if (self->lobby != 0) return 0;
-    if (call_this<bool>(0x0045eec0, self)) {
-        P<LinkNode> n = rt_call(0x00465ce0, 8u);
+    if (Lobby_Open(self)) {
+        P<LinkNode> n = crt_new(8u);
         n->kind = 1;
         n->next = self->links;
         self->links = n;
     }
     *P<struct LinkGuid>(id.a) = G<struct LinkGuid>(0x00478fa8);
-    s32 r = rt_call(0x004637d8, id.a, P<u32>(&self->dp), 0u);
+    s32 r = (u32)DirectPlayCreate(id.a, P<u32>(&self->dp), 0u);
     self->hr = r;
     if (r == 0) {
         r = call_iface(self->dp, 0, 0x00478f88u, P<u32>(&self->lobby));
@@ -1494,14 +1487,14 @@ static u32 Link_List(P<LinkObj> self) {
             self->dp = 0;
             call_iface(self->lobby, 8);
             self->lobby = 0;
-            P<LinkNode> n = rt_call(0x00465ce0, 8u);
+            P<LinkNode> n = crt_new(8u);
             n->kind = 4;
             n->next = self->links;
             self->links = n;
         }
     }
     *P<struct LinkGuid>(id.a) = G<struct LinkGuid>(0x00478fb8);
-    r = rt_call(0x004637d8, id.a, P<u32>(&self->dp), 0u);
+    r = (u32)DirectPlayCreate(id.a, P<u32>(&self->dp), 0u);
     self->hr = r;
     if (r == 0) {
         r = call_iface(self->dp, 0, 0x00478f88u, P<u32>(&self->lobby));
@@ -1514,7 +1507,7 @@ static u32 Link_List(P<LinkObj> self) {
             self->dp = 0;
             call_iface(self->lobby, 8);
             self->lobby = 0;
-            P<LinkNode> n = rt_call(0x00465ce0, 8u);
+            P<LinkNode> n = crt_new(8u);
             n->kind = 2;
             n->next = self->links;
             self->links = n;
@@ -1523,48 +1516,48 @@ static u32 Link_List(P<LinkObj> self) {
     *P<u32>(port.a) = G<u32>(0x00481214);
     P<u8>(port.a)[4] = G<u8>(0x00481218);
     P<u8>(port.a)[3] = G<u8>(0x00481210);
-    file = call_import(0x004770b4, port.a, 0xc0000000u, 0u, 0u, 3u, 0u, 0u);
+    file = (u32)CreateFileA(port.a, 0xc0000000u, 0u, 0u, 3u, 0u, 0u);
     if (file == 0xffffffff) found = false;
     else {
         found = true;
-        call_import(0x004770a0, file);
+        CloseHandle(file);
     }
     if (!found) {
         *P<u32>(port.a) = G<u32>(0x00481214);
         P<u8>(port.a)[4] = G<u8>(0x00481218);
         P<u8>(port.a)[3] = G<u8>(0x0048120c);
-        file = call_import(0x004770b4, port.a, 0xc0000000u, 0u, 0u, 3u, 0u, 0u);
+        file = (u32)CreateFileA(port.a, 0xc0000000u, 0u, 0u, 3u, 0u, 0u);
         if (file == 0xffffffff) found = false;
         else {
             found = true;
-            call_import(0x004770a0, file);
+            CloseHandle(file);
         }
         if (!found) {
             *P<u32>(port.a) = G<u32>(0x00481214);
             P<u8>(port.a)[4] = G<u8>(0x00481218);
             P<u8>(port.a)[3] = G<u8>(0x00481208);
-            file = call_import(0x004770b4, port.a, 0xc0000000u, 0u, 0u, 3u, 0u, 0u);
+            file = (u32)CreateFileA(port.a, 0xc0000000u, 0u, 0u, 3u, 0u, 0u);
             if (file == 0xffffffff) found = false;
             else {
                 found = true;
-                call_import(0x004770a0, file);
+                CloseHandle(file);
             }
             if (!found) {
                 *P<u32>(port.a) = G<u32>(0x00481214);
                 P<u8>(port.a)[4] = G<u8>(0x00481218);
                 P<u8>(port.a)[3] = G<u8>(0x00481204);
-                file = call_import(0x004770b4, port.a, 0xc0000000u, 0u, 0u, 3u, 0u, 0u);
+                file = (u32)CreateFileA(port.a, 0xc0000000u, 0u, 0u, 3u, 0u, 0u);
                 if (file == 0xffffffff) found = false;
                 else {
                     found = true;
-                    call_import(0x004770a0, file);
+                    CloseHandle(file);
                 }
                 if (!found) return self->links;
             }
         }
     }
     *P<struct LinkGuid>(id.a) = G<struct LinkGuid>(0x00478fc8);
-    r = rt_call(0x004637d8, id.a, P<u32>(&self->dp), 0u);
+    r = (u32)DirectPlayCreate(id.a, P<u32>(&self->dp), 0u);
     self->hr = r;
     if (r == 0) {
         r = call_iface(self->dp, 0, 0x00478f88u, P<u32>(&self->lobby));
@@ -1577,7 +1570,7 @@ static u32 Link_List(P<LinkObj> self) {
             self->dp = 0;
             call_iface(self->lobby, 8);
             self->lobby = 0;
-            P<LinkNode> n = rt_call(0x00465ce0, 8u);
+            P<LinkNode> n = crt_new(8u);
             n->kind = 3;
             n->next = self->links;
             self->links = n;

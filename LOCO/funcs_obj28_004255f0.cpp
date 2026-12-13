@@ -1,5 +1,5 @@
 // obj28_004255f0: object 28 of the game code, functions 004255f0..00426130; where it starts: guess (config/files.tsv)
-#include "decomp/decomp.h"
+#include "game/functions.h"
 #include <stdlib.h>
 
 struct ItemDef {
@@ -25,11 +25,11 @@ struct ItemSlot {
 // nonzero 16-bit value at +2Ch; the item looked up with the id at +40h (unless -1) must
 // have a nonzero count (+158h) and the item for the id at +44h must be missing or have
 // none; and it is not kind C42h while the state at +7C4h of 004FD3AC is 2.
-static bool ItemSlot_Usable(P<ItemSlot> self) {
+bool ItemSlot_Usable(P<ItemSlot> self) {
     if (self->flag163 != 0 && self->f24 != 0 && self->f2c != 0) {
-        P<ItemDef> a = call_this(0x00446ea0, 0x004855e8, self->first);
+        P<ItemDef> a = Text_GetByPointer(0x004855e8, self->first);
         if (self->first == -1 || (a != 0 && a->count != 0)) {
-            P<ItemDef> b = call_this(0x00446ea0, 0x004855e8, self->second);
+            P<ItemDef> b = Text_GetByPointer(0x004855e8, self->second);
             if ((b == 0 || b->count <= 0) && (self->kind != 0xc42 || *P<s32>(G<u32>(0x004fd3ac) + 0x7c4) != 2)) return true;
         }
     }
@@ -59,12 +59,12 @@ struct Sheet {
 };
 #pragma function(abs)
 #pragma pack()
-static u32 Sheet_Load(P<Sheet> self, u32 a, u32 b) {
+u32 Sheet_Load(P<Sheet> self, u32 a, u32 b) {
     if (self->frames == 0) return 0;
     if (self->obj == 0) {
-        self->obj = new_object(0x20, 0x0042a110);
+        self->obj = new_object(0x20, Ctor_477d28);
         if (self->obj == 0) return 0;
-        call_this(0x0042ab10, self->obj, self.a + 0x48, 0u, a, b);
+        Picture_Load(self->obj, self.a + 0x48, 0u, a, b);
     }
     P<SheetObj> o = self->obj;
     if (o->data_a == 0 && o->data_b == 0) {
@@ -74,18 +74,18 @@ static u32 Sheet_Load(P<Sheet> self, u32 a, u32 b) {
     }
     self->frame_w = o->width / self->frames;
     self->frame_h = o->height; self->loads = self->loads + 1;
-    if (self->noname == 0) call_this(0x0041f8e0, 0x004a99b0u, self->id);
+    if (self->noname == 0) Obj_MarkNamed(0x004a99b0u, self->id);
     u32 i = 0;
     if (i < self->count) {
         u32 off = 0;
         do {
-            u32 e = call_this(0x004472b0, 0x004855e8u, (s32)*P<s16>(off + self->table + 0xe));
-            if (e != 0) call_this(0x00448d60, e);
+            u32 e = Obj_GetSlot(0x004855e8u, (s32)*P<s16>(off + self->table + 0xe));
+            if (e != 0) Sound_Load(e);
             i++;
             off += 0x18;
         } while (i < self->count);
     }
-    if (self->id == 0x842) call_this(0x00447400, 0x004855e8u, G<u32>(0x004a99b4), 0u);
+    if (self->id == 0x842) Clock_Draw(0x004855e8u, G<u32>(0x004a99b4), 0u);
     return self->obj;
 }
 DECOMP_THISCALL(0x00425670, Sheet_Load);
@@ -113,15 +113,15 @@ struct Win17 {
 // 004257f0: counts down the delay (+158h); when it reaches 0 and the child object (+10h) exists and
 // the flag at +18h is not 1: deletes the child and, for each of the +1Ah items, looks the item's id
 // up in the table 004855E8 (004472B0) and runs 00448EE0 on what it finds.
-static void Win17_Tick(P<Win17> self) {
+void Win17_Tick(P<Win17> self) {
     if (self->delay > 0) self->delay = self->delay - 1;
     if (self->delay == 0 && self->child != 0 && self->flag18 != 1) {
         u32 c = self->child;
         if (c != 0) call_virtual(c, 0, 1u);
         self->child = 0;
         for (u32 i = 0; i < self->count; i++) {
-            u32 o = call_this(0x004472b0, 0x004855e8u, (s32)self->items[i].id);
-            if (o != 0) call_this(0x00448ee0, o);
+            u32 o = Obj_GetSlot(0x004855e8u, (s32)self->items[i].id);
+            if (o != 0) Obj_Unuse(o);
         }
     }
 }
@@ -169,7 +169,7 @@ struct WindowObj {
 
 // 00425870: constructor of the window object: clears its fields, stores the owner and a
 // string id, and loads that string's text (up to 50 characters) into the name buffer.
-static P<WindowObj> Window_Construct(P<WindowObj> self, u32 owner, u32 stringId) {
+P<WindowObj> Window_Construct(P<WindowObj> self, u32 owner, u32 stringId) {
     *P<u32>(self) = 0x00477c30;
     self->owner = owner;
     self->hwnd = 0;
@@ -195,7 +195,7 @@ static P<WindowObj> Window_Construct(P<WindowObj> self, u32 owner, u32 stringId)
     self->f58 = 0;
     self->f54 = 0;
     self->f5c = 0;
-    call_this(0x00447330, 0x004855e8, stringId, (u32)self + 0x78u, 0x32u);
+    Obj_LoadString(0x004855e8, stringId, (u32)self + 0x78u, 0x32u);
     self->flagE4 = 0;
     self->flag44 = 0;
     return self;
@@ -204,9 +204,9 @@ DECOMP_CONSTRUCTOR(0x00425870, Window_Construct);
 
 // 004258f0: deleting form of the destructor that calls 00425910.
 // DECOMP_COMPILER_MADE M_00425870: VC5 makes this deleting destructor itself (with the class's vtable), as the original's compiler did; this text is for compilers that don't make it themselves
-static P<u8> Window_DestroyDelete(P<u8> self, u32 flags) {
-    call_this(0x00425910, self);
-    if (flags & 1) rt_call(0x00465cd0, self);
+P<u8> Window_DestroyDelete(P<u8> self, u32 flags) {
+    Obj477c30_Release(self);
+    if (flags & 1) crt_delete(self);
     return self;
 }
 DECOMP_THISCALL(0x004258f0, Window_DestroyDelete);
@@ -216,7 +216,7 @@ DECOMP_THISCALL(0x004258f0, Window_DestroyDelete);
 // each released through slot 8 with its flag +60h, +68h, +70h cleared), the shared interface
 // (+48h flag; the shared count 004FD3D0 drops and at 0 the shared object 004FD3CC is
 // released), and clears the byte at +E4h.
-static void Obj477c30_Release(P<u8> self) {
+void Obj477c30_Release(P<u8> self) {
     *P<u32>(self) = 0x00477c30;
     if (*(u32*)(self.n() + 0x60) != 0) {
         call_virtual(*P<u32>(self + 0x64), 8);
@@ -246,24 +246,24 @@ static void Obj477c30_Release(P<u8> self) {
     *P<u8>(self + 0xe4) = 0;
 }
 DECOMP_DESTRUCTOR(0x00425910, Obj477c30_Release);
-static const u32 KillTimer = 0x004772f0;
-static const u32 ShowWindow = 0x0047735c;
+// DECOMP_NAME KillTimer = 0x004772f0;
+// DECOMP_NAME ShowWindow = 0x0047735c;
 #pragma intrinsic(abs)
 
 // 00425990: hides the window (handle at +8) and stops its timer (id at +28h);
 // clears the flags at +E4h and +44h.
-static void Window_HideAndStopTimer(P<u8> self) {
-    call_import(ShowWindow, *P<u32>(self + 8), 0u);
-    call_import(KillTimer, *P<u32>(self + 8), *P<u32>(self + 0x28));
+void Window_HideAndStopTimer(P<u8> self) {
+    ShowWindow(*P<u32>(self + 8), 0u);
+    KillTimer(*P<u32>(self + 8), *P<u32>(self + 0x28));
     self[0xe4] = 0;
     self[0x44] = 0;
 }
 DECOMP_THISCALL(0x00425990, Window_HideAndStopTimer);
 
-static const u32 SetTimer = 0x00477300;  // import table slots
-static const u32 SetCapture = 0x004772d0;
-static const u32 ShowCursor = 0x004772c8;
-static const u32 EnableWindow = 0x00477304;
+// DECOMP_NAME SetTimer = 0x00477300;  // import table slots
+// DECOMP_NAME SetCapture = 0x004772d0;
+// DECOMP_NAME ShowCursor = 0x004772c8;
+// DECOMP_NAME EnableWindow = 0x00477304;
 
 // 004259c0: starts the window's timer (id 43h, 120 ms; the id goes to +28h), captures the
 // mouse, hides the cursor completely, runs 00426EB0 and disables the main window,
@@ -275,24 +275,24 @@ struct ModalWin {
     u8 pad3d[0xa7];
     u8 flagE4;
 };
-static void Window_BeginModal(P<ModalWin> self) {
-    self->timer = call_import(SetTimer, self->hwnd, 0x43u, 0x78u, 0u);
+void Window_BeginModal(P<ModalWin> self) {
+    self->timer = (u32)SetTimer(self->hwnd, 0x43u, 0x78u, 0u);
     self->flag3c = 0;
-    call_import(SetCapture, self->hwnd);
-    s32 n = call_import(ShowCursor, 0u);
-    while (n >= 0) n = call_import(ShowCursor, 0u);
-    rt_call(0x0045b940, self->hwnd);
-    call_this(0x00426eb0, self, 1u);
-    rt_call(0x0045b940, *P<u32>(G<u32>(0x004aa4a0) + 8));
-    call_import(EnableWindow, self->hwnd, 0u);
-    call_import(ShowWindow, self->hwnd, 5u);
+    SetCapture(self->hwnd);
+    s32 n = (u32)ShowCursor(0u);
+    while (n >= 0) n = (u32)ShowCursor(0u);
+    Surface_Swap(self->hwnd);
+    Cursor426_Draw(self, 1u);
+    Surface_Swap(*P<u32>(G<u32>(0x004aa4a0) + 8));
+    EnableWindow(self->hwnd, 0u);
+    ShowWindow(self->hwnd, 5u);
     self->flagE4 = 1;
 }
 DECOMP_THISCALL(0x004259c0, Window_BeginModal);
 #pragma function(abs)
 
 // 00425a50: centers the rectangle `r` inside `outer`, keeping its size.
-static void Rect_CenterIn(P<Rect> outer, P<Rect> r) {
+void Rect_CenterIn(P<Rect> outer, P<Rect> r) {
     Rect* o = outer.n();
     Rect* t = r.n();
     s32 w = t->right - t->left;
@@ -311,7 +311,7 @@ struct Box {
 // 00425ac0: maps the point (*x, *y) from the rectangle `from` into the rectangle `to`
 // (offset from the left/top, scaled by the size ratio in thousandths, offset again).
 // DECOMP_SYMBOLS 48: STAND-IN, register choices of 00425ac0 in this file, in the place of the 232 R's file needs (0-96 match here)
-static void Point_MapRect(P<s32> x, P<s32> y, P<Box> from, P<Box> to) {
+void Point_MapRect(P<s32> x, P<s32> y, P<Box> from, P<Box> to) {
     s32 ratioX = ((to->right - to->left) * 1000) / (from->right - from->left);
     s32 ratioY = ((to->bottom - to->top) * 1000) / (from->bottom - from->top);
     *x = *x - from->left;
@@ -343,12 +343,12 @@ struct WinObject {
 // CreateWindowEx (style 87000000h) makes it at (x, y) of size w x h under the parent with `menu`.
 // With a window: flag +0ABh set, virtual 1Ch, the setup 00425dc0, ShowWindow(`show`), UpdateWindow;
 // true. False when there is no window.
-static bool WinObject_Create(P<WinObject> self, s32 show, u32 parent, s32 x, s32 y, s32 w, s32 h, u32 menu, u32 icon, u32 style, u32 unused1, u32 unused2) {
+bool WinObject_Create(P<WinObject> self, s32 show, u32 parent, s32 x, s32 y, s32 w, s32 h, u32 menu, u32 icon, u32 style, u32 unused1, u32 unused2) {
     StackBuf msg(4);
     StackBuf wc(0x28);
     StackBuf title(0x100);
     self->hwnd = 0;
-    call_import(0x004772c0, parent, title.a, 0x100u);
+    GetWindowTextA(parent, title.a, 0x100u);
     self->w = w;
     self->parent = parent;
     self->h = h;
@@ -357,7 +357,7 @@ static bool WinObject_Create(P<WinObject> self, s32 show, u32 parent, s32 x, s32
     mem_set(wc.a, 0, 0x28);
     *P<u32>(wc.a) = 3;
     if (style != 0) *P<u32>(wc.a) = style;
-    *P<u32>(wc.a + 4) = 0x004272f0;
+    *P<u32>(wc.a + 4) = fn_addr(Window_Dispatch);
     *P<u32>(wc.a + 8) = 0;
     *P<u32>(wc.a + 12) = 0;
     *P<u32>(wc.a + 16) = self->instance;
@@ -366,28 +366,28 @@ static bool WinObject_Create(P<WinObject> self, s32 show, u32 parent, s32 x, s32
     *P<u32>(wc.a + 28) = 0;
     *P<u32>(wc.a + 32) = 0;
     *P<u32>(wc.a + 36) = P<u8>(&self->className[0]);
-    if ((u16)call_import(0x00477324, wc.a) == 0) {
-        u32 err = call_import(0x004770b0);
+    if ((u16)(u32)RegisterClassA(wc.a) == 0) {
+        u32 err = (u32)GetLastError();
         if (err != 0) {
-            call_import(0x004770ac, 0x1100u, 0u, err, 0x400u, msg.a, 0u, 0u);
-            call_import(0x004770a8, *P<u32>(msg.a));
+            FormatMessageA(0x1100u, 0u, err, 0x400u, msg.a, 0u, 0u);
+            LocalFree(*P<u32>(msg.a));
         }
     }
-    self->hwnd = call_import(0x00477328, 0u, P<u8>(&self->className[0]), title.a, 0x87000000u, x, y, self->w, self->h, self->parent, menu, self->instance, self);
+    self->hwnd = (u32)CreateWindowExA(0u, P<u8>(&self->className[0]), title.a, 0x87000000u, x, y, self->w, self->h, self->parent, menu, self->instance, self);
     if (self->hwnd == 0) {
-        call_import(0x004770ac, 0x1100u, 0u, call_import(0x004770b0), 0x400u, msg.a, 0u, 0u);
-        call_import(0x004770a8, *P<u32>(msg.a));
+        FormatMessageA(0x1100u, 0u, (u32)GetLastError(), 0x400u, msg.a, 0u, 0u);
+        LocalFree(*P<u32>(msg.a));
     }
     if (self->hwnd == 0) return false;
     self->shown = 1;
     call_virtual(self, 0x1c);
-    call_this(0x00425dc0, self);
-    call_import(0x0047735c, self->hwnd, show);
-    call_import(0x0047730c, self->hwnd);
+    ImageWindow_Init(self);
+    ShowWindow(self->hwnd, show);
+    UpdateWindow(self->hwnd);
     return true;
 }
 DECOMP_THISCALL(0x00425b70, WinObject_Create);
-static const u32 GetClientRect = 0x00477368;
+// DECOMP_NAME GetClientRect = 0x00477368;
 
 struct Win18 {
     u32 vtable;       // 00
@@ -407,10 +407,10 @@ struct Win18 {
 
 // 00425d30: when the flag at +ABh is set: reads the window's client rectangle (+C4h), keeps
 // its size at +B4h/+B8h, copies it to +D4h and keeps that rectangle's size at +BCh/+C0h.
-static void Win18_UpdateClient(P<Win18> self) {
+void Win18_UpdateClient(P<Win18> self) {
     if (self->flagAB != 0) {
         P<Rect> r = (u32)self + 0xc4;
-        call_import(GetClientRect, self->hwnd, (u32)r);
+        GetClientRect(self->hwnd, (u32)r);
         self->f_b4 = self->client.right - r->left;
         self->f_b8 = self->client.bottom - self->client.top;
         self->saved = *r;
@@ -447,10 +447,10 @@ struct ImageWindow {
 // 00425dc0: loads the three pictures (1400h, 1403h, 1402h; slot 4 of each with 0, 0) and takes the
 // first's width, height and +160h; creates the shared surface once (a 100h x 100h one of type 840h,
 // noted by 004014e0, 0045B9B0 and 0045BA50, counted at 004FD3D0) and keeps it at +48h.
-static void ImageWindow_Init(P<ImageWindow> self) {
+void ImageWindow_Init(P<ImageWindow> self) {
     StackBuf desc(0x7c);
     u16 sa, sb;
-    u32 obj = call_this(0x00446ea0, 0x004855e8u, 0x1400u);
+    u32 obj = Text_GetByPointer(0x004855e8u, 0x1400u);
     self->src1 = obj;
     if (obj != 0) {
         self->pic1 = call_virtual(obj, 4, 0u, 0u);
@@ -458,10 +458,10 @@ static void ImageWindow_Init(P<ImageWindow> self) {
         self->h = self->src1->h;
         self->f20 = self->src1->f160;
     }
-    obj = call_this(0x00446ea0, 0x004855e8u, 0x1403u);
+    obj = Text_GetByPointer(0x004855e8u, 0x1403u);
     self->src2 = obj;
     if (obj != 0) self->pic2 = call_virtual(obj, 4, 0u, 0u);
-    obj = call_this(0x00446ea0, 0x004855e8u, 0x1402u);
+    obj = Text_GetByPointer(0x004855e8u, 0x1402u);
     self->src3 = obj;
     if (obj != 0) self->pic3 = call_virtual(obj, 4, 0u, 0u);
     if (G<u32>(0x004fd3cc) == 0) {
@@ -471,46 +471,46 @@ static void ImageWindow_Init(P<ImageWindow> self) {
         *P<u32>(desc.a) = 0x7c;
         *P<u32>(desc.a + 0x68) = 0x840;
         *P<u32>(desc.a + 4) = 7;
-        if (call_iface(G<u32>(0x00485440), 0x18, desc.a, 0x004fd3ccu, 0u) != 0) call_import(0x00477090, 0x0047e878u);
-        rt_call(0x004014e0, G<u32>(0x004fd3cc), PARAM_ADDR(sa, 0), PARAM_ADDR(sb, 0));
-        rt_call(0x0045b9b0, G<u32>(0x004fd3cc), desc.a, 0u);
-        rt_call(0x0045ba50, G<u32>(0x004fd3cc), desc.a);
+        if (call_iface(G<u32>(0x00485440), 0x18, desc.a, 0x004fd3ccu, 0u) != 0) OutputDebugStringA(0x0047e878u);
+        Obj_QueryTwoShorts(G<u32>(0x004fd3cc), PARAM_ADDR(sa, 0), PARAM_ADDR(sb, 0));
+        Pixel_FormatNote(G<u32>(0x004fd3cc), desc.a, 0u);
+        Surface_SetColorKey(G<u32>(0x004fd3cc), desc.a);
     }
     self->shared = G<u32>(0x004fd3cc);
     G<u32>(0x004fd3d0) += 1;
 }
 DECOMP_THISCALL(0x00425dc0, ImageWindow_Init);
 
-static const u32 ReleaseCapture = 0x004772dc;  // import table slot
+// DECOMP_NAME ReleaseCapture = 0x004772dc;  // import table slot
 #pragma intrinsic(abs)
 
 // 00425f20: switches the mouse mode: with flag 0 the window captures the mouse and the
 // cursor is hidden completely (flag +3Ch cleared); otherwise the capture is released and
 // the cursor shown again (flag set). Both ways run 00426EB0 between two 0045B940 calls.
-static void ModalWin_SetMouseMode(P<ModalWin> self, u8 show) {
+void ModalWin_SetMouseMode(P<ModalWin> self, u8 show) {
     if (show != 0) {
         self->flag3c = 1;
-        call_import(ReleaseCapture);
-        s32 n = call_import(ShowCursor, 1u);
-        while (n < 0) n = call_import(ShowCursor, 1u);
-        rt_call(0x0045b940, self->hwnd);
-        call_this(0x00426eb0, self, 1u);
-        rt_call(0x0045b940, *P<u32>(G<u32>(0x004aa4a0) + 8));
+        ReleaseCapture();
+        s32 n = (u32)ShowCursor(1u);
+        while (n < 0) n = (u32)ShowCursor(1u);
+        Surface_Swap(self->hwnd);
+        Cursor426_Draw(self, 1u);
+        Surface_Swap(*P<u32>(G<u32>(0x004aa4a0) + 8));
         return;
     }
     self->flag3c = 0;
-    call_import(SetCapture, self->hwnd);
-    s32 n = call_import(ShowCursor, 0u);
-    while (n >= 0) n = call_import(ShowCursor, 0u);
-    rt_call(0x0045b940, self->hwnd);
-    call_this(0x00426eb0, self, 1u);
-    rt_call(0x0045b940, *P<u32>(G<u32>(0x004aa4a0) + 8));
+    SetCapture(self->hwnd);
+    s32 n = (u32)ShowCursor(0u);
+    while (n >= 0) n = (u32)ShowCursor(0u);
+    Surface_Swap(self->hwnd);
+    Cursor426_Draw(self, 1u);
+    Surface_Swap(*P<u32>(G<u32>(0x004aa4a0) + 8));
 }
 DECOMP_THISCALL(0x00425f20, ModalWin_SetMouseMode);
 
 // 00425fd0: calls virtual method 10h with the object's own arguments, the 16-bit
 // value at +160h of param_2, and a point built from the shorts at +32h/+34h.
-static void Obj_CallWithPoint(P<u8> self, u32 a, P<u8> other, u32 b, u32 c) {
+void Obj_CallWithPoint(P<u8> self, u32 a, P<u8> other, u32 b, u32 c) {
     s32 pt[2];
     pt[0] = *P<s16>(other + 0x32);
     pt[1] = *P<s16>(other + 0x34);
@@ -547,7 +547,7 @@ struct AnimWindow {
 // changes, resets the frame, point and frame size; `clear` zeroes +50h..+5Ch; `redraw` (with the
 // pointer the game's own) runs the redraw 00426EB0 between 0045B940 calls; and restarts the timer
 // 43h (50 ms when it is the +70h image, else 120 ms) while there is one.
-static void AnimWindow_Show(P<AnimWindow> self, P<AnimImage> img, u32 div, P<s32> pt, s8 clear, s8 redraw) {
+void AnimWindow_Show(P<AnimWindow> self, P<AnimImage> img, u32 div, P<s32> pt, s8 clear, s8 redraw) {
     u8 keep = 1;
     if (self->image == img && img == 0u) return;
     if (self->image != img) {
@@ -578,17 +578,17 @@ static void AnimWindow_Show(P<AnimWindow> self, P<AnimImage> img, u32 div, P<s32
         self->f5c = 0;
     }
     if (redraw != 0 && self->systemPointer == 0) {
-        rt_call(0x0045b940, self->hwnd);
-        call_this(0x00426eb0, self, (u8)keep);
-        rt_call(0x0045b940, *P<u32>(G<u32>(0x004aa4a0) + 8));
+        Surface_Swap(self->hwnd);
+        Cursor426_Draw(self, (u8)keep);
+        Surface_Swap(*P<u32>(G<u32>(0x004aa4a0) + 8));
     }
     if (self->image != 0u) {
         if (self->image == self->otherImage) {
-            call_import(0x004772f0, self->hwnd, self->timer);
-            self->timer = call_import(0x00477300, self->hwnd, 0x43u, 0x32u, 0u);
+            KillTimer(self->hwnd, self->timer);
+            self->timer = (u32)SetTimer(self->hwnd, 0x43u, 0x32u, 0u);
         } else {
-            call_import(0x004772f0, self->hwnd, self->timer);
-            self->timer = call_import(0x00477300, self->hwnd, 0x43u, 0x78u, 0u);
+            KillTimer(self->hwnd, self->timer);
+            self->timer = (u32)SetTimer(self->hwnd, 0x43u, 0x78u, 0u);
         }
     }
 }
@@ -596,5 +596,5 @@ DECOMP_THISCALL(0x00426020, AnimWindow_Show);
 #pragma intrinsic(abs)
 
 // 00426130: a message handler that does nothing.
-static void Handler_Nothing(P<u8> self, u32 a) {}
+void Handler_Nothing(P<u8> self, u32 a) {}
 DECOMP_THISCALL(0x00426130, Handler_Nothing);

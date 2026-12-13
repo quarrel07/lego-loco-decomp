@@ -1,5 +1,5 @@
 // obj44_00439240: object 44 of the game code, functions 00439240..0043fc50; where it starts: guess (config/files.tsv)
-#include "decomp/decomp.h"
+#include "game/functions.h"
 
 struct WorkerMsg {  // a queued message: kind, data at +8, next at +18h
     u32 kind;
@@ -30,43 +30,43 @@ struct Worker {
 // deleted through slot 0 for kinds 0Eh / 10h, else freed) and returns. Otherwise counts +20h (reset
 // and 0043BB00 every +24h steps), else runs 00439DF0 (+28h set), counts down the +74h timers of the
 // chain at +14h (when the owner's mode 004FD3AC +7C4h is 1; 0 runs 0043AC10 and 0043CBE0), and sleeps.
-static void Worker_Run(P<Worker> w) {
+void Worker_Run(P<Worker> w) {
     while (1) {
-        if (G<u32>(0x0048525c) != 0 && *P<u8>(G<u32>(0x0048525c) + 0xd50) != 0) call_this(0x004396c0, w);
+        if (G<u32>(0x0048525c) != 0 && *P<u8>(G<u32>(0x0048525c) + 0xd50) != 0) Session396_Poll(w);
         P<WorkerMsg> e;
         do {
             e = 0u;
-            call_this(0x00449410, G<u32>(0x004fd394));
+            Lock_Enter_449410(G<u32>(0x004fd394));
             if (G<u32>(0x004fd39c) != 0) {
                 e = G<u32>(0x004fd39c);
                 G<u32>(0x004fd39c) = e->next.a;
             }
-            call_this(0x00449420, G<u32>(0x004fd394));
+            Lock_Leave_449420(G<u32>(0x004fd394));
             if (e != 0) {
-                call_this(0x00439550, w, e);
-                rt_call(0x00465cd0, e);
+                Queue_Handle(w, e);
+                crt_delete(e);
             }
         } while (e != 0 && w->stop == 0);
         if (w->stop != 0) break;
         w->steps = w->steps + 1;
         if (w->steps % w->period == 0) {
             w->steps = 0;
-            call_this(0x0043bb00, w);
+            Yard3bb_Step(w);
         } else {
-            if (G<u32>(0x0048525c) != 0 && *P<u8>(G<u32>(0x0048525c) + 0xd50) != 0 && w->busy != 0) call_this(0x00439df0, w);
+            if (G<u32>(0x0048525c) != 0 && *P<u8>(G<u32>(0x0048525c) + 0xd50) != 0 && w->busy != 0) SendQueue_Run(w);
             if (w->timers != 0 && *P<s32>(G<u32>(0x004fd3ac) + 0x7c4) == 1 && G<u32>(0x0048525c) != 0 && *P<u8>(G<u32>(0x0048525c) + 0xd50) != 0) {
                 for (P<WorkerTimer> c = w->timers; c != 0; c = c->next) {
                     c->count = c->count - 1;
                     if (c->count == 0) {
-                        call_this(0x0043ac10, w);
-                        call_this(0x0043cbe0, w);
+                        Obj_ShutDown(w);
+                        Obj_ReleaseEntries(w);
                     }
                 }
             }
-            call_import(0x004770c4, *P<u32>(G<u32>(0x004fd3a8) + 0xc));
+            Sleep(*P<u32>(G<u32>(0x004fd3a8) + 0xc));
         }
     }
-    call_this(0x00449410, G<u32>(0x004fd394));
+    Lock_Enter_449410(G<u32>(0x004fd394));
     while (G<u32>(0x004fd39c) != 0) {
         u32 d = P<WorkerMsg>(G<u32>(0x004fd39c))->data;
         P<WorkerMsg> next = P<WorkerMsg>(G<u32>(0x004fd39c))->next;
@@ -81,15 +81,15 @@ static void Worker_Run(P<Worker> w) {
                 P<WorkerMsg>(G<u32>(0x004fd39c))->data = 0;
                 break;
             default:
-                rt_call(0x00465cd0, d);
+                crt_delete(d);
                 P<WorkerMsg>(G<u32>(0x004fd39c))->data = 0;
                 break;
             }
         }
-        rt_call(0x00465cd0, G<u32>(0x004fd39c));
+        crt_delete(G<u32>(0x004fd39c));
         G<u32>(0x004fd39c) = next.a;
     }
-    call_this(0x00449420, G<u32>(0x004fd394));
+    Lock_Leave_449420(G<u32>(0x004fd394));
 }
 DECOMP_CDECL(0x00439240, Worker_Run);
 
@@ -117,7 +117,7 @@ struct QueueOwner {  // the queue's owner: a flag at +0Dh
 static inline void Obj_Delete(u32 obj) {
     if (obj != 0) call_virtual(obj, 0, 1u);
 }
-static void Queue_Add(P<QueueOwner> self, P<QueueMsg> msg) {
+void Queue_Add(P<QueueOwner> self, P<QueueMsg> msg) {
     u32 body;
     u32 held;
     s32 count;
@@ -131,41 +131,41 @@ static void Queue_Add(P<QueueOwner> self, P<QueueMsg> msg) {
             Obj_Delete(msg->body);
             goto clear_body;
         default:
-            rt_call(0x00465cd0, body);
+            crt_delete(body);
             goto clear_body;
         }
     } else {
         if (self->closed != 0) {
             if (msg->body != 0) {
-                rt_call(0x00465cd0, msg->body);
-                rt_call(0x00465cd0, msg);
+                crt_delete(msg->body);
+                crt_delete(msg);
                 return;
             }
             goto free_msg;
         }
         msg->next = 0;
-        call_this(0x00449410, G<u32>(0x004fd394));
+        Lock_Enter_449410(G<u32>(0x004fd394));
         if (G<u32>(0x004fd39c) != 0) {
             count = 1;
             for (last = G<u32>(0x004fd39c); P<QueueMsg>(last)->next != 0; last = P<QueueMsg>(last)->next) count++;
         } else {
             G<u32>(0x004fd39c) = msg.a;
-            call_this(0x00449420, G<u32>(0x004fd394));
+            Lock_Leave_449420(G<u32>(0x004fd394));
             return;
         }
         if (count > 5 && msg->kind == 6 && msg->flag == 0) {
-            call_this(0x00449420, G<u32>(0x004fd394));
+            Lock_Leave_449420(G<u32>(0x004fd394));
             held = msg->body;
             if (held == 0) goto free_msg;
-            rt_call(0x00465cd0, held);
+            crt_delete(held);
         clear_body:
             msg->body = 0;
         free_msg:
-            rt_call(0x00465cd0, msg);
+            crt_delete(msg);
             return;
         }
         P<QueueMsg>(last)->next = msg.a;
-        call_this(0x00449420, G<u32>(0x004fd394));
+        Lock_Leave_449420(G<u32>(0x004fd394));
         return;
     }
 }
@@ -173,9 +173,9 @@ DECOMP_THISCALL(0x004393d0, Queue_Add);
 
 // 004394e0: when the thread object in 004fd398 reports running (00461710), posts a
 // kind 8 message to `queue`, then waits (Sleep 10 ms at a time) until it stops.
-static void Queue_StopAndWait(P<u32> queue) {
-    if (call_this<bool>(0x00461710, G<u32>(0x004fd398))) {
-        P<u32> m = rt_call(0x00465ce0, 0x1cu);
+void Queue_StopAndWait(P<u32> queue) {
+    if (Thread_IsRunning(G<u32>(0x004fd398))) {
+        P<u32> m = crt_new(0x1cu);
         if (m != 0) {
             m[2] = 0;
             m[6] = 0;
@@ -183,9 +183,9 @@ static void Queue_StopAndWait(P<u32> queue) {
             m = 0u;
         }
         m[0] = 8;
-        call_this(0x004393d0, queue, m);
+        Queue_Add(queue, m);
     }
-    while (call_this<bool>(0x00461710, G<u32>(0x004fd398))) call_import(0x004770c4, 10u);
+    while (Thread_IsRunning(G<u32>(0x004fd398))) Sleep(10u);
 }
 DECOMP_THISCALL(0x004394e0, Queue_StopAndWait);
 
@@ -196,50 +196,50 @@ DECOMP_THISCALL(0x004394e0, Queue_StopAndWait);
 // when the connection is up and frees the buffer at +8; 8 marks the object (+0Dh) and, like
 // 5, shuts down (0043ac10); 0Eh, 10h place a held object (0043c410, 0043ad00); 19h moves
 // the entries of the cell at +7D0h of the global 004FD3AC and releases pending ones.
-static void Queue_Handle(P<u8> self, P<u8> req) {
+void Queue_Handle(P<u8> self, P<u8> req) {
     switch (*P<u32>(req)) {
     case 0:
-        if (G<u32>(0x0048525c) == 0) call_this(0x004391a0, self);
-        call_this(0x0045fc30, G<u32>(0x0048525c));
-        call_this(0x0045e700, G<u32>(0x0048525c), *P<u32>(req + 8) != 0, *P<u32>(req + 0x10), 0u, 1u);
+        if (G<u32>(0x0048525c) == 0) Worker_Restart(self);
+        Lobby_FreeAll(G<u32>(0x0048525c));
+        Fields_Set4(G<u32>(0x0048525c), *P<u32>(req + 8) != 0, *P<u32>(req + 0x10), 0u, 1u);
         *P<u32>(req + 8) = 0;
         return;
     case 1:
-        call_this(0x0043a760, self, req);
+        Connection_Open(self, req);
         return;
     case 2:
-        call_this(0x0043a8b0, self, req);
+        Servers_Post(self, req);
         return;
     case 3:
-        call_this(0x0043aa00, self);
+        Net_ConnectToServer(self);
         return;
     case 6: {
         u32 f = 1;
         if (G<u32>(0x0048525c) != 0 && *P<u8>(G<u32>(0x0048525c) + 0xd50) != 0) {
             if (*P<u32>(req + 0x10) == 0) f = 0;
-            call_this(0x00460d40, G<u32>(0x0048525c), *P<u32>(req + 0xc), *P<u32>(req + 8), *P<u32>(req + 4), f);
+            Lobby_Send(G<u32>(0x0048525c), *P<u32>(req + 0xc), *P<u32>(req + 8), *P<u32>(req + 4), f);
         }
         if (*P<u32>(req + 8) != 0) {
-            rt_call(0x00465cd0, *P<u32>(req + 8));
+            crt_delete(*P<u32>(req + 8));
             *P<u32>(req + 8) = 0;
             return;
         }
         break;
     }
     case 0xe:
-        call_this(0x0043c410, self, req);
+        TrainOut_Queue(self, req);
         return;
     case 0x10:
-        call_this(0x0043ad00, self, req);
+        Obj_PlaceHeld(self, req);
         return;
     case 8:
         *P<u8>(self + 0xd) = 1;
     case 5:
-        call_this(0x0043ac10, self);
+        Obj_ShutDown(self);
         return;
     case 0x19:
-        call_this(0x0043a6d0, self, *P<u32>(G<u32>(0x004fd3ac) + 2000));
-        call_this(0x0043b770, self, 0u);
+        Obj_MoveEntriesOf(self, *P<u32>(G<u32>(0x004fd3ac) + 2000));
+        Game_ReleasePending(self, 0u);
     }
 }
 DECOMP_THISCALL(0x00439550, Queue_Handle);
@@ -291,105 +291,105 @@ struct Session396 {
 // are written to the clip-art folder. Each message and its body are freed after.
 // DECOMP_SYMBOLS 62716: STAND-IN, names in front of 004396c0: the operand-order key is the 16-bit fold (lo ^ hi) of a name counter, so this count wraps it and off's key lands below the field's (window 0x41..0x3c0 of the key)
 // DECOMP_PLAIN ev
-static void Session396_Poll(P<Session396> self) {
+void Session396_Poll(P<Session396> self) {
     s32 off;
     StackBuf path(0x504);
     StackVar<u32> written;
     if (self->closed == 0 && G<u32>(0x0048525c) != 0) {
     while (1) {
         if (G<u32>(0x0048525c) == 0) break;
-        P<NetMsg396> msg = call_this(0x004606d0, G<u32>(0x0048525c));
+        P<NetMsg396> msg = Net_Receive(G<u32>(0x0048525c));
         if (msg == 0) break;
         P<NetBody396> body = msg->body;
         P<Event396> ev;
         u32 mem;
         switch (body->type) {
         case 10:
-            call_this(0x0043ac10, self);
-            mem = rt_call(0x00465ce0, 0x1cu);
+            Obj_ShutDown(self);
+            mem = crt_new(0x1cu);
             if (mem != 0) { *P<u32>(mem + 8) = 0; *P<u32>(mem + 0x18) = 0; ev = mem; } else ev = 0u;
             ev->type = 5;
-            call_this(0x0043f140, G<u32>(0x004fd3ac), ev);
+            Queue_Release(G<u32>(0x004fd3ac), ev);
             if (*P<s32>(G<u32>(0x004fd3ac) + 0x7c4) == 1) {
                 while (self->trains != 0) {
-                    mem = rt_call(0x00465ce0, 0x1cu);
+                    mem = crt_new(0x1cu);
                     if (mem != 0) { *P<u32>(mem + 8) = 0; *P<u32>(mem + 0x18) = 0; ev = mem; } else ev = 0u;
                     ev->type = 0xf;
                     ev->f8 = self->trains;
                     *P<u8>(self->trains + 0x88) = 0;
                     self->trains = *P<u32>(self->trains + 0x70);
                     *P<u32>(ev->f8 + 0x70) = 0;
-                    call_this(0x0043f140, G<u32>(0x004fd3ac), ev);
+                    Queue_Release(G<u32>(0x004fd3ac), ev);
                 }
             }
             break;
         case 0x14:
-            call_this(0x0043a5c0, self, body->value);
+            Game_RemovePlayer(self, body->value);
             break;
         case 0x3c:
-            mem = rt_call(0x00465ce0, 0x1cu);
+            mem = crt_new(0x1cu);
             if (mem != 0) { *P<u32>(mem + 8) = 0; *P<u32>(mem + 0x18) = 0; ev = mem; } else ev = 0u;
             ev->type = 0xc;
             ev->fc = self->host;
             self->host = *P<u32>(G<u32>(0x0048525c) + 0x924);
-            call_this(0x0043f140, G<u32>(0x004fd3ac), ev);
+            Queue_Release(G<u32>(0x004fd3ac), ev);
             break;
         case 1000: {
             self->host = msg->from;
             for (u32 t = self->trains; t != 0; t = *P<u32>(t + 0x70)) *P<u16>(t + 0x74) = 32000;
-            P<u32> reply = rt_call(0x00465ce0, 0x18u);
+            P<u32> reply = crt_new(0x18u);
             *P<u16>(reply) = 0x3e9;
             reply[1] = *P<u32>(G<u32>(0x004aa4a8) + 0x14);
             reply[2] = *P<u32>(G<u32>(0x004aa4a0) + 0x18);
             reply[3] = *P<u32>(G<u32>(0x004aa4a0) + 0x1c);
             reply[4] = *P<u32>(G<u32>(0x004aa4a0) + 0x20);
             reply[5] = *P<u32>(G<u32>(0x004aa4a0) + 0x24);
-            call_this(0x00460d40, G<u32>(0x0048525c), self->host, reply, 0x18u, 1u);
-            rt_call(0x00465cd0, reply);
+            Lobby_Send(G<u32>(0x0048525c), self->host, reply, 0x18u, 1u);
+            crt_delete(reply);
             break;
         }
         case 0x3f8: {
             u32 from = msg->from;
-            mem = rt_call(0x00465ce0, 0x1cu);
+            mem = crt_new(0x1cu);
             if (mem != 0) { *P<u32>(mem + 8) = 0; *P<u32>(mem + 0x18) = 0; ev = mem; } else ev = 0u;
             ev->type = 0x1a;
             ev->f4 = 0;
             ev->f8 = *P<u8>((u32)body + 4);
             ev->fc = from;
-            call_this(0x0043f140, G<u32>(0x004fd3ac), ev);
-            call_this(0x0043a6d0, self, (u32)*P<u8>((u32)body + 4));
+            Queue_Release(G<u32>(0x004fd3ac), ev);
+            Obj_MoveEntriesOf(self, (u32)*P<u8>((u32)body + 4));
             break;
         }
         case 0x3fd:
-            call_this(0x0043a5c0, self, msg->from);
+            Game_RemovePlayer(self, msg->from);
             break;
         case 0x3f1: {
             self->host = msg->from;
-            mem = rt_call(0x00465ce0, 0x1cu);
+            mem = crt_new(0x1cu);
             if (mem != 0) { *P<u32>(mem + 8) = 0; *P<u32>(mem + 0x18) = 0; ev = mem; } else ev = 0u;
             ev->type = 9;
-            ev->f8 = rt_call(0x00465ce0, 0x2acu);
+            ev->f8 = crt_new(0x2acu);
             ev->f10 = body->value;
             ev->f14 = body->b8;
             ev->f15 = body->b9;
             off = 0;
-            for (s32 i = 0; off < 0x2ac; i++) { call_this(0x004426d0, ev->f8 + off, (u32)body + 0xc + i * 0x3c); off += 0x4c; }
+            for (s32 i = 0; off < 0x2ac; i++) { Entry_FillFrom(ev->f8 + off, (u32)body + 0xc + i * 0x3c); off += 0x4c; }
 
-            call_this(0x0043f140, G<u32>(0x004fd3ac), ev);
+            Queue_Release(G<u32>(0x004fd3ac), ev);
             break;
         }
         case 0x3f0:
             if (*P<u8>(G<u32>(0x0048525c)) != 0) {
-                mem = rt_call(0x00465ce0, 0x1cu);
+                mem = crt_new(0x1cu);
                 if (mem != 0) { *P<u32>(mem + 8) = 0; *P<u32>(mem + 0x18) = 0; ev = mem; } else ev = 0u;
                 ev->type = 4;
-                ev->f8 = rt_call(0x00465ce0, 0xdu);
+                ev->f8 = crt_new(0xdu);
                 str_copy(ev->f8, (u32)body + 8);
                 ev->fc = msg->from;
                 ev->f10 = body->value;
                 ev->f14 = *P<u8>((u32)body + 0x16);
                 ev->f15 = *P<u8>((u32)body + 0x18);
-                call_this(0x0043f140, G<u32>(0x004fd3ac), ev);
+                Queue_Release(G<u32>(0x004fd3ac), ev);
             }
             break;
         case 0x3ea: {
@@ -400,86 +400,86 @@ static void Session396_Poll(P<Session396> self) {
             u32 gs = G<u32>(0x004aa4a8);
             if (gs == 0) { }  // STAND-IN: makes the pointer the allocator's (no rotation step), as the original
             *P<u32>(gs + 0x14) = value;
-            call_this(0x004532a0, G<u32>(0x004aa4a8));
-            call_this(0x0043ccc0, self);
+            Save_WriteFile(G<u32>(0x004aa4a8));
+            Sender_SendBlock(self);
             break;
         }
         case 0x3eb:
-            call_this(0x0043c860, self, body);
+            ServerLink_Connect(self, body);
             break;
         case 0x3ec:
-            call_this(0x0043ce10, self, body);
+            TrainQueue_Receive(self, body);
             break;
         case 0x3f2:
-            call_this(0x0043b240, self, body, msg->from);
+            Trains_AddFromRecord(self, body, msg->from);
             break;
         case 0x3f3:
-            call_this(0x0043b6d0, self, body, msg->from);
+            Obj_UpdateEntryAndPost(self, body, msg->from);
             break;
         case 0x3f4:
-            mem = rt_call(0x00465ce0, 0x1cu);
+            mem = crt_new(0x1cu);
             if (mem != 0) { *P<u32>(mem + 8) = 0; *P<u32>(mem + 0x18) = 0; ev = mem; } else ev = 0u;
 
             ev->type = 0x13;
             ev->f8 = 0;
-            ev->f10 = call_this(0x0043d230, G<u32>(0x004fd3ac), msg->from);
-            call_this(0x0043f140, G<u32>(0x004fd3ac), ev);
+            ev->f10 = (u32)Obj_FindEntryIndex(G<u32>(0x004fd3ac), msg->from);
+            Queue_Release(G<u32>(0x004fd3ac), ev);
             break;
         case 0x3f5:
-            mem = rt_call(0x00465ce0, 0x1cu);
+            mem = crt_new(0x1cu);
             if (mem != 0) { *P<u32>(mem + 8) = 0; *P<u32>(mem + 0x18) = 0; ev = mem; } else ev = 0u;
             ev->type = 0x14;
             ev->f8 = 0;
-            ev->f10 = call_this(0x0043d230, G<u32>(0x004fd3ac), msg->from);
-            call_this(0x0043f140, G<u32>(0x004fd3ac), ev);
+            ev->f10 = (u32)Obj_FindEntryIndex(G<u32>(0x004fd3ac), msg->from);
+            Queue_Release(G<u32>(0x004fd3ac), ev);
             break;
         case 0x3f6:
-            mem = rt_call(0x00465ce0, 0x1cu);
+            mem = crt_new(0x1cu);
             if (mem != 0) { *P<u32>(mem + 8) = 0; *P<u32>(mem + 0x18) = 0; ev = mem; } else ev = 0u;
             ev->type = 0x15;
             ev->f8 = (u32)msg->body;
-            call_this(0x0043f140, G<u32>(0x004fd3ac), ev);
+            Queue_Release(G<u32>(0x004fd3ac), ev);
             break;
         case 0x3f9:
-            if ((s32)call_this(0x0043d230, G<u32>(0x004fd3ac), msg->from) >= 0) {
-                mem = rt_call(0x00465ce0, 0x1cu);
+            if ((s32)(u32)Obj_FindEntryIndex(G<u32>(0x004fd3ac), msg->from) >= 0) {
+                mem = crt_new(0x1cu);
                 if (mem != 0) { *P<u32>(mem + 8) = 0; *P<u32>(mem + 0x18) = 0; ev = mem; } else ev = 0u;
                 ev->type = 0x16;
                 ev->f8 = (u32)msg->body;
-                ev->f10 = call_this(0x0043d230, G<u32>(0x004fd3ac), msg->from);
-                call_this(0x0043f140, G<u32>(0x004fd3ac), ev);
+                ev->f10 = (u32)Obj_FindEntryIndex(G<u32>(0x004fd3ac), msg->from);
+                Queue_Release(G<u32>(0x004fd3ac), ev);
             }
             break;
         case 0x3f7:
-            { u32 who = call_this(0x0043d230, G<u32>(0x004fd3ac), msg->from); call_this(0x0043a4b0, self, (u32)msg->body, who); }
+            { u32 who = (u32)Obj_FindEntryIndex(G<u32>(0x004fd3ac), msg->from); Game_ClaimPending(self, (u32)msg->body, who); }
             break;
         case 0x3fa:
-            call_this(0x0043d520, G<u32>(0x004fd3ac), msg->from);
+            BoardView_SendPicture(G<u32>(0x004fd3ac), msg->from);
             break;
         case 0x3fb:
-            call_this(0x00439d00, self, body, msg->from);
+            FileList_Add(self, body, msg->from);
             break;
         case 0x3fc:
-            call_this(0x0043a140, self, body, msg->from);
+            Receiver_Block(self, body, msg->from);
             break;
         case 0x3ee:
             if (body != 0) {
-                call_this(0x00445700, G<u32>(0x004fd3b0), (u8)*P<u8>((u32)body + 5), (u8)*P<u8>((u32)body + 4), path.a);
-                u32 file = call_import(0x004770b4, path.a, 0x40000000u, 0u, 0u, 1u, 0x80u, 0u);
+                Clipart_FileName(G<u32>(0x004fd3b0), (u8)*P<u8>((u32)body + 5), (u8)*P<u8>((u32)body + 4), path.a);
+                u32 file = (u32)CreateFileA(path.a, 0x40000000u, 0u, 0u, 1u, 0x80u, 0u);
                 if (file != 0xffffffff) {
-                    call_import(0x004770a4, file, (u32)body + 0xc, *P<u32>((u32)body + 8), written.a, 0u);
-                    call_import(0x004770a0, file);
+                    WriteFile(file, (u32)body + 0xc, *P<u32>((u32)body + 8), written.a, 0u);
+                    CloseHandle(file);
                     self->files--;
                 }
-                if (self->files == 0) call_this(0x0045fc30, G<u32>(0x0048525c));
+                if (self->files == 0) Lobby_FreeAll(G<u32>(0x0048525c));
             }
             break;
         }
         s32 type = body->type;
         if (type < 0x3f6 || (type > 0x3f7 && type != 0x3f9)) {
-            call_import(0x004770e4, call_import(0x004770e8), 0u, msg->body);
+            HeapFree((u32)GetProcessHeap(), 0u, msg->body);
         }
-        call_import(0x004770e4, call_import(0x004770e8), 0u, msg);
+        HeapFree((u32)GetProcessHeap(), 0u, msg);
     }
     }
 }
@@ -512,12 +512,12 @@ struct FileSource {
 // when the file can't be opened the node is freed.
 // DECOMP_SYMBOLS 68355: STAND-IN, with the 62716 before 004396c0 a total of 2 x 65536 - 1, the count at which every later function of the file of 00439240 keeps its key order (2 x 65536: 0043bb00, 0043d820 differ)
 // DECOMP_PLAIN last node
-static void FileList_Add(P<FileList> self, P<FileSource> src, u32 kind) {
+void FileList_Add(P<FileList> self, P<FileSource> src, u32 kind) {
     P<FileNode> last = self->head;
     StackBuf name(0x504);
     *P<u8>(name.a) = G<u8>(0x004851d0);
     mem_set(name.a + 1, 0, 0x503);
-    P<FileNode> node = rt_call(0x00465ce0, 0x1cu);
+    P<FileNode> node = crt_new(0x1cu);
     node->kind = kind;
     node->file = 0;
     node->number = src->number;
@@ -526,11 +526,11 @@ static void FileList_Add(P<FileList> self, P<FileSource> src, u32 kind) {
     node->w12 = 0;
     node->b14 = 0;
     node->next = 0u;
-    call_this(0x00445400, G<u32>(0x004fd3b0), (s16)node->number, 4u, name.a);
-    u32 file = call_import(0x004770b4, name.a, 0x80000000u, 1u, 0u, 4u, 0x8000000u, 0u);
+    PostBag_AttName(G<u32>(0x004fd3b0), (s16)node->number, 4u, name.a);
+    u32 file = (u32)CreateFileA(name.a, 0x80000000u, 1u, 0u, 4u, 0x8000000u, 0u);
     node->file = file;
     if (file == 0xffffffff) {
-        rt_call(0x00465cd0, node);
+        crt_delete(node);
         return;
     }
     if (self->head != 0) {
@@ -566,15 +566,10 @@ struct SendBlock {
     u16 block;  // +Ah
     u8 kind;  // +Ch
 };
-// Plain pointers on Visual C++ (P<> on the Mac): with P<> locals the compiler kept three loads
+// Plain pointers: with P<> locals the compiler kept three loads
 // below the store just above them, where the original loads first; plain pointers give its order.
-#ifdef __clang__
-typedef P<SendFile> SendFileRef;
-typedef P<SendBlock> SendBlockRef;
-#else
 typedef SendFile* SendFileRef;
 typedef SendBlock* SendBlockRef;
-#endif
 struct SendQueue {
     u8 pad[0x28];
     P<SendFile> files;  // +28h
@@ -584,7 +579,7 @@ struct SendQueue {
 // 7FDCh bytes and sends them as kind 0 (then step 1); step 1 sends the next block as kind 1, or at
 // the end moves to step 2; any other step opens the file named by 00445510 and sends its first 400h
 // bytes as kind 2, then closes it, calls 004451A0 and drops it. Files that fail to read are dropped.
-static void SendQueue_Run(P<SendQueue> self) {
+void SendQueue_Run(P<SendQueue> self) {
     StackBuf path(0x504);
     StackVar<u32> got;
     P<u8>(path.a)[0] = G<u8>(0x004851d0);
@@ -600,103 +595,103 @@ static void SendQueue_Run(P<SendQueue> self) {
         node->wait = 0x14;
         switch (node->step) {
         case 0: {
-            SendBlockRef b = SendBlockRef(rt_call(0x00465ce0, 0x7fecu));
-            if (call_import(0x004770bc, node->file, (u32)b + 0xd, 0x7fdcu, got.a, 0u) != 0) {
+            SendBlockRef b = SendBlockRef(crt_new(0x7fecu));
+            if ((u32)ReadFile(node->file, (u32)b + 0xd, 0x7fdcu, got.a, 0u) != 0) {
                 b->id = node->id;
                 b->kind = 0;
                 b->block = 0;
                 b->size = *P<u32>(got.a);
                 b->magic = 0x3fc;
-                call_this(0x00460d40, G<u32>(0x0048525c), node->peer, (u32)b, *P<u32>(got.a) + 0x10, 1u);
-                rt_call(0x00465cd0, (u32)b);
+                Lobby_Send(G<u32>(0x0048525c), node->peer, (u32)b, *P<u32>(got.a) + 0x10, 1u);
+                crt_delete((u32)b);
                 node->step = 1;
                 return;
             }
-            call_import(0x004770a0, node->file);
+            CloseHandle(node->file);
             node->file = 0;
-            rt_call(0x00465cd0, (u32)b);
+            crt_delete((u32)b);
             if (prev != 0) {
                 prev->next = node->next;
-                rt_call(0x00465cd0, (u32)node);
+                crt_delete((u32)node);
                 node = prev;
                 goto advance;
             }
             self->files = node->next;
-            rt_call(0x00465cd0, (u32)node);
+            crt_delete((u32)node);
             node = SendFileRef((u32)self->files);
             continue;
         }
         case 1: {
-            SendBlockRef b = SendBlockRef(rt_call(0x00465ce0, 0x7fecu));
-            if (call_import(0x004770bc, node->file, (u32)b + 0xd, 0x7fdcu, got.a, 0u) != 0) {
+            SendBlockRef b = SendBlockRef(crt_new(0x7fecu));
+            if ((u32)ReadFile(node->file, (u32)b + 0xd, 0x7fdcu, got.a, 0u) != 0) {
                 if (*P<u32>(got.a) > 0) {
                     b->id = node->id;
                     b->kind = 1;
                     b->block = ++node->blocks;
                     b->size = *P<u32>(got.a);
                     b->magic = 0x3fc;
-                    call_this(0x00460d40, G<u32>(0x0048525c), node->peer, (u32)b, *P<u32>(got.a) + 0x10, 1u);
-                    rt_call(0x00465cd0, (u32)b);
+                    Lobby_Send(G<u32>(0x0048525c), node->peer, (u32)b, *P<u32>(got.a) + 0x10, 1u);
+                    crt_delete((u32)b);
                     return;
                 }
                 node->step = 2;
-                call_import(0x004770a0, node->file);
+                CloseHandle(node->file);
                 node->file = 0;
-                rt_call(0x00465cd0, (u32)b);
+                crt_delete((u32)b);
                 goto advance;
             }
-            call_import(0x004770a0, node->file);
+            CloseHandle(node->file);
             node->file = 0;
-            rt_call(0x00465cd0, (u32)b);
+            crt_delete((u32)b);
             if (prev != 0) {
                 prev->next = node->next;
-                rt_call(0x00465cd0, (u32)node);
+                crt_delete((u32)node);
                 node = prev;
                 goto advance;
             }
             self->files = node->next;
-            rt_call(0x00465cd0, (u32)node);
+            crt_delete((u32)node);
             node = SendFileRef((u32)self->files);
             continue;
         }
         default: {
-            call_this(0x00445510, G<u32>(0x004fd3b0), (s16)node->number, 4u, path.a);
-            SendBlockRef b = SendBlockRef(rt_call(0x00465ce0, 0x410u));
-            node->file = call_import(0x004770b4, path.a, 0x80000000u, 1u, 0u, 4u, 0x8000000u, 0u);
+            PostBag_DatName(G<u32>(0x004fd3b0), (s16)node->number, 4u, path.a);
+            SendBlockRef b = SendBlockRef(crt_new(0x410u));
+            node->file = (u32)CreateFileA(path.a, 0x80000000u, 1u, 0u, 4u, 0x8000000u, 0u);
             if (node->file == 0xffffffff) {
                 node->file = 0;
-                rt_call(0x00465cd0, (u32)b);
+                crt_delete((u32)b);
                 b = 0;
                 if (prev != 0) {
                     prev->next = node->next;
-                    rt_call(0x00465cd0, (u32)node);
+                    crt_delete((u32)node);
                     node = prev;
                 } else {
                     self->files = node->next;
-                    rt_call(0x00465cd0, (u32)node);
+                    crt_delete((u32)node);
                     node = SendFileRef((u32)self->files);
                     continue;
                 }
             }
-            if (call_import(0x004770bc, node->file, (u32)b + 0xd, 0x400u, got.a, 0u) != 0) {
+            if ((u32)ReadFile(node->file, (u32)b + 0xd, 0x400u, got.a, 0u) != 0) {
                 b->id = node->id;
                 b->kind = 2;
                 b->block = ++node->blocks;
                 b->size = *P<u32>(got.a);
                 b->magic = 0x3fc;
-                call_this(0x00460d40, G<u32>(0x0048525c), node->peer, (u32)b, *P<u32>(got.a) + 0x10, 1u);
-                rt_call(0x00465cd0, (u32)b);
+                Lobby_Send(G<u32>(0x0048525c), node->peer, (u32)b, *P<u32>(got.a) + 0x10, 1u);
+                crt_delete((u32)b);
             }
-            call_import(0x004770a0, node->file);
+            CloseHandle(node->file);
             node->file = 0;
-            call_this(0x004451a0, G<u32>(0x004fd3b0), 4u, (s16)node->number);
+            PostBag_DeleteCard(G<u32>(0x004fd3b0), 4u, (s16)node->number);
             if (prev != 0) {
                 prev->next = node->next;
-                rt_call(0x00465cd0, (u32)node);
+                crt_delete((u32)node);
                 return;
             }
             self->files = node->next;
-            rt_call(0x00465cd0, (u32)node);
+            crt_delete((u32)node);
             node = SendFileRef((u32)self->files);
             prev = 0;
             continue;
@@ -716,13 +711,8 @@ DECOMP_THISCALL(0x00439df0, SendQueue_Run);
 // Two STAND-IN second reads of t->handle (`if (h == 0) { }`) stay: they take the
 // default case's last CloseHandle and case 1's out-of-sequence one out of the scratch rotation. Each sits in a
 // one-pass loop on a variable: a bare empty test survives only in the first function compiled in a file.
-// A game pointer read as a plain C pointer that is null when the game's is 0 (on the Mac a
-// P<T>'s n() of 0 is the arena's base, not null).
-#ifdef __clang__
-#define RAW_PTR(T, x) ((u32)(x) != 0 ? (T*)(g_arena + (u32)(x)) : (T*)0)
-#else
+// A game pointer read as a plain C pointer.
 #define RAW_PTR(T, x) ((T*)(x))
-#endif
 #pragma pack(1)
 struct Transfer {
     u8 pad0[6];
@@ -753,7 +743,7 @@ struct Receiver {
 // transfer by id; the first block creates the file (name 00445400) and writes, an interim block
 // in sequence appends, the final one writes the file named by 00445510. Out of sequence, on a
 // failed write and after the final block it posts message 18h and drops the transfer.
-static void Receiver_Block(P<Receiver> self, P<Block> m, u32 unused) {
+void Receiver_Block(P<Receiver> self, P<Block> m, u32 unused) {
     StackBuf name(0x504);
     *P<u8>(name.a) = G<u8>(0x004851d0);
     mem_set(name.a + 1, 0, 0x503);
@@ -768,7 +758,7 @@ static void Receiver_Block(P<Receiver> self, P<Block> m, u32 unused) {
         for (t = RAW_PTR(Transfer, self->list); t != 0; t = RAW_PTR(Transfer, t->next)) {
             if (t->id == m->id) {
                 if (t->handle != 0) {
-                    call_import(0x004770a0, t->handle);
+                    CloseHandle(t->handle);
                     t->handle = 0;
                 }
                 break;
@@ -778,18 +768,18 @@ static void Receiver_Block(P<Receiver> self, P<Block> m, u32 unused) {
         if (t == 0) return;
         t->count++;
         if (t->count != m->seq) {
-            call_import(0x00477090, 0x0047ea48u);
-            call_import(0x004770a0, t->handle);
+            OutputDebugStringA(0x0047ea48u);
+            CloseHandle(t->handle);
             goto closed;
         }
-        call_this(0x00445510, G<u32>(0x004fd3b0), (u16)t->id, 5u, name.a);
-        t->handle = call_import(0x004770b4, name.a, 0x40000000u, 1u, 0u, 1u, 0x8000000u, 0u);
+        PostBag_DatName(G<u32>(0x004fd3b0), (u16)t->id, 5u, name.a);
+        t->handle = (u32)CreateFileA(name.a, 0x40000000u, 1u, 0u, 1u, 0x8000000u, 0u);
         if (t->handle == 0xffffffff) goto failed;
-        call_import(0x004770a4, t->handle, P<u8>(&m->data[0]), m->size, written.a, 0u);
+        WriteFile(t->handle, P<u8>(&m->data[0]), m->size, written.a, 0u);
         {
             u32 h = t->handle;  // STAND-IN: a second use keeps h out of the scratch rotation
             s32 once = 0; do { if (h == 0) { } } while (once);
-            call_import(0x004770a0, h);
+            CloseHandle(h);
         }
         goto failed;
     case 1:
@@ -797,15 +787,15 @@ static void Receiver_Block(P<Receiver> self, P<Block> m, u32 unused) {
             if (t->id == m->id) {
                 t->count++;
                 if (t->count != m->seq) {
-                    call_import(0x00477090, 0x0047ea08u);
+                    OutputDebugStringA(0x0047ea08u);
                     {
                         u32 h = t->handle;  // STAND-IN: as above
                         s32 once = 0; do { if (h == 0) { } } while (once);
-                        call_import(0x004770a0, h);
+                        CloseHandle(h);
                     }
                     t->handle = 0;
                     {
-            mem = rt_call(0x00465ce0, 0x1cu);
+            mem = crt_new(0x1cu);
             if (mem != 0) {
                 *P<u32>(mem + 8) = 0;
                 *P<u32>(mem + 0x18) = 0;
@@ -816,12 +806,12 @@ static void Receiver_Block(P<Receiver> self, P<Block> m, u32 unused) {
             goto send;
         }
                 }
-                if (call_import(0x004770a4, t->handle, P<u8>(&m->data[0]), m->size, written.a, 0u) != 0) return;
-                call_import(0x004770a0, t->handle);
+                if ((u32)WriteFile(t->handle, P<u8>(&m->data[0]), m->size, written.a, 0u) != 0) return;
+                CloseHandle(t->handle);
             closed:
                 t->handle = 0;
                 {
-            mem = rt_call(0x00465ce0, 0x1cu);
+            mem = crt_new(0x1cu);
             if (mem != 0) {
                 *P<u32>(mem + 8) = 0;
                 *P<u32>(mem + 0x18) = 0;
@@ -833,10 +823,10 @@ static void Receiver_Block(P<Receiver> self, P<Block> m, u32 unused) {
             msg[6] = 0;
             msg[4] = t->x0a;
             ((u8*)msg)[0x14] = t->x08;
-            call_this(0x0043f140, G<u32>(0x004fd3ac), P<u32>(msg));
+            Queue_Release(G<u32>(0x004fd3ac), P<u32>(msg));
             if (prev != 0) prev->next = t->next;
             else self->list = t->next;
-            rt_call(0x00465cd0, P<Transfer>(t));
+            crt_delete(P<Transfer>(t));
         }
                 return;
             }
@@ -847,9 +837,9 @@ static void Receiver_Block(P<Receiver> self, P<Block> m, u32 unused) {
         for (t = RAW_PTR(Transfer, self->list); t != 0; t = RAW_PTR(Transfer, t->next)) {
             if (t->id == m->id) {
                 if (t->count != 0) {
-                    call_import(0x00477090, 0x0047e9c8u);
+                    OutputDebugStringA(0x0047e9c8u);
                 {
-            mem = rt_call(0x00465ce0, 0x1cu);
+            mem = crt_new(0x1cu);
             if (mem != 0) {
                 *P<u32>(mem + 8) = 0;
                 *P<u32>(mem + 0x18) = 0;
@@ -861,22 +851,22 @@ static void Receiver_Block(P<Receiver> self, P<Block> m, u32 unused) {
             msg[6] = 0;
             msg[4] = t->x0a;
             ((u8*)msg)[0x14] = t->x08;
-            call_this(0x0043f140, G<u32>(0x004fd3ac), P<u32>(msg));
+            Queue_Release(G<u32>(0x004fd3ac), P<u32>(msg));
             if (prev != 0) prev->next = t->next;
             else self->list = t->next;
-            rt_call(0x00465cd0, P<Transfer>(t));
+            crt_delete(P<Transfer>(t));
         }
                 return;
                 } else {
-                    call_this(0x00445400, G<u32>(0x004fd3b0), (u16)t->id, 5u, name.a);
-                    t->handle = call_import(0x004770b4, name.a, 0x40000000u, 1u, 0u, 1u, 0x8000000u, 0u);
+                    PostBag_AttName(G<u32>(0x004fd3b0), (u16)t->id, 5u, name.a);
+                    t->handle = (u32)CreateFileA(name.a, 0x40000000u, 1u, 0u, 1u, 0x8000000u, 0u);
                     if (t->handle == 0xffffffff) goto drop;
-                        if (call_import(0x004770a4, t->handle, P<u8>(&m->data[0]), m->size, written.a, 0u) != 0) return;
-                        call_import(0x004770a0, t->handle);
+                        if ((u32)WriteFile(t->handle, P<u8>(&m->data[0]), m->size, written.a, 0u) != 0) return;
+                        CloseHandle(t->handle);
                     failed:
                         t->handle = 0;
                         {
-            mem = rt_call(0x00465ce0, 0x1cu);
+            mem = crt_new(0x1cu);
             if (mem != 0) {
                 *P<u32>(mem + 8) = 0;
                 *P<u32>(mem + 0x18) = 0;
@@ -889,16 +879,16 @@ static void Receiver_Block(P<Receiver> self, P<Block> m, u32 unused) {
             msg[6] = 0;
             msg[4] = t->x0a;
             ((u8*)msg)[0x14] = t->x08;
-            call_this(0x0043f140, G<u32>(0x004fd3ac), P<u32>(msg));
+            Queue_Release(G<u32>(0x004fd3ac), P<u32>(msg));
             if (prev != 0) prev->next = t->next;
             else self->list = t->next;
-            rt_call(0x00465cd0, P<Transfer>(t));
+            crt_delete(P<Transfer>(t));
         }
                         return;
                 }
             drop:
                 {
-            mem = rt_call(0x00465ce0, 0x1cu);
+            mem = crt_new(0x1cu);
             if (mem != 0) {
                 *P<u32>(mem + 8) = 0;
                 *P<u32>(mem + 0x18) = 0;
@@ -910,10 +900,10 @@ static void Receiver_Block(P<Receiver> self, P<Block> m, u32 unused) {
             msg[6] = 0;
             msg[4] = t->x0a;
             ((u8*)msg)[0x14] = t->x08;
-            call_this(0x0043f140, G<u32>(0x004fd3ac), P<u32>(msg));
+            Queue_Release(G<u32>(0x004fd3ac), P<u32>(msg));
             if (prev != 0) prev->next = t->next;
             else self->list = t->next;
-            rt_call(0x00465cd0, P<Transfer>(t));
+            crt_delete(P<Transfer>(t));
         }
                 return;
             }
@@ -930,8 +920,8 @@ DECOMP_THISCALL(0x0043a140, Receiver_Block);
 // pending list at +14h (next at +70h, id at +7Ah), turns it by a quarter (the angle at
 // +74h goes 0 -> 0B4h -> 0 and 5Ah -> 10Eh -> 5Ah), sets its owner (+7Ch), clears +88h
 // and posts message 11h for it.
-static void Game_ClaimPending(P<u8> self, P<u8> item, u32 value) {
-    P<u32> msg = rt_call(0x00465ce0, 0x1cu);
+void Game_ClaimPending(P<u8> self, P<u8> item, u32 value) {
+    P<u32> msg = crt_new(0x1cu);
     if (msg != 0) {
         msg[2] = 0;
         msg[6] = 0;
@@ -941,7 +931,7 @@ static void Game_ClaimPending(P<u8> self, P<u8> item, u32 value) {
     msg[0] = 0x17;
     msg[2] = item;
     msg[4] = value;
-    call_this(0x0043f140, G<u32>(0x004fd3ac), msg);
+    Queue_Release(G<u32>(0x004fd3ac), msg);
     if (*P<u8>(item + 8) == *P<u32>(G<u32>(0x004fd3ac) + 0x7d0)) {
         for (P<u8> e = *P<u32>(self + 0x14); e != 0; e = *P<u32>(e + 0x70)) {
             if (*P<u16>(e + 0x7a) == *P<u32>(item + 4)) {
@@ -956,7 +946,7 @@ static void Game_ClaimPending(P<u8> self, P<u8> item, u32 value) {
                 }
                 u32 owner = *P<u32>(G<u32>(0x004fd3ac) + 0x7d0);
                 *P<u8>(e + 0x7c) = owner;
-                msg = rt_call(0x00465ce0, 0x1cu);
+                msg = crt_new(0x1cu);
                 if (msg != 0) {
                     msg[2] = 0;
                     msg[6] = 0;
@@ -966,7 +956,7 @@ static void Game_ClaimPending(P<u8> self, P<u8> item, u32 value) {
                 msg[0] = 0x11;
                 msg[2] = e;
                 *P<u8>(e + 0x88) = 0;
-                call_this(0x0043f140, G<u32>(0x004fd3ac), msg);
+                Queue_Release(G<u32>(0x004fd3ac), msg);
                 break;
             }
         }
@@ -1008,12 +998,12 @@ static P<PostMsg> PostMsg_Construct(P<PostMsg> self) {
 // and 0043b770, then takes every entry for that player out of the handle list at +2Ch
 // (id at +0, next at +18h, handle at +0Ch, closed here; posts message 18h with its
 // fields and frees it) and finally posts message 0Bh.
-static void Game_RemovePlayer(P<u8> self, s32 player) {
+void Game_RemovePlayer(P<u8> self, s32 player) {
     P<PlayerNode> prev = 0u;
-    u32 slot = call_this(0x0043d230, G<u32>(0x004fd3ac), player);
+    u32 slot = (u32)Obj_FindEntryIndex(G<u32>(0x004fd3ac), player);
     if (player == *P<s32>(self + 0x10)) *P<u32>(self + 0x10) = 1;
-    call_this(0x0043a6d0, self, slot);
-    call_this(0x0043b770, self, player);
+    Obj_MoveEntriesOf(self, slot);
+    Game_ReleasePending(self, player);
     P<PlayerNode> e = *P<u32>(self + 0x2c);
     while (e != 0) {
         if (e->id == player) {
@@ -1022,7 +1012,7 @@ static void Game_RemovePlayer(P<u8> self, s32 player) {
             u32 h = e->handle;
             e->next = 0u;
             if (h != 0) {
-                call_import(0x004770a0, h);
+                CloseHandle(h);
                 e->handle = 0;
             }
             P<PostMsg> msg = new_object(0x1c, PostMsg_Construct);
@@ -1030,8 +1020,8 @@ static void Game_RemovePlayer(P<u8> self, s32 player) {
             msg->next = 0;
             msg->c = e->num;
             msg->d = e->kind;
-            call_this(0x0043f140, G<u32>(0x004fd3ac), msg);
-            rt_call(0x00465cd0, (u32)e);
+            Queue_Release(G<u32>(0x004fd3ac), msg);
+            crt_delete((u32)e);
             prev = 0u;
             e = *P<u32>(self + 0x2c);
         } else {
@@ -1043,7 +1033,7 @@ static void Game_RemovePlayer(P<u8> self, s32 player) {
     msg->type = 0x0b;
     msg->a = 0;
     msg->b = player;
-    call_this(0x0043f140, G<u32>(0x004fd3ac), msg);
+    Queue_Release(G<u32>(0x004fd3ac), msg);
 }
 DECOMP_THISCALL(0x0043a5c0, Game_RemovePlayer);
 
@@ -1051,7 +1041,7 @@ DECOMP_THISCALL(0x0043a5c0, Game_RemovePlayer);
 // (chained through +70h). When `who` is the current player (+7D0h of the object in
 // 004fd3ac) the entry is put at the front of the chain at +14h with its byte at +7Ch set to
 // that player; otherwise it is deleted (virtual destructor, flag 1).
-static void Obj_MoveEntriesOf(P<u8> self, u32 who) {
+void Obj_MoveEntriesOf(P<u8> self, u32 who) {
     u32 current = *P<u32>(G<u32>(0x004fd3ac) + 0x7d0);
     P<u8> prev = 0u;
     P<u8> e = *P<u32>(self + 0x1c);
@@ -1094,14 +1084,14 @@ DECOMP_THISCALL(0x0043a6d0, Obj_MoveEntriesOf);
 // written as digits when it is 3); otherwise in mode 1 of the global 004FD3AC the fixed
 // server name is read from the configuration (protocol 2 by default), else the kind at +28h
 // picks the name text at +2Ch or +6Ch, or the number at +ACh as digits.
-static void Connection_Open(P<u8> self, u32 unused) {
+void Connection_Open(P<u8> self, u32 unused) {
     StackBuf addr(1024);
     *P<u8>(addr.a) = G<u8>(0x004851d0);
     mem_set(addr.a + 1, 0, 0x3ff);
-    u32 port = call_this(0x00452d60, G<u32>(0x004a9eec), 0x0047eab0u, 0x0047eac0u, 0x7ab7u);
+    u32 port = IniFile_GetInt(G<u32>(0x004a9eec), 0x0047eab0u, 0x0047eac0u, 0x7ab7u);
     u32 proto;
     if (*P<u8>(G<u32>(0x0048525c)) != 0) {
-        if (*P<u32>(G<u32>(0x004fd3a8) + 0x1c) == 3) rt_call(0x00467ea0, *P<u32>(G<u32>(0x004fd3a8) + 0x20), addr.a, 10u);
+        if (*P<u32>(G<u32>(0x004fd3a8) + 0x1c) == 3) crt_itoa(*P<u32>(G<u32>(0x004fd3a8) + 0x20), addr.a, 10u);
         proto = *P<u32>(G<u32>(0x004fd3a8) + 0x1c);
     } else if (*P<u32>(G<u32>(0x004fd3ac) + 0x7c4) != 1) {
         switch (*P<u32>(G<u32>(0x004fd3a8) + 0x28)) {
@@ -1112,15 +1102,15 @@ static void Connection_Open(P<u8> self, u32 unused) {
             str_copy(addr.a, G<u32>(0x004fd3a8) + 0x6c);
             break;
         case 3:
-            rt_call(0x00467ea0, *P<u32>(G<u32>(0x004fd3a8) + 0xac), addr.a, 10u);
+            crt_itoa(*P<u32>(G<u32>(0x004fd3a8) + 0xac), addr.a, 10u);
             break;
         }
         proto = *P<u32>(G<u32>(0x004fd3a8) + 0x28);
     } else {
-        proto = call_this(0x00452d60, G<u32>(0x004a9eec), 0x0047eab0u, 0x0047eaa4u, 2u);
-        call_this(0x00452d80, G<u32>(0x004a9eec), 0x0047eab0u, 0x0047ea88u, 0x0047ea90u, addr.a, 0x400u);
+        proto = IniFile_GetInt(G<u32>(0x004a9eec), 0x0047eab0u, 0x0047eaa4u, 2u);
+        IniFile_GetString(G<u32>(0x004a9eec), 0x0047eab0u, 0x0047ea88u, 0x0047ea90u, addr.a, 0x400u);
     }
-    call_this(0x0045f390, G<u32>(0x0048525c), proto, addr.a, port);
+    DpSetup_Open(G<u32>(0x0048525c), proto, addr.a, port);
 }
 DECOMP_THISCALL(0x0043a760, Connection_Open);
 struct NameNode {
@@ -1148,23 +1138,23 @@ static P<ServerMsg> ServerMsg_Init(P<ServerMsg> self) {
 // "LEGO International Train Server" text) from the connection's list (head from 0045f090 when the
 // count at +1588h is set; entries: next at +0, name at +8) as fresh nodes of 12 bytes with their own
 // 256-byte name copies, and posts it in a message of kind 2 (0043f140 of the global 004FD3AC).
-static void Servers_Post(P<u8> self, u32 req) {
+void Servers_Post(P<u8> self, u32 req) {
     StackBuf cfg(256);
     P<NameNode> cur;
     if (!Conn_HasList(G<u32>(0x0048525c))) cur = 0u;
-    else cur = call_this(0x0045f090, G<u32>(0x0048525c), 0u);
-    call_this(0x00452d80, G<u32>(0x004a9eec), 0x0047eab0u, 0x0047e73cu, 0x0047eac8u, cfg.a, 0x100u);
+    else cur = NetFinder_FindSessions(G<u32>(0x0048525c), 0u);
+    IniFile_GetString(G<u32>(0x004a9eec), 0x0047eab0u, 0x0047e73cu, 0x0047eac8u, cfg.a, 0x100u);
     P<NameNode> head = 0u;
     P<NameNode> tail = 0u;
     while (cur != 0) {
         if (str_cmp(cur->name, cfg.a) == 0) { cur = cur->next; continue; }
-        P<NameNode> node = rt_call(0x00465ce0, 0xcu);
+        P<NameNode> node = crt_new(0xcu);
         node->next = 0u;
         node->name = 0u;
         if (tail != 0) tail->next = node;
         else head = node;
         if (cur->name != 0) {
-            node->name = rt_call(0x00465ce0, 0x100u);
+            node->name = crt_new(0x100u);
             str_copy(node->name, cur->name);
         }
         cur = cur->next;
@@ -1173,7 +1163,7 @@ static void Servers_Post(P<u8> self, u32 req) {
     P<ServerMsg> msg = new_object(0x1c, ServerMsg_Init);
     msg->kind = 2;
     msg->data = head;
-    call_this(0x0043f140, G<u32>(0x004fd3ac), msg);
+    Queue_Release(G<u32>(0x004fd3ac), msg);
 }
 DECOMP_THISCALL(0x0043a8b0, Servers_Post);
 
@@ -1184,11 +1174,11 @@ static inline bool IsSet(u32 v) { return v != 0; }
 // configuration), tries up to three times and posts message 3 (connected, with the
 // session's +924h) on success; when there is no session data, or it fails, posts
 // message 5. Returns whether it connected.
-static bool Net_ConnectToServer(P<u8> self) {
+bool Net_ConnectToServer(P<u8> self) {
     if (self[0xd] != 0 || G<u32>(0x0048525c) == 0) return false;
     P<u32> msg;
     if (!IsSet(*P<u32>(G<u32>(0x0048525c) + 0x1588))) {
-        msg = rt_call(0x00465ce0, 0x1cu);
+        msg = crt_new(0x1cu);
         if (msg != 0) {
             msg[2] = 0;
             msg[6] = 0;
@@ -1197,31 +1187,31 @@ static bool Net_ConnectToServer(P<u8> self) {
         }
         msg[0] = 5;
         msg[2] = 0;
-        call_this(0x0043f140, G<u32>(0x004fd3ac), msg);
+        Queue_Release(G<u32>(0x004fd3ac), msg);
         return false;
     }
     *P<u32>(self + 0x10) = 0;
     StackBuf line(256);
     StackBuf cfg(1024);
     if (*P<u8>(G<u32>(0x0048525c)) != 0) {
-        call_import(0x00477370, line.a, 0x0047eae8u, *P<u32>(*P<u32>(G<u32>(0x004fd378) + 0x220) + 0xfc), G<u32>(0x004aa4a8) + 6);
-        call_this(0x0045e730, G<u32>(0x0048525c), G<u32>(0x004aa4a8) + 6, line.a, 0u);
+        wsprintfA(line.a, 0x0047eae8u, *P<u32>(*P<u32>(G<u32>(0x004fd378) + 0x220) + 0xfc), G<u32>(0x004aa4a8) + 6);
+        NetGame_Start(G<u32>(0x0048525c), G<u32>(0x004aa4a8) + 6, line.a, 0u);
     } else if (*P<u32>(G<u32>(0x004fd3ac) + 0x7c4) != 1) {
-        call_this(0x0045e730, G<u32>(0x0048525c), G<u32>(0x004aa4a8) + 6, *P<u32>(*P<u32>(G<u32>(0x004fd378) + 0x220) + 0xf8), 0u);
+        NetGame_Start(G<u32>(0x0048525c), G<u32>(0x004aa4a8) + 6, *P<u32>(*P<u32>(G<u32>(0x004fd378) + 0x220) + 0xf8), 0u);
     } else {
-        call_this(0x00452d80, G<u32>(0x004a9eec), 0x0047eab0u, 0x0047e73cu, 0x0047eac8u, cfg.a, 0x400u);
-        call_this(0x0045e730, G<u32>(0x0048525c), G<u32>(0x004aa4a8) + 6, cfg.a, 0u);
+        IniFile_GetString(G<u32>(0x004a9eec), 0x0047eab0u, 0x0047e73cu, 0x0047eac8u, cfg.a, 0x400u);
+        NetGame_Start(G<u32>(0x0048525c), G<u32>(0x004aa4a8) + 6, cfg.a, 0u);
         if (*P<u8>(G<u32>(0x0048525c) + 0xd50) == 0) {
-            call_import(0x004770c4, 1000u);
-            call_this(0x0045e730, G<u32>(0x0048525c), G<u32>(0x004aa4a8) + 6, cfg.a, 0u);
+            Sleep(1000u);
+            NetGame_Start(G<u32>(0x0048525c), G<u32>(0x004aa4a8) + 6, cfg.a, 0u);
         }
         if (*P<u8>(G<u32>(0x0048525c) + 0xd50) == 0) {
-            call_import(0x004770c4, 2000u);
-            call_this(0x0045e730, G<u32>(0x0048525c), G<u32>(0x004aa4a8) + 6, cfg.a, 0u);
+            Sleep(2000u);
+            NetGame_Start(G<u32>(0x0048525c), G<u32>(0x004aa4a8) + 6, cfg.a, 0u);
         }
     }
     if (*P<u8>(G<u32>(0x0048525c) + 0xd50) == 0) {
-        msg = rt_call(0x00465ce0, 0x1cu);
+        msg = crt_new(0x1cu);
         if (msg != 0) {
             msg[2] = 0;
             msg[6] = 0;
@@ -1230,10 +1220,10 @@ static bool Net_ConnectToServer(P<u8> self) {
         }
         msg[0] = 5;
         msg[2] = 0;
-        call_this(0x0043f140, G<u32>(0x004fd3ac), msg);
+        Queue_Release(G<u32>(0x004fd3ac), msg);
         return false;
     }
-    msg = rt_call(0x00465ce0, 0x1cu);
+    msg = crt_new(0x1cu);
     if (msg != 0) {
         msg[2] = 0;
         msg[6] = 0;
@@ -1243,7 +1233,7 @@ static bool Net_ConnectToServer(P<u8> self) {
     msg[0] = 3;
     msg[2] = 0;
     msg[3] = *P<u32>(G<u32>(0x0048525c) + 0x924);
-    call_this(0x0043f140, G<u32>(0x004fd3ac), msg);
+    Queue_Release(G<u32>(0x004fd3ac), msg);
     return true;
 }
 DECOMP_THISCALL(0x0043aa00, Net_ConnectToServer);
@@ -1252,19 +1242,19 @@ DECOMP_THISCALL(0x0043aa00, Net_ConnectToServer);
 // peers first when its flag +0D50h is set and the state at +7C4h is 2), then, in
 // state 2 or 0, deletes every entry of the chains at +14h, +18h and +1Ch
 // (chained through +70h). Returns true.
-static bool Obj_ShutDown(P<u8> self) {
+bool Obj_ShutDown(P<u8> self) {
     StackBuf msg(4);
     if (G<u32>(0x0048525c) != 0) {
         if (*P<u8>(G<u32>(0x0048525c) + 0xd50) != 0 && *P<u32>(G<u32>(0x004fd3ac) + 0x7c4) == 2) {
             *P<u16>(msg.a) = 0x3fd;
-            call_this(0x00460d40, G<u32>(0x0048525c), 0u, msg.a, 4u, 1u);
-            call_import(0x004770c4, 10u);
+            Lobby_Send(G<u32>(0x0048525c), 0u, msg.a, 4u, 1u);
+            Sleep(10u);
         }
-        call_this(0x0045fc30, G<u32>(0x0048525c));
+        Lobby_FreeAll(G<u32>(0x0048525c));
         u32 obj = G<u32>(0x0048525c);
         if (obj != 0) {
-            call_this(0x0045e5a0, obj);
-            rt_call(0x00465cd0, obj);
+            NetHolder_Free(obj);
+            crt_delete(obj);
         }
         G<u32>(0x0048525c) = 0;
     }
@@ -1310,7 +1300,7 @@ struct HeldOwner { u8 p0[0x18]; P<HeldObj> chain; };
 // Hands the object to the cell's entry (0043ae20); when it refuses, appends it to the chain.
 // The 0043cc40 call written once after the if/else (VC5 copies it into each arm, as the original).
 static inline void Owner_Take(P<HeldOwner> self, u32 first, P<HeldObj> obj, s32 angle) {
-    if (!call_this<bool>(0x0043ae20, self, first, obj, angle, 0u)) {
+    if (!Yard43a_Hand(self, first, obj, angle, 0u)) {
         P<HeldObj> last = self->chain;
         if (last != 0) {
             while (last->next != 0) last = last->next;
@@ -1320,7 +1310,7 @@ static inline void Owner_Take(P<HeldOwner> self, u32 first, P<HeldObj> obj, s32 
             obj->next = 0u;
             self->chain = obj;
         }
-        call_this(0x0043cc40, self);
+        Chain_PostAll(self);
     }
 }
 
@@ -1333,7 +1323,7 @@ static inline P<HeldGame> Game() { return G<u32>(0x004fd3ac); }
 // angle at +10h) is looked up (cells at +518h, 4Ch bytes each); if the cell holds an entry
 // 0043ae20 is tried and, when it refuses, the object is appended to the chain at +18h (next
 // link at +70h) and 0043cc40 runs; with no entry 0043b8c0 takes it.
-static void Obj_PlaceHeld(P<HeldOwner> self, P<HeldRec> rec) {
+void Obj_PlaceHeld(P<HeldOwner> self, P<HeldRec> rec) {
     P<HeldObj> obj = rec->obj;
     s32 angle = rec->angle;
     if (Game()->mode != 2) {
@@ -1369,7 +1359,7 @@ static void Obj_PlaceHeld(P<HeldOwner> self, P<HeldRec> rec) {
     if (cell >= 0) slot = &Game()->cells[cell];
     else slot = P<HeldCell>(0u);
     if (slot->first <= 0u) {
-        call_this(0x0043b8c0, self, obj, angle, cell);
+        Lane_TakeTrain(self, obj, angle, cell);
         return;
     }
     Owner_Take(self, slot->first, obj, angle);
@@ -1437,7 +1427,7 @@ struct TrainMsg43a {
 };
 
 static P<u8> TrainMsg43a_Construct(P<u8> self) {
-    member_array_ctor(0x0043b220, self + 0x18, 0x3a8, 3, 0x0043b230);
+    member_array_ctor(Obj_InitMember0C, self + 0x18, 0x3a8, 3, Obj_InitMember0C_NoRet);
     return self;
 }
 
@@ -1481,12 +1471,12 @@ static inline void Yard43a_Wait(P<Yard43a> self, P<Train43a> t) {
 // 0043ae20: a train is handed to player `who`. For this machine's own player it turns and
 // waits in the list at +18h; for another, its parts go out as a message (3F2h); if that fails
 // the train turns, waits and each waiting train is posted as event 11h; else it is parked.
-static bool Yard43a_Hand(P<Yard43a> self, u32 who, P<Train43a> train, s32 angle, u32 unused) {
+bool Yard43a_Hand(P<Yard43a> self, u32 who, P<Train43a> train, s32 angle, u32 unused) {
     u32 mine = *P<u32>(G<u32>(0x004fd3ac) + 0x7d0);
-    if (mine == call_this(0x0043d230, G<u32>(0x004fd3ac), who)) {
+    if (mine == (u32)Obj_FindEntryIndex(G<u32>(0x004fd3ac), who)) {
         Train43a_Face(train, Angle43a_Flip(angle));
         Yard43a_Wait(self, train);
-        call_this(0x0043cc40, self);
+        Chain_PostAll(self);
         return true;
     }
     P<TrainMsg43a> msg = new_object(0xb1c, TrainMsg43a_Construct);
@@ -1497,14 +1487,14 @@ static bool Yard43a_Hand(P<Yard43a> self, u32 who, P<Train43a> train, s32 angle,
     msg->kind = train->kind;
     msg->track = train->track;
     msg->id = train->id;
-    msg->engine = call_this(0x0040e0d0, train->parts[0]);
+    msg->engine = Obj_ValueIfSet(train->parts[0]);
     msg->count = 0;
     str_copy(P<u8>(msg->name), train->parts[0] + 0x7c);
     for (angle = 1; angle <= train->cars; angle++) {
         if (train->parts[angle] != 0) {
-            msg->parts[msg->count].id = call_this(0x0040e0d0, train->parts[angle]);
+            msg->parts[msg->count].id = Obj_ValueIfSet(train->parts[angle]);
             msg->parts[msg->count].model = *P<u32>(train->parts[angle] + 0x42c);
-            u32 data = call_this(0x0040d750, train->parts[angle]);
+            u32 data = Obj_SubObjectIfSet(train->parts[angle]);
             if (data != 0) {
                 msg->parts[msg->count].has = 1;
                 msg->parts[msg->count].data = *P<Blob39c>(data);
@@ -1514,9 +1504,9 @@ static bool Yard43a_Hand(P<Yard43a> self, u32 who, P<Train43a> train, s32 angle,
             msg->count++;
         }
     }
-    if (call_this(0x00460d40, G<u32>(0x0048525c), who, msg, 0xb1cu, 1u) == 0) {
+    if (Lobby_Send(G<u32>(0x0048525c), who, msg, 0xb1cu, 1u) == 0) {
         if (msg != 0) {
-            delete_member_array(msg, 0x18, 3, 0x3a8, 0x0043b230);
+            delete_member_array(msg, 0x18, 3, 0x3a8, Obj_InitMember0C_NoRet);
         }
         s32 a = train->angle;
         train->angle = a;
@@ -1529,7 +1519,7 @@ static bool Yard43a_Hand(P<Yard43a> self, u32 who, P<Train43a> train, s32 angle,
         train->angle = a;
         Yard43a_Wait(self, train);
         while (self->waiting != 0) {
-            u32 mem = rt_call(0x00465ce0, 0x1cu);
+            u32 mem = crt_new(0x1cu);
             P<u32> ev;
             if (mem != 0) { *P<u32>(mem + 8) = 0; *P<u32>(mem + 0x18) = 0; ev = mem; } else ev = 0u;
             ev[0] = 0x11;
@@ -1540,14 +1530,14 @@ static bool Yard43a_Hand(P<Yard43a> self, u32 who, P<Train43a> train, s32 angle,
             w->next = 0;
             w->moving = 0;
             self->waiting = P<Train43a>(self->waiting)->next;
-            call_this(0x0043f140, G<u32>(0x004fd3ac), ev);
+            Queue_Release(G<u32>(0x004fd3ac), ev);
         }
         return true;
     }
     if (msg != 0) {
-        delete_member_array(msg, 0x18, 3, 0x3a8, 0x0043b230);
+        delete_member_array(msg, 0x18, 3, 0x3a8, Obj_InitMember0C_NoRet);
     }
-    train->owner = call_this(0x0043d230, G<u32>(0x004fd3ac), who);
+    train->owner = (u32)Obj_FindEntryIndex(G<u32>(0x004fd3ac), who);
     u32 remote = train->remote;
     train->placed = 0;
     if (remote == 0) {
@@ -1562,14 +1552,14 @@ static bool Yard43a_Hand(P<Yard43a> self, u32 who, P<Train43a> train, s32 angle,
 DECOMP_THISCALL(0x0043ae20, Yard43a_Hand);
 
 // 0043b220: the sub-object at +0Ch is constructed by 00442850; returns this.
-static u32 Obj_InitMember0C(u32 self) {
-    call_this(0x00442850, self + 0xc);
+u32 Obj_InitMember0C(u32 self) {
+    Ctor_478264(self + 0xc);
     return self;
 }
 DECOMP_THISCALL(0x0043b220, Obj_InitMember0C);
 
 // 0043b230: the sub-object at +0Ch gets its vtable (00442a00).
-static void Obj_InitMember0C_NoRet(u32 self) { call_this(0x00442a00, self + 0xc); }
+void Obj_InitMember0C_NoRet(u32 self) { Ctor_478264_r00434040(self + 0xc); }
 DECOMP_THISCALL(0x0043b230, Obj_InitMember0C_NoRet);
 #pragma pack(1)
 struct Chars21 {
@@ -1717,20 +1707,20 @@ static P<TrainEvent> TrainEvent_Init(P<TrainEvent> self) {
 // (0040D770); a car linked to another player gets a network link (message 3FBh to that player,
 // a TrainLink on the list at 2Ch). A train of this machine's player replaces the old one with the
 // same id. Then tells everyone (message 3F3h) and queues event 11h for it.
-static void Trains_AddFromRecord(P<TrainList> self, P<TrainRecord> rec, u32) {
-    LocalObject setup(0x39c, 0x00442850, 0x00442a00);
+void Trains_AddFromRecord(P<TrainList> self, P<TrainRecord> rec, u32) {
+    LocalObject setup(0x39c, Ctor_478264, Ctor_478264_r00434040);
     P<CarSetup> cur = setup.a;
     P<PlayerSlot> to;
-    P<Train> train = new_object(0x94, 0x0044be50, rec->f10, 2u, (u8)1, 1u);
+    P<Train> train = new_object(0x94, Train_Construct, rec->f10, 2u, (u8)1, 1u);
     train->number = rec->number;
     train->id = rec->id;
     train->owner = rec->owner;
-    call_this(0x0044d6c0, train, (s16)rec->f8);
+    Group_Select(train, (s16)rec->f8);
     s32 n = 0;
     train->f8 = rec->fc;
     for (s32 i = 0; i < rec->count; i++) {
         P<CarEntry> e = &rec->cars[i];
-        call_this(0x0044c220, train, e->a, e->b, (u8)1);
+        Host450_AddChild(train, e->a, e->b, (u8)1);
         if (e->used) {
             P<CarSetup> from = &e->setup;
             cur->kind = from->kind;
@@ -1749,11 +1739,11 @@ static void Trains_AddFromRecord(P<TrainList> self, P<TrainRecord> rec, u32) {
             cur->f95 = from->f95;
             cur->slots = from->slots;
             cur->f398 = from->f398;
-            if (cur->link != 0 && str_cmp(P<u8>(&cur->name.c[0]), call_this(0x0043d210, G<u32>(0x004fd3ac)) + 5) == 0) {
-                P<NetMsg8> msg = rt_call(0x00465ce0, 8u);
+            if (cur->link != 0 && str_cmp(P<u8>(&cur->name.c[0]), Obj_ValueIfState2(G<u32>(0x004fd3ac)) + 5) == 0) {
+                P<NetMsg8> msg = crt_new(8u);
                 msg->type = 0x3fb;
                 msg->link = cur->link;
-                msg->port = call_this<u16>(0x00445f20, G<u32>(0x004fd3b0));
+                msg->port = NextAttachmentId(G<u32>(0x004fd3b0));
                 to = 0u;
                 for (s32 k = 0; k < P<GameState>(G<u32>(0x004fd3ac))->count; k++) {
                     if (P<GameState>(G<u32>(0x004fd3ac))->players[k].address != 0 && str_cmp(P<u8>(&P<GameState>(G<u32>(0x004fd3ac))->players[k].name[0]), P<u8>(&cur->target.c[0])) == 0) {
@@ -1762,10 +1752,10 @@ static void Trains_AddFromRecord(P<TrainList> self, P<TrainRecord> rec, u32) {
                     }
                 }
                 if (to != 0) {
-                    call_this(0x00460d40, G<u32>(0x0048525c), to->address, msg, 8u, 1u);
+                    Lobby_Send(G<u32>(0x0048525c), to->address, msg, 8u, 1u);
                     cur->link = msg->port;
                     train->links++;
-                    P<TrainLink> link = rt_call(0x00465ce0, 0x1cu);
+                    P<TrainLink> link = crt_new(0x1cu);
                     link->address = to->address;
                     link->fc = 0;
                     link->f4 = msg->port;
@@ -1780,9 +1770,9 @@ static void Trains_AddFromRecord(P<TrainList> self, P<TrainRecord> rec, u32) {
                 } else {
                     cur->link = 0;
                 }
-                rt_call(0x00465cd0, msg);
+                crt_delete(msg);
             }
-            call_this(0x0040d770, train->cars[n], setup.a);
+            Holder_StoreRecord(train->cars[n], setup.a);
             n++;
         }
     }
@@ -1800,21 +1790,21 @@ static void Trains_AddFromRecord(P<TrainList> self, P<TrainRecord> rec, u32) {
             prev = t;
         }
     }
-    P<NetMsg10> note = rt_call(0x00465ce0, 0xau);
+    P<NetMsg10> note = crt_new(0xau);
     note->type = 0x3f3;
     note->id = train->id;
     note->owner = train->owner;
     note->player = (u8)Game_Me();
     note->number = train->number;
-    call_this(0x00460d40, G<u32>(0x0048525c), 0u, note, 0xau, 1u);
-    rt_call(0x00465cd0, note);
+    Lobby_Send(G<u32>(0x0048525c), 0u, note, 0xau, 1u);
+    crt_delete(note);
     train->player = (u8)Game_Me();
     train->f8a = 0;
     P<TrainEvent> ev = new_object(0x1c, TrainEvent_Init);
     ev->kind = 0x11;
     ev->train = train;
     train->f88 = 0;
-    call_this(0x0043f140, G<u32>(0x004fd3ac), ev);
+    Queue_Release(G<u32>(0x004fd3ac), ev);
 }
 DECOMP_THISCALL(0x0043b240, Trains_AddFromRecord);
 
@@ -1861,7 +1851,7 @@ static P<QMsg> QMsg_Construct(P<QMsg> self) {
 // 0043b6d0: finds the entry (list at +14h, chained through +70h) whose id (+7Ah)
 // and kind (+78h) equal the ones in `rec` (+4, +6) and stores x at +8Ch and
 // rec's byte +7 at +7Ch; then posts a kind 12h message describing rec.
-static void Obj_UpdateEntryAndPost(P<UOwner> self, P<URec> rec, u32 x) {
+void Obj_UpdateEntryAndPost(P<UOwner> self, P<URec> rec, u32 x) {
     P<UEntry> e = self->entries;
     while (e != 0) {
         if (e->id == rec->id && e->kind == rec->kind) {
@@ -1878,7 +1868,7 @@ static void Obj_UpdateEntryAndPost(P<UOwner> self, P<URec> rec, u32 x) {
     m->b14 = rec->kind;
     m->b15 = rec->flag;
     m->size = rec->extra;
-    call_this(0x0043f140, G<u32>(0x004fd3ac), m);
+    Queue_Release(G<u32>(0x004fd3ac), m);
 }
 DECOMP_THISCALL(0x0043b6d0, Obj_UpdateEntryAndPost);
 
@@ -1908,10 +1898,10 @@ struct PendingHolder {  // the object whose +14h is the pending list head
 // mode-2 game (004FD3AC+7C4h): takes every pending entry belonging to that slot out of
 // the list at +14h, turns its angle by a quarter (as in 0043a4b0), hands its slot to
 // the current player, releases its parts (0040d770) and posts message 11h for it.
-static void Game_ReleasePending(P<PendingHolder> self, s32 player) {
+void Game_ReleasePending(P<PendingHolder> self, s32 player) {
     if (*P<s32>(G<u32>(0x004fd3ac) + 0x7c4) == 2) {
         u32 slot;
-        if (player != 0) slot = call_this(0x0043d230, G<u32>(0x004fd3ac), player);
+        if (player != 0) slot = (u32)Obj_FindEntryIndex(G<u32>(0x004fd3ac), player);
         else slot = *P<u32>(G<u32>(0x004fd3ac) + 0x7d0);
         if ((s32)slot >= 0) {
             P<PendingUnit> e = self->head;
@@ -1932,12 +1922,12 @@ static void Game_ReleasePending(P<PendingHolder> self, s32 player) {
                     if (e->count >= n) {
                         P<u32> part = &e->parts[0];
                         do {
-                            call_this(0x0040d770, *part, 0u);
+                            Holder_StoreRecord(*part, 0u);
                             n++;
                             part++;
                         } while (n <= (s32)e->count);
                     }
-                    P<u32> msg = rt_call(0x00465ce0, 0x1cu);
+                    P<u32> msg = crt_new(0x1cu);
                     if (msg != 0) {
                         msg[2] = 0;
                         msg[6] = 0;
@@ -1947,7 +1937,7 @@ static void Game_ReleasePending(P<PendingHolder> self, s32 player) {
                     msg[0] = 0x11;
                     msg[2] = e;
                     e->flag88 = 0;
-                    call_this(0x0043f140, G<u32>(0x004fd3ac), msg);
+                    Queue_Release(G<u32>(0x004fd3ac), msg);
                     e = self->head;
                 } else {
                     e = e->next;
@@ -2013,7 +2003,7 @@ static inline P<LanePlayer> Lane_Player(s32 lane) {
 // message 3F3h (piece, lane, direction) is sent (00460D40) and handled here (0043B6D0), and its cell
 // becomes the neighbor across the edge (0041D950 etc. of 004A9990) with the step reset.
 // DECOMP_PLAIN
-static void Lane_TakeTrain(P<LaneSet> self, P<LaneTrain> train, s32 angle, s32 lane) {
+void Lane_TakeTrain(P<LaneSet> self, P<LaneTrain> train, s32 angle, s32 lane) {
     if (Lane_Player(lane)->link == 0) {
         u16 back = (u16)angle;
         train->heading = (u16)angle;
@@ -2029,12 +2019,12 @@ static void Lane_TakeTrain(P<LaneSet> self, P<LaneTrain> train, s32 angle, s32 l
             while (last->next != 0) last = last->next;
             train->next = 0u;
             last->next = train;
-            call_this(0x0043cc40, self);
+            Chain_PostAll(self);
             return;
         }
         train->next = 0u;
         self->waiting = train;
-        call_this(0x0043cc40, self);
+        Chain_PostAll(self);
         return;
     }
     train->lane = (u8)lane;
@@ -2046,36 +2036,36 @@ static void Lane_TakeTrain(P<LaneSet> self, P<LaneTrain> train, s32 angle, s32 l
     case 0xb4: train->dir = 0xb4; break;
     case 0x10e: train->dir = 0x10e; break;
     }
-    P<LaneMsg> msg = (P<LaneMsg>)rt_call(0x00465ce0, 10u);
+    P<LaneMsg> msg = (P<LaneMsg>)(crt_new(10u));
     msg->type = 0x3f3;
     msg->w4 = train->w7a;
     msg->b6 = train->b78;
     msg->b7 = train->lane;
     msg->dir = (u16)angle;
-    call_this(0x00460d40, G<u32>(0x0048525c), 0u, msg, 10u, 1u);
-    call_this(0x0043b6d0, self, msg, G<P<struct LaneGame> >(0x004fd3ac)->x7d4);
-    rt_call(0x00465cd0, msg);
+    Lobby_Send(G<u32>(0x0048525c), 0u, msg, 10u, 1u);
+    Obj_UpdateEntryAndPost(self, msg, G<P<struct LaneGame> >(0x004fd3ac)->x7d4);
+    crt_delete(msg);
     XY16 cell;
     cell.x = 0;
     cell.y = 0;
     switch (train->dir) {
     case 0:
-        cell = call_this<Pt16>(0x0041d950, 0x004a9990u);
+        cell = ScreenPoint_C(0x004a9990u);
         cell.x++;
         cell.y--;
         break;
     case 0x5a:
-        cell = call_this<Pt16>(0x0041d920, 0x004a9990u);
+        cell = ScreenPoint_B(0x004a9990u);
         cell.y++;
         cell.x++;
         break;
     case 0xb4:
-        cell = call_this<Pt16>(0x0041d980, 0x004a9990u);
+        cell = ScreenPoint_D(0x004a9990u);
         cell.x++;
         cell.y++;
         break;
     case 0x10e:
-        cell = call_this<Pt16>(0x0041d8f0, 0x004a9990u);
+        cell = ScreenPoint_A(0x004a9990u);
         cell.y++;
         cell.x--;
         break;
@@ -2146,7 +2136,7 @@ static inline u32 Own3bb() { return *P<u32>(G<u32>(0x004fd3ac) + 0x7d0); }
 // j below the map pointer in 5Ah/10Eh): the map pointer is placed first (EAX) and the index takes ECX, as in the
 // original. Each test still reads a NAMED index, which keeps [index + map] as the operand order.
 // DECOMP_PLAIN
-static void Yard3bb_Step(P<Yard3bb> self) {
+void Yard3bb_Step(P<Yard3bb> self) {
     P<u8> m;
     s32 i;
     s32 j;
@@ -2161,7 +2151,7 @@ static void Yard3bb_Step(P<Yard3bb> self) {
             s32 x = t->pos.x;
             s32 y = t->pos.y;
             s32 w = slot->w;
-            if (call_this<bool>(0x0043c160, self, prev, t, x, y, w, (s32)slot->h)) return;
+            if (Lane_MoveAcrossEdge(self, prev, t, x, y, w, (s32)slot->h)) return;
             switch (t->dir) {
             case 0: {
                 m = slot->map;
@@ -2215,7 +2205,7 @@ static void Yard3bb_Step(P<Yard3bb> self) {
             }
             }
             if (x == t->pos.x && y == t->pos.y) {
-                switch (call_fn<s32>(0x00466150) / 0x1fff) {
+                switch ((s32)crt_rand() / 0x1fff) {
                 case 0: t->dir = 0x5a; break;
                 case 1: t->dir = 0x10e; break;
                 case 2: t->dir = 0; break;
@@ -2232,9 +2222,9 @@ static void Yard3bb_Step(P<Yard3bb> self) {
             t->pos.x = x;
             t->pos.y = y;
             t->steps = st + 1;
-            if (t->steps > call_fn<s32>(0x00466150) / 0x1999 + 3) {
+            if (t->steps > (s32)crt_rand() / 0x1999 + 3) {
                 if (t->pos.x == t->last.x && t->pos.y == t->last.y) {
-                    switch (call_fn<s32>(0x00466150) / 0x1fff) {
+                    switch ((s32)crt_rand() / 0x1fff) {
                     case 0: t->dir = 0x5a; break;
                     case 1: t->dir = 0x10e; break;
                     case 2: t->dir = 0; break;
@@ -2247,7 +2237,7 @@ static void Yard3bb_Step(P<Yard3bb> self) {
                 t->steps = 0;
                 t->last = t->pos;
             }
-            P<u8> msg = rt_call(0x00465ce0, 0x2000u);
+            P<u8> msg = crt_new(0x2000u);
             StackVar<Step3bb> step;
             P<Step3bb>(step.a)->x = x;
             P<Step3bb>(step.a)->y = y;
@@ -2259,22 +2249,22 @@ static void Yard3bb_Step(P<Yard3bb> self) {
             P<Step3bb>(step.a)->kind = t->kind;
             P<Step3bb>(step.a)->owner = t->owner;
             *P<Step3bb>(msg + 9) = *P<Step3bb>(step.a);
-            u32 copy = call_import(0x004770ec, call_import(0x004770e8), 0u, 0x12u);
+            u32 copy = (u32)HeapAlloc((u32)GetProcessHeap(), 0u, 0x12u);
             *P<StepMsg3bb>(copy) = *P<StepMsg3bb>(msg);
-            u32 mem = rt_call(0x00465ce0, 0x1cu);
+            u32 mem = crt_new(0x1cu);
             P<u32> ev;
             if (mem != 0) { *P<u32>(mem + 8) = 0; *P<u32>(mem + 0x18) = 0; ev = mem; } else ev = 0u;
             ev[0] = 0x15;
             ev[2] = copy;
-            call_this(0x0043f140, G<u32>(0x004fd3ac), ev);
-            mem = rt_call(0x00465ce0, 0x1cu);
+            Queue_Release(G<u32>(0x004fd3ac), ev);
+            mem = crt_new(0x1cu);
             if (mem != 0) { *P<u32>(mem + 8) = 0; *P<u32>(mem + 0x18) = 0; ev = mem; } else ev = 0u;
             ev[0] = 6;
             ev[1] = 0x12;
             ev[2] = msg;
             ev[3] = 0;
             ev[4] = 0;
-            call_this(0x004393d0, G<u32>(0x004fd3a4), ev);
+            Queue_Add(G<u32>(0x004fd3a4), ev);
             prev = t;
             t = t->next;
         } else {
@@ -2293,7 +2283,7 @@ static void Yard3bb_Step(P<Yard3bb> self) {
             gone->angle = a;
             Yard3bb_Wait(self, gone);
             while (self->waiting != 0) {
-                u32 m2 = rt_call(0x00465ce0, 0x1cu);
+                u32 m2 = crt_new(0x1cu);
                 P<u32> e2;
                 if (m2 != 0) { *P<u32>(m2 + 8) = 0; *P<u32>(m2 + 0x18) = 0; e2 = m2; } else e2 = 0u;
                 e2[0] = 0x11;
@@ -2304,7 +2294,7 @@ static void Yard3bb_Step(P<Yard3bb> self) {
                 wt->next = 0;
                 wt->moving = 0;
                 self->waiting = P<Mover3bb>(self->waiting)->next;
-                call_this(0x0043f140, G<u32>(0x004fd3ac), e2);
+                Queue_Release(G<u32>(0x004fd3ac), e2);
             }
         }
     }
@@ -2325,9 +2315,9 @@ static inline P<u32> LaneSlot(s32 i) {
 // 0043b8c0) and true is returned. When it can't it turns round (+76h) and its
 // partial step (+82h, +84h, +86h) is reset; the result is false only when the position
 // is not at an edge at all.
-static bool Lane_MoveAcrossEdge(P<u8> self, P<u8> prev, P<u8> node, s32 a, s32 b, s32 c, s32 d) {
+bool Lane_MoveAcrossEdge(P<u8> self, P<u8> prev, P<u8> node, s32 a, s32 b, s32 c, s32 d) {
     if (b >= d - 1) {
-        if (call_this<bool>(0x0043de30, G<u32>(0x004fd3ac), 0xb4u, (u32)node[0x7c])) {
+        if (Grid_CanMove(G<u32>(0x004fd3ac), 0xb4u, (u32)node[0x7c])) {
             if (prev != 0) *P<u32>(prev + 0x70) = *P<u32>(node + 0x70);
             else *P<u32>(self + 0x1c) = *P<u32>(node + 0x70);
             *P<u32>(node + 0x70) = 0;
@@ -2335,15 +2325,15 @@ static bool Lane_MoveAcrossEdge(P<u8> self, P<u8> prev, P<u8> node, s32 a, s32 b
             s32 lane = (u32)node[0x7c] + (u32)*P<s32>(world + 0xc);
             P<u32> slot = LaneSlot((u32)node[0x7c] + (u32)*P<s32>(world + 0xc));
             if (*slot > 0u && *P<u8>(slot.a + 4) != 0) {
-                call_this(0x0043ae20, self, *slot, node, 0xb4u, 0u);
+                Yard43a_Hand(self, *slot, node, 0xb4u, 0u);
                 return true;
             }
-            call_this(0x0043b8c0, self, node, 0xb4u, lane);
+            Lane_TakeTrain(self, node, 0xb4u, lane);
             return true;
         }
         *P<u16>(node + 0x76) = 0;
     } else if (b <= 0) {
-        if (call_this<bool>(0x0043de30, G<u32>(0x004fd3ac), 0u, (u32)node[0x7c])) {
+        if (Grid_CanMove(G<u32>(0x004fd3ac), 0u, (u32)node[0x7c])) {
             if (prev != 0) *P<u32>(prev + 0x70) = *P<u32>(node + 0x70);
             else *P<u32>(self + 0x1c) = *P<u32>(node + 0x70);
             *P<u32>(node + 0x70) = 0;
@@ -2351,40 +2341,40 @@ static bool Lane_MoveAcrossEdge(P<u8> self, P<u8> prev, P<u8> node, s32 a, s32 b
             s32 lane = (u32)node[0x7c] - (u32)*P<s32>(world + 0xc);
             P<u32> slot = LaneSlot((u32)node[0x7c] - (u32)*P<s32>(world + 0xc));
             if (*slot <= 0u) {
-                call_this(0x0043b8c0, self, node, 0u, lane);
+                Lane_TakeTrain(self, node, 0u, lane);
                 return true;
             }
-            call_this(0x0043ae20, self, *slot, node, 0u, 0u);
+            Yard43a_Hand(self, *slot, node, 0u, 0u);
             return true;
         }
         *P<u16>(node + 0x76) = 0xb4;
     } else if (a <= 0) {
-        if (call_this<bool>(0x0043de30, G<u32>(0x004fd3ac), 0x10eu, (u32)node[0x7c])) {
+        if (Grid_CanMove(G<u32>(0x004fd3ac), 0x10eu, (u32)node[0x7c])) {
             if (prev != 0) *P<u32>(prev + 0x70) = *P<u32>(node + 0x70);
             else *P<u32>(self + 0x1c) = *P<u32>(node + 0x70);
             *P<u32>(node + 0x70) = 0;
             s32 lane = node[0x7c] - 1;
             P<u32> slot = LaneSlot(node[0x7c] - 1);
             if (*slot <= 0u) {
-                call_this(0x0043b8c0, self, node, 0x10eu, lane);
+                Lane_TakeTrain(self, node, 0x10eu, lane);
                 return true;
             }
-            call_this(0x0043ae20, self, *slot, node, 0x10eu, 0u);
+            Yard43a_Hand(self, *slot, node, 0x10eu, 0u);
             return true;
         }
         *P<u16>(node + 0x76) = 0x5a;
     } else if (a >= c - 1) {
-        if (call_this<bool>(0x0043de30, G<u32>(0x004fd3ac), 0x5au, (u32)node[0x7c])) {
+        if (Grid_CanMove(G<u32>(0x004fd3ac), 0x5au, (u32)node[0x7c])) {
             if (prev != 0) *P<u32>(prev + 0x70) = *P<u32>(node + 0x70);
             else *P<u32>(self + 0x1c) = *P<u32>(node + 0x70);
             *P<u32>(node + 0x70) = 0;
             s32 lane = node[0x7c] + 1;
             P<u32> slot = LaneSlot(node[0x7c] + 1);
             if (*slot <= 0u) {
-                call_this(0x0043b8c0, self, node, 0x5au, lane);
+                Lane_TakeTrain(self, node, 0x5au, lane);
                 return true;
             }
-            call_this(0x0043ae20, self, *slot, node, 0x5au, 0u);
+            Yard43a_Hand(self, *slot, node, 0x5au, 0u);
             return true;
         }
         *P<u16>(node + 0x76) = 0x10e;
@@ -2453,7 +2443,7 @@ struct NoticeBox {  // the notice dialog record, 39Ch bytes (constructor 0044285
 // stays open (+Ch) every queued train goes out as message Fh (0043F140). The first train otherwise
 // opens the network session (0048525C, made once), connects (twice, the second after a second, with
 // the server name from [Configuration]), posts message 1Ch, shows notice DFh (00444D00) and sends all.
-static void TrainOut_Queue(P<TrainOut> self, P<SendRequest> req) {
+void TrainOut_Queue(P<TrainOut> self, P<SendRequest> req) {
     P<QueuedTrain> train = req->train;
     if (*P<u32>(G<u32>(0x004fd3ac) + 0x7c4) != 1) {
         if (train != 0) call_virtual(train, 0, 1u);
@@ -2474,7 +2464,7 @@ static void TrainOut_Queue(P<TrainOut> self, P<SendRequest> req) {
         last->next = train;
         if (G<u32>(0x004a9918) != 1) return;
         while (self->head != 0) {
-            P<NetMessage> msg = rt_call(0x00465ce0, 0x1cu);
+            P<NetMessage> msg = crt_new(0x1cu);
             if (msg != 0) {
                 msg->train = 0;
                 msg->x18 = 0;
@@ -2486,7 +2476,7 @@ static void TrainOut_Queue(P<TrainOut> self, P<SendRequest> req) {
             self->head->active = 0;
             self->head = self->head->next;
             P<QueuedTrain>(msg->train)->next = 0u;
-            call_this(0x0043f140, G<u32>(0x004fd3ac), msg);
+            Queue_Release(G<u32>(0x004fd3ac), msg);
         }
         return;
     }
@@ -2494,7 +2484,7 @@ static void TrainOut_Queue(P<TrainOut> self, P<SendRequest> req) {
     self->head = train;
     if (G<u32>(0x004a9918) != 1 && self->keep_open == 0) {
         if (G<u32>(0x0048525c) == 0) {
-            P<NetSession> s = new_object(0x160c, 0x0045e490, self->x4, 0u);
+            P<NetSession> s = new_object(0x160c, Forward_0045e4b0, self->x4, 0u);
             G<u32>(0x0048525c) = s;
             s->x940 = 0;
             s->x944 = 0;
@@ -2502,24 +2492,24 @@ static void TrainOut_Queue(P<TrainOut> self, P<SendRequest> req) {
         }
         if (P<NetSession>(G<u32>(0x0048525c))->busy == 0) {
             StackBuf server(0x200);
-            call_this(0x0045fc30, G<u32>(0x0048525c));
-            call_this(0x0045e700, G<u32>(0x0048525c), 0u, 1u, 0u, 0u);
-            call_this(0x0043a760, self, 0u);
+            Lobby_FreeAll(G<u32>(0x0048525c));
+            Fields_Set4(G<u32>(0x0048525c), 0u, 1u, 0u, 0u);
+            Connection_Open(self, 0u);
             if (P<NetSession>(G<u32>(0x0048525c))->HasServer()) {
-                call_this(0x00452d80, G<u32>(0x004a9eec), 0x0047eab0u, 0x0047e73cu, 0x0047eac8u, server.a, 0x200u);
-                call_this(0x0045e730, G<u32>(0x0048525c), G<u32>(0x004aa4a8) + 6, server.a, 0u);
+                IniFile_GetString(G<u32>(0x004a9eec), 0x0047eab0u, 0x0047e73cu, 0x0047eac8u, server.a, 0x200u);
+                NetGame_Start(G<u32>(0x0048525c), G<u32>(0x004aa4a8) + 6, server.a, 0u);
                 // nested, not `if (busy) return;`: the session pointer then stays one value (ECX) up to the
                 // shared busy test below, and the skip arm jumps past its reload
                 if (P<NetSession>(G<u32>(0x0048525c))->busy == 0) {
-                    call_this(0x0045fc30, G<u32>(0x0048525c));
-                    call_import(0x004770c4, 1000u);
-                    call_this(0x0045e700, G<u32>(0x0048525c), 0u, 1u, 0u, 0u);
-                    call_this(0x0043a760, self, 0u);
-                    call_this(0x0045e730, G<u32>(0x0048525c), G<u32>(0x004aa4a8) + 6, server.a, 0u);
+                    Lobby_FreeAll(G<u32>(0x0048525c));
+                    Sleep(1000u);
+                    Fields_Set4(G<u32>(0x0048525c), 0u, 1u, 0u, 0u);
+                    Connection_Open(self, 0u);
+                    NetGame_Start(G<u32>(0x0048525c), G<u32>(0x004aa4a8) + 6, server.a, 0u);
                 }
             }
             if (P<NetSession>(G<u32>(0x0048525c))->busy != 0) return;
-            P<NetMessage> start = rt_call(0x00465ce0, 0x1cu);
+            P<NetMessage> start = crt_new(0x1cu);
             if (start != 0) {
                 start->train = 0;
                 start->x18 = 0;
@@ -2529,17 +2519,17 @@ static void TrainOut_Queue(P<TrainOut> self, P<SendRequest> req) {
             start->kind = 0x1c;
             start->x18 = 0;
             start->train = 0;
-            call_this(0x0043f140, G<u32>(0x004fd3ac), start);
-            P<NoticeBox> box = new_object(0x39c, 0x00442850);
-            call_this(0x00447330, 0x004855e8u, 0xdfu, &box->text[0], 0x50u);
-            call_this(0x00442c90, box, (u8)5, (u8)1, 5u, Point(0x94, 0x63), 0x48u, 0x48u);
+            Queue_Release(G<u32>(0x004fd3ac), start);
+            P<NoticeBox> box = new_object(0x39c, Ctor_478264);
+            Obj_LoadString(0x004855e8u, 0xdfu, &box->text[0], 0x50u);
+            EntryTable_Add(box, (u8)5, (u8)1, 5u, Point(0x94, 0x63), 0x48u, 0x48u);
             box->x41 = 0xff;
             str_copy(P<u8>(&box->sender[0]), G<u32>(0x004aa4a8) + 6);
             str_copy(P<u8>(&box->title[0]), 0x0047e1c0u);
-            call_this(0x00444d00, G<u32>(0x004fd3b0), box, 1u, 0u);
+            PostBag_Load(G<u32>(0x004fd3b0), box, 1u, 0u);
             if (box != 0) call_virtual(box, 0, 1u);
             while (self->head != 0) {
-                P<NetMessage> msg = rt_call(0x00465ce0, 0x1cu);
+                P<NetMessage> msg = crt_new(0x1cu);
                 if (msg != 0) {
                     msg->train = 0;
                     msg->x18 = 0;
@@ -2551,14 +2541,14 @@ static void TrainOut_Queue(P<TrainOut> self, P<SendRequest> req) {
                 self->head->active = 0;
                 self->head = self->head->next;
                 P<QueuedTrain>(msg->train)->next = 0u;
-                call_this(0x0043f140, G<u32>(0x004fd3ac), msg);
+                Queue_Release(G<u32>(0x004fd3ac), msg);
             }
         } else {
-            call_this(0x0043ccc0, self);
+            Sender_SendBlock(self);
         }
     } else {
         while (self->head != 0) {
-            P<NetMessage> msg = rt_call(0x00465ce0, 0x1cu);
+            P<NetMessage> msg = crt_new(0x1cu);
             if (msg != 0) {
                 msg->train = 0;
                 msg->x18 = 0;
@@ -2570,7 +2560,7 @@ static void TrainOut_Queue(P<TrainOut> self, P<SendRequest> req) {
             self->head->active = 0;
             self->head = self->head->next;
             P<QueuedTrain>(msg->train)->next = 0u;
-            call_this(0x0043f140, G<u32>(0x004fd3ac), msg);
+            Queue_Release(G<u32>(0x004fd3ac), msg);
         }
     }
 }
@@ -2591,36 +2581,36 @@ struct ServerLink {
 // 1 s) and returns when connected; otherwise opens "http:\<name>" in the browser when the name has
 // only letters, digits and , - . : ; @ \ _. On failure it stops the session, posts message 1Ch,
 // shows text DFh as a record from "LEGO LOCO" (00444d00) and posts message 0Fh for each waiting train.
-static void ServerLink_Connect(P<ServerLink> self, P<u8> info) {
+void ServerLink_Connect(P<ServerLink> self, P<u8> info) {
     StackBuf url(0x200);
     StackBuf cfg(0x4b4);
     u32 proto;
     u8 bad;
     if (str_len(info + 9) != 0) {
         if ((info[8] & 1) == 1) {
-            call_this(0x0045fc30, G<u32>(0x0048525c));
-            call_import(0x004770c4, 10u);
-            call_this(0x0045e700, G<u32>(0x0048525c), 0u, 0u, 0u, 0u);
-            proto = call_this(0x00452d60, G<u32>(0x004a9eec), 0x0047eab0u, 0x0047eaa4u, 2u);
-            call_this(0x0045f390, G<u32>(0x0048525c), proto, info + 9, 0u);
+            Lobby_FreeAll(G<u32>(0x0048525c));
+            Sleep(10u);
+            Fields_Set4(G<u32>(0x0048525c), 0u, 0u, 0u, 0u);
+            proto = IniFile_GetInt(G<u32>(0x004a9eec), 0x0047eab0u, 0x0047eaa4u, 2u);
+            DpSetup_Open(G<u32>(0x0048525c), proto, info + 9, 0u);
             if (Net_IsSet(*P<u32>(G<u32>(0x0048525c) + 0x1588))) {
-                call_this(0x00452d80, G<u32>(0x004a9eec), 0x0047eab0u, 0x0047e73cu, 0x0047eac8u, cfg.a, 0x4b4u);
-                call_this(0x0045e730, G<u32>(0x0048525c), G<u32>(0x004aa4a8) + 6, cfg.a, 0u);
+                IniFile_GetString(G<u32>(0x004a9eec), 0x0047eab0u, 0x0047e73cu, 0x0047eac8u, cfg.a, 0x4b4u);
+                NetGame_Start(G<u32>(0x0048525c), G<u32>(0x004aa4a8) + 6, cfg.a, 0u);
                 if (*P<u8>(G<u32>(0x0048525c) + 0xd50) == 0) {
-                    call_this(0x0045fc30, G<u32>(0x0048525c));
-                    call_import(0x004770c4, 1000u);
-                    call_this(0x0045e700, G<u32>(0x0048525c), 0u, 1u, 0u, 0u);
-                    call_this(0x0045f390, G<u32>(0x0048525c), proto, info + 9, 0u);
-                    call_this(0x0045e730, G<u32>(0x0048525c), G<u32>(0x004aa4a8) + 6, cfg.a, 0u);
+                    Lobby_FreeAll(G<u32>(0x0048525c));
+                    Sleep(1000u);
+                    Fields_Set4(G<u32>(0x0048525c), 0u, 1u, 0u, 0u);
+                    DpSetup_Open(G<u32>(0x0048525c), proto, info + 9, 0u);
+                    NetGame_Start(G<u32>(0x0048525c), G<u32>(0x004aa4a8) + 6, cfg.a, 0u);
                 }
                 if (*P<u8>(G<u32>(0x0048525c) + 0xd50) != 0) return;
             }
         } else {
             self->x0c = 1;
-            call_import(0x00477370, url.a, 0x0047eaf8u, info + 9);
+            wsprintfA(url.a, 0x0047eaf8u, info + 9);
             bad = 0;
             for (P<s8> p = url.a; *p != 0; p++) {
-                if (call_import(0x0047733c, (u8)*p) == 0) {
+                if ((u32)IsCharAlphaNumericA((u8)*p) == 0) {
                     switch (*p) {
                     case 0x2c: case 0x2d: case 0x2e: case 0x3a: case 0x3b: case 0x40: case 0x5c: case 0x5f:
                     case 0x2f2f:
@@ -2631,12 +2621,12 @@ static void ServerLink_Connect(P<ServerLink> self, P<u8> info) {
                     if (bad != 0) break;
                 }
             }
-            if (bad == 0) call_import(0x00477248, 0u, 0x0047eaf0u, url.a, 0u, 0u, 0u);
+            if (bad == 0) ShellExecuteA(0u, 0x0047eaf0u, url.a, 0u, 0u, 0u);
         }
     }
-    call_this(0x0045fc30, G<u32>(0x0048525c));
+    Lobby_FreeAll(G<u32>(0x0048525c));
     self->x10 = 0;
-    P<u32> msg = rt_call(0x00465ce0, 0x1cu);
+    P<u32> msg = crt_new(0x1cu);
     if (msg != 0) {
         msg[2] = 0;
         msg[6] = 0;
@@ -2646,16 +2636,16 @@ static void ServerLink_Connect(P<ServerLink> self, P<u8> info) {
     msg[0] = 0x1c;
     msg[6] = 0;
     msg[2] = 0;
-    call_this(0x0043f140, G<u32>(0x004fd3ac), msg);
-    u32 rec = new_object(0x39c, 0x00442850);
-    call_this(0x00447330, 0x004855e8u, 0xdfu, rec + 0x43, 0x50u);
+    Queue_Release(G<u32>(0x004fd3ac), msg);
+    u32 rec = new_object(0x39c, Ctor_478264);
+    Obj_LoadString(0x004855e8u, 0xdfu, rec + 0x43, 0x50u);
     *P<u8>(rec + 0x41) = 0xff;
     str_copy(rec + 0x10, G<u32>(0x004aa4a8) + 6);
     str_copy(rec + 0x25, 0x0047e1c0u);
-    call_this(0x00444d00, G<u32>(0x004fd3b0), rec, 1u, 0u);
+    PostBag_Load(G<u32>(0x004fd3b0), rec, 1u, 0u);
     if (rec != 0) call_virtual(rec, 0, 1u);
     while (self->head != 0) {
-        msg = rt_call(0x00465ce0, 0x1cu);
+        msg = crt_new(0x1cu);
         if (msg != 0) {
             msg[2] = 0;
             msg[6] = 0;
@@ -2667,7 +2657,7 @@ static void ServerLink_Connect(P<ServerLink> self, P<u8> info) {
         *P<u8>(self->head + 0x88) = 0;
         self->head = *P<u32>(self->head + 0x70);
         *P<u32>(msg[2] + 0x70) = 0;
-        call_this(0x0043f140, G<u32>(0x004fd3ac), msg);
+        Queue_Release(G<u32>(0x004fd3ac), msg);
     }
 }
 DECOMP_THISCALL(0x0043c860, ServerLink_Connect);
@@ -2675,10 +2665,10 @@ DECOMP_THISCALL(0x0043c860, ServerLink_Connect);
 // 0043cbe0: while the object has a first entry (+14h, entries chained through
 // +70h), detaches it (clears its flag at +88h), posts a kind 0Fh message
 // carrying it and clears the entry's link.
-static void Obj_ReleaseEntries(P<u8> self) {
+void Obj_ReleaseEntries(P<u8> self) {
     u32 head = *P<u32>(self + 0x14);
     while (head != 0) {
-        P<u32> m = rt_call(0x00465ce0, 0x1cu);
+        P<u32> m = crt_new(0x1cu);
         if (m != 0) {
             m[2] = 0;
             m[6] = 0;
@@ -2690,7 +2680,7 @@ static void Obj_ReleaseEntries(P<u8> self) {
         *P<u8>(*P<u32>(self + 0x14) + 0x88) = 0;
         *P<u32>(self + 0x14) = *P<u32>(*P<u32>(self + 0x14) + 0x70);
         *P<u32>(m[2] + 0x70) = 0;
-        call_this(0x0043f140, G<u32>(0x004fd3ac), m);
+        Queue_Release(G<u32>(0x004fd3ac), m);
         head = *P<u32>(self + 0x14);
     }
 }
@@ -2738,9 +2728,9 @@ static inline void ChainEntry_Reset(P<PostEntry> e) {
 
 // 0043cc40: posts each entry of the chain at +18h to the object at 4FD3AC (0043f140) as a
 // kind-11h message, resetting the entry (turn from 4FD3AC +7D0h, no next, not busy) on the way.
-static void Chain_PostAll(P<PostChain> self) {
+void Chain_PostAll(P<PostChain> self) {
     while (self->head != 0) {
-        P<ChainMsg> mem = rt_call(0x00465ce0, 0x1cu);
+        P<ChainMsg> mem = crt_new(0x1cu);
         P<ChainMsg> msg;
         if (mem != 0) msg = PostMsg_Init(mem);
         else msg = 0u;
@@ -2749,7 +2739,7 @@ static void Chain_PostAll(P<PostChain> self) {
         self->head->busy = 0;
         ChainEntry_Reset(self->head);
         self->head = self->head->next;
-        call_this(0x0043f140, G<u32>(0x004fd3ac), msg);
+        Queue_Release(G<u32>(0x004fd3ac), msg);
     }
 }
 DECOMP_THISCALL(0x0043cc40, Chain_PostAll);
@@ -2783,15 +2773,15 @@ struct Sender {
 // with a copy of each passing entry's record (00442A10; the entry's mark +3Ah is cleared first;
 // the temporary is deleted and the entry released, 0040D770), sends it (00460D40 on 0048525C) and
 // frees it.
-static void Sender_SendBlock(P<Sender> self) {
+void Sender_SendBlock(P<Sender> self) {
     u16 n = 0;
     P<ItemList> list = self->list;
     u16 index;
     for (index = 1; index <= list->count; index++) {
-        if (call_this(0x0040d750, list->items[index])) n++;
+        if (Obj_SubObjectIfSet(list->items[index])) n++;
     }
     u32 size = (n & 0xffff) * 0x390 + 0x14;
-    P<SendBlock_a1> block = rt_call(0x00465ce0, size);
+    P<SendBlock_a1> block = crt_new(size);
     block->kind = 0x3ec;
     block->from = *P<u32>(G<u32>(0x004aa4a8) + 0x14);
     block->count2 = n & 0xffff;
@@ -2805,18 +2795,18 @@ static void Sender_SendBlock(P<Sender> self) {
     u32 out = 0;
     for (index = 1; index <= list->count; index++) {
         P<u32> slot = P<u32>(&list->items[index]);
-        if (call_this(0x0040d750, *slot)) {
-            P<Item> item = call_this(0x0040d750, *slot);
+        if (Obj_SubObjectIfSet(*slot)) {
+            P<Item> item = Obj_SubObjectIfSet(*slot);
             item->mark = 0;
-            u32 rec = call_this(0x00442a10, item);
+            u32 rec = Record390_New(item);
             mem_copy(block.a + 0x10 + (out & 0xffff) * 0x390, rec, 0x390);
             out++;
             if (rec != 0) call_virtual(rec, 0, 1u);
-            call_this(0x0040d770, *slot, 0u);
+            Holder_StoreRecord(*slot, 0u);
         }
     }
-    call_this(0x00460d40, G<u32>(0x0048525c), self->target, block, size, 1u);
-    rt_call(0x00465cd0, block);
+    Lobby_Send(G<u32>(0x0048525c), self->target, block, size, 1u);
+    crt_delete(block);
 }
 DECOMP_THISCALL(0x0043ccc0, Sender_SendBlock);
 
@@ -2850,10 +2840,10 @@ struct TrainQueue {
     u8 pad1[0x34 - 0x18];
     u32 keep;           // +34h
 };
-static void TrainQueue_Receive(P<TrainQueue> self, P<CarRecords> rec) {
+void TrainQueue_Receive(P<TrainQueue> self, P<CarRecords> rec) {
     for (u32 t = self->head; t != 0; t = *P<u32>(t + 0x70)) *P<s16>(t + 0x74) = 32000;
     if (rec->count != 0) {
-        P<WaitingTrain> train = new_object(0x94, 0x0044be50, (s32)rt_call(0x00466150) % 3 * 2 + 0x1804, 1u, (u8)1, (u8)1);
+        P<WaitingTrain> train = new_object(0x94, Train_Construct, (s32)(crt_rand()) % 3 * 2 + 0x1804, 1u, (u8)1, (u8)1);
         call_virtual(train->name, 0x34, 0x0047e1c0u);
         train->x74 = 0;
         train->x76 = 0;
@@ -2864,16 +2854,16 @@ static void TrainQueue_Receive(P<TrainQueue> self, P<CarRecords> rec) {
         train->x86 = 0;
         u32 src = rec.a + 0x10;
         for (s32 i = 0; i < rec->count; i++) {
-            P<u8> car = call_this(0x00442fa0, src);
+            P<u8> car = Obj39C_Make(src);
             src += 0x390;
             str_copy(car + 0x10, G<u32>(0x004aa4a8) + 6);
             *P<u16>(car + 0x3a) = 0;
-            call_this(0x0044c220, train, 0x1871u, 4u, (u8)1);
-            call_this(0x0040d770, train->cars[i], car);
-            call_this(0x00438e40, self, car);
+            Host450_AddChild(train, 0x1871u, 4u, (u8)1);
+            Holder_StoreRecord(train->cars[i], car);
+            ClipOwner_RequestPictures(self, car);
             if (car != 0) call_virtual(car, 0, 1u);
         }
-        P<u32> msg = rt_call(0x00465ce0, 0x1cu);
+        P<u32> msg = crt_new(0x1cu);
         if (msg != 0) {
             msg[2] = 0;
             msg[6] = 0;
@@ -2883,13 +2873,13 @@ static void TrainQueue_Receive(P<TrainQueue> self, P<CarRecords> rec) {
         msg[0] = 0xf;
         msg[2] = train;
         train->active = 0;
-        call_this(0x0043f140, G<u32>(0x004fd3ac), msg);
+        Queue_Release(G<u32>(0x004fd3ac), msg);
     }
     u32 first = self->head;
     if (first != 0) {
         self->head = *P<u32>(first + 0x70);
         *P<u32>(first + 0x70) = 0;
-        P<u32> msg = rt_call(0x00465ce0, 0x1cu);
+        P<u32> msg = crt_new(0x1cu);
         if (msg != 0) {
             msg[2] = 0;
             msg[6] = 0;
@@ -2899,14 +2889,14 @@ static void TrainQueue_Receive(P<TrainQueue> self, P<CarRecords> rec) {
         msg[0] = 0xf;
         msg[2] = first;
         *P<u8>(first + 0x88) = 0;
-        call_this(0x0043f140, G<u32>(0x004fd3ac), msg);
+        Queue_Release(G<u32>(0x004fd3ac), msg);
     }
     if (self->head != 0) {
-        call_this(0x0043ccc0, self);
+        Sender_SendBlock(self);
     } else {
-        if (self->keep == 0) call_this(0x0045fc30, G<u32>(0x0048525c));
+        if (self->keep == 0) Lobby_FreeAll(G<u32>(0x0048525c));
         while (self->head != 0) {
-            P<u32> msg = rt_call(0x00465ce0, 0x1cu);
+            P<u32> msg = crt_new(0x1cu);
             if (msg != 0) {
                 msg[2] = 0;
                 msg[6] = 0;
@@ -2918,7 +2908,7 @@ static void TrainQueue_Receive(P<TrainQueue> self, P<CarRecords> rec) {
             *P<u8>(self->head + 0x88) = 0;
             self->head = *P<u32>(self->head + 0x70);
             *P<u32>(msg[2] + 0x70) = 0;
-            call_this(0x0043f140, G<u32>(0x004fd3ac), msg);
+            Queue_Release(G<u32>(0x004fd3ac), msg);
         }
     }
 }
@@ -2926,9 +2916,9 @@ DECOMP_THISCALL(0x0043ce10, TrainQueue_Receive);
 
 // 0043d0a0: constructor (vtable 004781c8): runs 0043d130 with 1, then sets the state
 // fields. Returns `this`.
-static P<u32> Ctor_4781c8(P<u32> self) {
+P<u32> Ctor_4781c8(P<u32> self) {
     self[0] = 0x004781c8;
-    call_this(0x0043d130, self, (u8)1);
+    Board_Reset(self, (u8)1);
     self[0x1f1] = 3;
     self[0x1f5] = 0;
     *P<u8>(self + 0x1f2) = 0;
@@ -2946,9 +2936,9 @@ static P<u32> Ctor_4781c8(P<u32> self) {
 DECOMP_THISCALL(0x0043d0a0, Ctor_4781c8);
 
 // 0043d110: scalar deleting destructor through 0043dc30.
-static P<u32> Delete_Via0043dc30(P<u32> self, u8 flags) {
-    call_this(0x0043dc30, self);
-    if ((flags & 1) != 0) rt_call(0x00465cd0, self);
+P<u32> Delete_Via0043dc30(P<u32> self, u8 flags) {
+    Holder4781c8_Destroy(self);
+    if ((flags & 1) != 0) crt_delete(self);
     return self;
 }
 DECOMP_THISCALL(0x0043d110, Delete_Via0043dc30);
@@ -2957,7 +2947,7 @@ DECOMP_THISCALL(0x0043d110, Delete_Via0043dc30);
 // +4, sets +0Ch/+10h to 3, clears +7CCh and +7D0h = -1; then the nine 4Ch-byte slots
 // from +518h: clears their flags and, unless `keep`, frees each slot's chain (next at
 // +10h) and its block at +0Ch; each slot takes the position 004AAD46/004AAD48.
-static void Board_Reset(P<u8> self, s8 keep) {
+void Board_Reset(P<u8> self, s8 keep) {
     *P<u32>(self + 8) = 9;
     str_copy(self + 0x14, 0x0047eb04u);
     *P<u8>(self + 4) = 0;
@@ -2979,10 +2969,10 @@ static void Board_Reset(P<u8> self, s8 keep) {
             while (*slot != 0) {
                 u32 node = *slot;
                 *slot = *P<u32>(node + 0x10);
-                rt_call(0x00465cd0, node);
+                crt_delete(node);
             }
             if (slot[3] != 0) {
-                rt_call(0x00465cd0, slot[3]);
+                crt_delete(slot[3]);
                 slot[3] = 0;
             }
         }
@@ -2999,14 +2989,14 @@ static void Board_Reset(P<u8> self, s8 keep) {
 DECOMP_THISCALL(0x0043d130, Board_Reset);
 
 // 0043d210: the value at +7CCh when the state at +7C4h is 2, else 0.
-static u32 Obj_ValueIfState2(P<u32> self) {
+u32 Obj_ValueIfState2(P<u32> self) {
     if (self[0x7c4 / 4] != 2) return 0;
     return self[0x7cc / 4];
 }
 DECOMP_THISCALL(0x0043d210, Obj_ValueIfState2);
 
 // 0043d230: index (0-8) of the 4Ch-byte entry from +518h whose first value is x, or -1.
-static s32 Obj_FindEntryIndex(P<u32> self, u32 x) {
+s32 Obj_FindEntryIndex(P<u32> self, u32 x) {
     s32 i = 0;
     self += 0x518 / 4;
     for (; i < 9; i++, self += 0x13) {
@@ -3018,10 +3008,10 @@ DECOMP_THISCALL(0x0043d230, Obj_FindEntryIndex);
 
 // 0043d250: posts a kind 6 message (size 4, value 1) whose payload is a new
 // 2-byte block holding 3FAh and whose +0Ch is x.
-static void Queue_PostKind6(u32 x) {
-    P<u16> payload = rt_call(0x00465ce0, 4u);
+void Queue_PostKind6(u32 self, u32 x) {
+    P<u16> payload = crt_new(4u);
     payload[0] = 0x3fa;
-    P<u32> m = rt_call(0x00465ce0, 0x1cu);
+    P<u32> m = crt_new(0x1cu);
     if (m != 0) {
         m[2] = 0;
         m[6] = 0;
@@ -3033,9 +3023,9 @@ static void Queue_PostKind6(u32 x) {
     m[2] = payload;
     m[3] = x;
     m[4] = 1;
-    call_this(0x004393d0, G<u32>(0x004fd3a4), m);
+    Queue_Add(G<u32>(0x004fd3a4), m);
 }
-DECOMP_STDCALL(0x0043d250, Queue_PostKind6);
+DECOMP_THISCALL(0x0043d250, Queue_PostKind6);
 
 struct StateSlot {  // one of the nine 4Ch-byte slots from +518h
     s32 id;
@@ -3057,7 +3047,7 @@ struct StateBoard {
 // at +7F0h to 500; 2 looks up the entry at +518h whose first value equals the one at
 // +7D4h, makes it the current one (+7D0h index, +7CCh address), sets the timer to
 // 20 and posts a kind 6 message; anything else becomes 3).
-static void Obj_SetState(P<StateBoard> self, s32 state) {
+void Obj_SetState(P<StateBoard> self, s32 state) {
     if (state != self->state) {
         self->state = state;
         switch (state) {
@@ -3075,7 +3065,7 @@ static void Obj_SetState(P<StateBoard> self, s32 state) {
                 }
             }
             self->timer = 0x14;
-            call_this(0x0043d250, self, 0u);
+            Queue_PostKind6(self, 0u);
             return;
         }
         case 1:
@@ -3104,15 +3094,15 @@ struct PicHost { u8 pad0[0x7c4]; s32 mode; u32 pad1; P<PicRec> rec; s32 slot; };
 // (004393D0 on 004FD3A4) and the palette is deleted. The pixel count multiplies the two sizes read
 // back from the message (as 16-bit values), which gives the original's registers.
 // DECOMP_SYMBOLS 4: STAND-IN, register choices of 0043d350 in this file (4, 5 and 7 of 0-9 match)
-static void Picture_Send(P<PicHost> self, u32 arg) {
+void Picture_Send(P<PicHost> self, u32 arg) {
     P<PicRec> rec;
     if (self->mode != 2) rec = (P<PicRec>)0u; else rec = self->rec;
     if (self->mode == 2) {
         rec->flag = 1;
-        P<PalObj> pal = (P<PalObj>)new_object(0x20, 0x0042a110);
-        call_this(0x00457080, 0x004aad08u, pal, 0u);
+        P<PalObj> pal = (P<PalObj>)new_object(0x20, Ctor_477d28);
+        Map_Draw(0x004aad08u, pal, 0u);
         if (pal != 0) {
-            P<PicMsg> msg = (P<PicMsg>)rt_call(0x00465ce0, ((P<u32>)(u32)pal)[2] * ((P<u32>)(u32)pal)[3] + 0x28);
+            P<PicMsg> msg = (P<PicMsg>)(crt_new(((P<u32>)(u32)pal)[2] * ((P<u32>)(u32)pal)[3] + 0x28));
             msg->type = 0x3f9;
             msg->w = (s16)pal->w;
             msg->h = (s16)pal->h;
@@ -3124,8 +3114,8 @@ static void Picture_Send(P<PicHost> self, u32 arg) {
             u32 pair = *P<u32>((u32)msg + 6);
             if (idx >= 0) {
                 P<PicSlot> slot = P<PicSlot>((u32)self + 0x518) + idx;
-                if (slot->pixels != 0) rt_call(0x00465cd0, slot->pixels);
-                slot->pixels = rt_call(0x00465ce0, count);
+                if (slot->pixels != 0) crt_delete(slot->pixels);
+                slot->pixels = crt_new(count);
                 slot->size = count;
                 mem_copy(slot->pixels, src, count);
                 slot->pair = pair;
@@ -3135,7 +3125,7 @@ static void Picture_Send(P<PicHost> self, u32 arg) {
             count = msg->size;
             src = pal->pixels;
             mem_copy((u32)msg + 20, src, count);
-            P<u32> env = (P<u32>)rt_call(0x00465ce0, 0x1cu);
+            P<u32> env = (P<u32>)(crt_new(0x1cu));
             if (env != 0) {
                 env[2] = 0;
                 env[6] = 0;
@@ -3148,7 +3138,7 @@ static void Picture_Send(P<PicHost> self, u32 arg) {
             env[3] = arg;
             env[1] = size + 0x19;
             env[4] = 1;
-            call_this(0x004393d0, G<u32>(0x004fd3a4), env);
+            Queue_Add(G<u32>(0x004fd3a4), env);
             call_virtual(pal, 0, 1u);
         }
     }
@@ -3192,14 +3182,14 @@ struct PicBoardView {
 // 0043d520: in state 2 sends the picture at +7CCh (a message of kind 3F9h made of its size,
 // width, height, value and a copy of its pixels, wrapped in a kind-6 message with `param`) to
 // the object at 4FD3A4; with no pixels sends a kind-1Bh message to the object at 4FD3AC.
-static void BoardView_SendPicture(P<PicBoardView> self, u32 param) {
+void BoardView_SendPicture(P<PicBoardView> self, u32 param) {
     u32 state = self->state;
     P<BoardPicture> pic;
     if (state != 2) pic = 0u;
     else pic = self->pic;
     if (state == 2) {
         if (pic->pixels != 0) {
-            P<PicBlob> blobp = rt_call(0x00465ce0, pic->size + 0x28);
+            P<PicBlob> blobp = crt_new(pic->size + 0x28);
             PicBlob* blob = blobp.n();
             blob->kind = 0x3f9;
             blob->width = pic->width;
@@ -3207,7 +3197,7 @@ static void BoardView_SendPicture(P<PicBoardView> self, u32 param) {
             blob->length = blob->width * blob->height;
             blob->value = pic->value;
             mem_copy(P<u8>(&blob->data[0]), pic->pixels, blob->length);
-            P<PicMsg_g3> msgp = rt_call(0x00465ce0, 0x1cu);
+            P<PicMsg_g3> msgp = crt_new(0x1cu);
             if (msgp != 0) {
                 msgp->data = 0;
                 msgp->next = 0;
@@ -3220,10 +3210,10 @@ static void BoardView_SendPicture(P<PicBoardView> self, u32 param) {
             msg->data = blobp;
             msg->param = param;
             msg->flag = 1;
-            call_this(0x004393d0, G<u32>(0x004fd3a4), msgp);
+            Queue_Add(G<u32>(0x004fd3a4), msgp);
             return;
         }
-        P<PicMsg_g3> msg = rt_call(0x00465ce0, 0x1cu);
+        P<PicMsg_g3> msg = crt_new(0x1cu);
         if (msg != 0) {
             msg->data = 0;
             msg->next = 0;
@@ -3234,19 +3224,19 @@ static void BoardView_SendPicture(P<PicBoardView> self, u32 param) {
         msg->size = 0;
         msg->data = 0;
         msg->param = 0;
-        call_this(0x0043f140, G<u32>(0x004fd3ac), msg);
+        Queue_Release(G<u32>(0x004fd3ac), msg);
     }
 }
 DECOMP_THISCALL(0x0043d520, BoardView_SendPicture);
 
 // 0043d620: posts two messages: kind 6 (a 6-byte payload: 3F8h and the byte at
 // +7D0h) and kind 19h.
-static void Queue_PostSelection(P<u8> self) {
-    P<u16> payload = rt_call(0x00465ce0, 6u);
+void Queue_PostSelection(P<u8> self) {
+    P<u16> payload = crt_new(6u);
     payload[0] = 0x3f8;
     u32 sel = *P<u32>(self + 2000);
     *P<u8>(payload + 2) = (u8)sel;
-    P<u32> m = rt_call(0x00465ce0, 0x1cu);
+    P<u32> m = crt_new(0x1cu);
     if (m != 0) {
         m[2] = 0;
         m[6] = 0;
@@ -3258,8 +3248,8 @@ static void Queue_PostSelection(P<u8> self) {
     m[2] = payload;
     m[3] = 0;
     m[4] = 1;
-    call_this(0x004393d0, G<u32>(0x004fd3a4), m);
-    m = rt_call(0x00465ce0, 0x1cu);
+    Queue_Add(G<u32>(0x004fd3a4), m);
+    m = crt_new(0x1cu);
     if (m != 0) {
         m[2] = 0;
         m[6] = 0;
@@ -3270,7 +3260,7 @@ static void Queue_PostSelection(P<u8> self) {
     m[1] = 0;
     m[2] = 0;
     m[3] = 0;
-    call_this(0x004393d0, G<u32>(0x004fd3a4), m);
+    Queue_Add(G<u32>(0x004fd3a4), m);
 }
 DECOMP_THISCALL(0x0043d620, Queue_PostSelection);
 
@@ -3278,12 +3268,12 @@ DECOMP_THISCALL(0x0043d620, Queue_PostSelection);
 // width +2Eh, height +30h, pixels +32h, +36h): frees the old pixels and clears the slot, then, when
 // the name isn't empty, loads "<dir>Layouts\\<name>" (0047EB0C) into a local picture object (1D8h
 // bytes, 00447B20 / 00447B90, load 00447BA0) and keeps its size and a copy of its pixels (+1C4h).
-static void Slot_Reload(P<u8> self, s32 n) {
-    LocalObject pic(0x1d8, 0x00447b20, 0x00447b90);
+void Slot_Reload(P<u8> self, s32 n) {
+    LocalObject pic(0x1d8, Ctor_478274, Dtor_478274);
     StackBuf path(0x504);
     P<u8> slot = self + n * 0x4c;
     if (*P<u32>(slot + 0x55c) != 0) {
-        rt_call(0x00465cd0, *P<u32>(slot + 0x55c));
+        crt_delete(*P<u32>(slot + 0x55c));
         *P<u32>(slot + 0x55c) = 0;
         *P<u32>(slot + 0x554) = 0;
         *P<u16>(self + (n + 0x12) * 0x4c) = 0;
@@ -3291,12 +3281,12 @@ static void Slot_Reload(P<u8> self, s32 n) {
         *P<u32>(slot + 0x560) = 0;
     }
     if (str_len(slot + 0x52a) != 0) {
-        call_import(0x00477370, path.a, 0x0047eb0cu, 0x004a99c8u, slot + 0x52a);
-        if (call_this<bool>(0x00447ba0, pic.a, path.a)) {
+        wsprintfA(path.a, 0x0047eb0cu, 0x004a99c8u, slot + 0x52a);
+        if (Picture_Open(pic.a, path.a)) {
             *P<s16>(self + (n + 0x12) * 0x4c) = *P<s16>(pic.a + 0xb2);
             *P<s16>(slot + 0x55a) = *P<s16>(pic.a + 0xb4);
             *P<u32>(slot + 0x554) = *P<s16>(slot + 0x55a) * *P<s16>(self + (n + 0x12) * 0x4c);
-            *P<u32>(slot + 0x55c) = rt_call(0x00465ce0, *P<u32>(slot + 0x554));
+            *P<u32>(slot + 0x55c) = crt_new(*P<u32>(slot + 0x554));
             mem_copy(*P<u32>(slot + 0x55c), *P<u32>(pic.a + 0x1c4), *P<u32>(slot + 0x554));
         }
     }
@@ -3325,7 +3315,7 @@ static inline bool LayoutPack_IsOpen() { return G<u32>(0x00485600) != 0; }
 // A count, row or column number out of range, or a shape other than 2x1, 3x1, 2x2, 3x2 or 3x3 for
 // its count, gives the 9-picture 3x3 layout. Each slot without a picture is loaded (0043d6c0). False
 // when the stream, its state or the buffer fails (each throws its message).
-static bool BoardLayout_Load(P<BoardLayout> self, u32 name) {
+bool BoardLayout_Load(P<BoardLayout> self, u32 name) {
     s32 i;
     u32 buffer = 0;
     u32 stream = 0;
@@ -3341,20 +3331,20 @@ static bool BoardLayout_Load(P<BoardLayout> self, u32 name) {
     self->count = 9;
     self->loaded = 0;
     str_copy(P<u8>(&self->name[0]), name);
-    call_import(0x00477370, path.a, 0x0047eb38u, 0x004a99c8u, P<u8>(&self->name[0]));
+    wsprintfA(path.a, 0x0047eb38u, 0x004a99c8u, P<u8>(&self->name[0]));
     if (LayoutPack_IsOpen()) {
         u32 key = path.a + str_len(0x004a99c8u);
-        entry = call_this(0x0045cd00, 0x00485600u, key, size.a);
+        entry = ResourceFile_Load(0x00485600u, key, size.a);
         if (entry != 0) stream = new_object(0x5c, 0x00464490, entry, *P<u32>(size.a), 1u);
     }
     if (stream == 0) stream = new_object(0x5c, 0x00463970, path.a, 0xa0u, G<u32>(0x00479190), 1u);
     try {
         if (stream == 0) throw str_ptr(0x0047e31c);
         if ((*P<u8>(*P<u32>(*P<u32>(stream) + 4) + stream + 8) & 5) != 0) throw str_ptr(0x0047e30c);
-        buffer = rt_call(0x00465ce0, 0x2000u);
+        buffer = crt_new(0x2000u);
         if (buffer == 0) throw str_ptr(0x0047eb1c);
         mem_set(buffer, 0, 0x2000);
-        call_this(0x00463810, stream, buffer, 0x2000u);
+        IStream_Read(stream, buffer, 0x2000u);
         *P<u32>(size.a) = *P<u32>(stream + 8);
         for (i = 0; *P<s8>(buffer + i) < '0' || *P<s8>(buffer + i) > '9'; i++) {
         }
@@ -3407,15 +3397,15 @@ static bool BoardLayout_Load(P<BoardLayout> self, u32 name) {
             self->cols = 3;
         }
         for (s32 k = 0; k < self->count; k++) {
-            if (*P<u32>(self.a + k * 0x4c + 0x518) == 0) call_this(0x0043d6c0, self, k);
+            if (*P<u32>(self.a + k * 0x4c + 0x518) == 0) Slot_Reload(self, k);
         }
         ok = true;
     } catch (char* message) {
         ok = false;
     }
-    if (entry != 0) rt_call(0x00466c70, entry);
+    if (entry != 0) crt_free(entry);
     if (stream != 0) call_virtual(stream + *P<u32>(*P<u32>(stream) + 4), 0, 1u);
-    if (buffer != 0) rt_call(0x00465cd0, buffer);
+    if (buffer != 0) crt_delete(buffer);
     return ok;
 }
 DECOMP_THISCALL(0x0043d820, BoardLayout_Load);
@@ -3458,10 +3448,10 @@ struct Holder4781c8 {
 // 004FD39C, 15h and 17h a heap block, any other a plain block) and then the entry, bracketed by 00449410 and
 // 00449420 on the manager 004FD394; then deletes the two lists at +7DCh and +7E0h (slot 0 with 1) and
 // empties the nine rows at +550h.
-static void Holder4781c8_Destroy(P<Holder4781c8> self) {
+void Holder4781c8_Destroy(P<Holder4781c8> self) {
     P<EntryRec> next;
     self->vt = 0x004781c8;
-    call_this(0x00449410, G<u32>(0x004fd394));
+    Lock_Enter_449410(G<u32>(0x004fd394));
     if (G<u32>(0x004fd3a0) != 0u) do {
         P<EntryRec> e = G<u32>(0x004fd3a0);
         P<u8> data = e->data;
@@ -3477,7 +3467,7 @@ static void Holder4781c8_Destroy(P<Holder4781c8> self) {
             }
             case 0x15:
             case 0x17:
-                call_import(0x004770e4, call_import(0x004770e8), 0u, data);
+                HeapFree((u32)GetProcessHeap(), 0u, data);
                 P<EntryRec>(G<u32>(0x004fd3a0))->data = 0u;
                 break;
             case 2: {
@@ -3486,24 +3476,24 @@ static void Holder4781c8_Destroy(P<Holder4781c8> self) {
                     P<EntryChunk> cur = c;
                     c = c->next;
                     if (cur->buf != 0u) {
-                        rt_call(0x00465cd0, cur->buf);
+                        crt_delete(cur->buf);
                         cur->buf = 0u;
                     }
-                    rt_call(0x00465cd0, cur);
+                    crt_delete(cur);
                 }
                 P<EntryRec>(G<u32>(0x004fd3a0))->data = 0u;
                 break;
             }
             default:
-                rt_call(0x00465cd0, data);
+                crt_delete(data);
                 P<EntryRec>(G<u32>(0x004fd3a0))->data = 0u;
                 break;
             }
         }
-        rt_call(0x00465cd0, G<u32>(0x004fd3a0));
+        crt_delete(G<u32>(0x004fd3a0));
         G<u32>(0x004fd3a0) = next;
     } while (next != 0u);
-    call_this(0x00449420, G<u32>(0x004fd394));
+    Lock_Leave_449420(G<u32>(0x004fd394));
     while (self->listA != 0u) {
         P<HolderNode> n = self->listA;
         self->listA = n->next;
@@ -3520,10 +3510,10 @@ static void Holder4781c8_Destroy(P<Holder4781c8> self) {
         while (*head != 0u) {
             P<RowNode> h = *head;
             *head = h->next;
-            rt_call(0x00465cd0, h);
+            crt_delete(h);
         }
         if (r->buf != 0u) {
-            rt_call(0x00465cd0, r->buf);
+            crt_delete(r->buf);
             r->buf = 0u;
         }
         r++;
@@ -3533,22 +3523,22 @@ DECOMP_DESTRUCTOR(0x0043dc30, Holder4781c8_Destroy);
 
 // 0043ddf0 / 0043de00 / 0043de10 / 0043de20: call 0043de30 with a fixed angle
 // (5Ah, 10Eh, 0, B4h) and -1.
-static bool Obj_Turn5A(u32 self) { return call_this<bool>(0x0043de30, self, 0x5au, 0xffffffffu); }
+bool Obj_Turn5A(u32 self) { return Grid_CanMove(self, 0x5au, 0xffffffffu); }
 DECOMP_THISCALL(0x0043ddf0, Obj_Turn5A);
 // 0043de00: see above (10Eh).
-static bool Obj_Turn10E(u32 self) { return call_this<bool>(0x0043de30, self, 0x10eu, 0xffffffffu); }
+bool Obj_Turn10E(u32 self) { return Grid_CanMove(self, 0x10eu, 0xffffffffu); }
 DECOMP_THISCALL(0x0043de00, Obj_Turn10E);
 // 0043de10: see above (0).
-static bool Obj_Turn0(u32 self) { return call_this<bool>(0x0043de30, self, 0u, 0xffffffffu); }
+bool Obj_Turn0(u32 self) { return Grid_CanMove(self, 0u, 0xffffffffu); }
 DECOMP_THISCALL(0x0043de10, Obj_Turn0);
 // 0043de20: see above (B4h).
-static bool Obj_TurnB4(u32 self) { return call_this<bool>(0x0043de30, self, 0xb4u, 0xffffffffu); }
+bool Obj_TurnB4(u32 self) { return Grid_CanMove(self, 0xb4u, 0xffffffffu); }
 DECOMP_THISCALL(0x0043de20, Obj_TurnB4);
 
 // 0043de30: can the cell move in the direction `angle` (angle / 40 is 0, 2, 4 or 6:
 // up, right, down, left)? The cell is `cell` (the one at +7D0h when negative); the
 // grid is +0Ch wide and +10h high.
-static bool Grid_CanMove(P<u8> self, s32 angle, s32 cell) {
+bool Grid_CanMove(P<u8> self, s32 angle, s32 cell) {
     s32 sector = angle / 0x28;
     if (cell < 0) cell = *P<s32>(self + 2000);
     s32 width = *P<s32>(self + 0xc);
@@ -3571,7 +3561,7 @@ static bool Grid_CanMove(P<u8> self, s32 angle, s32 cell) {
 }
 DECOMP_THISCALL(0x0043de30, Grid_CanMove);
 
-static const u32 malloc_ = 0x00465ce0;  // C runtime malloc (cdecl)
+// DECOMP_NAME malloc_ = 0x00465ce0;  // C runtime malloc (cdecl)
 
 // 0043ded0: while a network game runs (+7C4h = 2), every +7F8h-th call sends
 // the other players this player's list of pieces (+7CCh, its list at +38h),
@@ -3590,7 +3580,7 @@ static u32 Envelope_Init(u32 env) {
     *P<u32>(env + 0x18) = 0;
     return env;
 }
-static void Net_SendPieceList(P<u8> self) {
+void Net_SendPieceList(P<u8> self) {
     u32 me = *P<u32>(self + 0x7d0);
     if (*P<u32>(self + 0x7c4) != 2) return;
     s32 tick = (s32)(*P<u32>(self + 0x7f4) += 1);
@@ -3605,7 +3595,7 @@ static void Net_SendPieceList(P<u8> self) {
         if ((u32)i != me && self[0x54e + i * 0x4c] != 0) goto found;
     return;
 found:
-    P<u8> msg(rt_call(malloc_, 0x8000u));
+    P<u8> msg(crt_new(0x8000u));
     *P<u16>(msg.a) = 0x3f6;
     s32 player = *P<s32>(self + 0x7d0);
     msg[4] = (u8)player;
@@ -3624,14 +3614,14 @@ found:
         node = *P<u32>(node + 0x10);
     } while (node);
     u32 size = (u32)*count * 8 + 10;
-    u32 raw = rt_call(malloc_, 0x1cu);
+    u32 raw = crt_new(0x1cu);
     u32 env = raw ? Envelope_Init(raw) : 0;
     *P<u32>(env) = 6;
     *P<u32>(env + 4) = size;
     *P<u32>(env + 8) = msg;
     *P<u32>(env + 0xc) = 0;
     *P<u32>(env + 0x10) = 0;
-    call_this(0x004393d0, G<u32>(0x004fd3a4), env);
+    Queue_Add(G<u32>(0x004fd3a4), env);
 }
 DECOMP_THISCALL(0x0043ded0, Net_SendPieceList);
 
@@ -3691,7 +3681,7 @@ static inline P<QueueItem> Queue_TakeIdle(P<QueueBoard> self, P<QueueItem> cur, 
 // (it goes back to the head). Accepted, it looks through its members (0040D750) for one named like the
 // current player name (004AA4A8 + 6) with no link and an id, and if found announces it
 // (00445400 with that id and 5, then 00447A70 with 4).
-static void Queue_Tick(P<QueueBoard> self) {
+void Queue_Tick(P<QueueBoard> self) {
     StackBuf text(0x504);
     *P<u8>(text.a) = G<u8>(0x004851d0);
     mem_set(text.a + 1, 0, 0x503);
@@ -3705,17 +3695,17 @@ static void Queue_Tick(P<QueueBoard> self) {
                 call_virtual(cur, 0, 1u);
                 return;
             }
-            if (!call_this<bool>(0x0043e1d0, self, cur)) {
+            if (!Key_Handle(self, cur)) {
                 cur->next = self->head;
                 self->head = cur;
                 return;
             }
             for (s32 i = 1; i <= (s32)cur->count; i++) {
-                u32 found = call_this(0x0040d750, cur->members[i - 1]);
+                u32 found = Obj_SubObjectIfSet(cur->members[i - 1]);
                 if (found != 0) {
                     if (str_cmp(found + 0x10, G<u32>(0x004aa4a8) + 6) == 0 && P<QueueNamed>(found)->link == 0 && P<QueueNamed>(found)->id != 0) {
-                        call_this(0x00445400, G<u32>(0x004fd3b0), (u16)P<QueueNamed>(found)->id, 5u, text.a);
-                        call_this(0x00447a70, 0x004855e8u, text.a, G<u32>(0x004aad2c), G<u32>(0x004aad30), 4u);
+                        PostBag_AttName(G<u32>(0x004fd3b0), (u16)P<QueueNamed>(found)->id, 5u, text.a);
+                        View_Show(0x004855e8u, text.a, G<u32>(0x004aad2c), G<u32>(0x004aad30), 4u);
                         return;
                     }
                 }
@@ -3733,7 +3723,7 @@ struct KeyOwner { u8 pad0[0x7c4]; s32 mode; };  // +7C4h
 // 0041D980's, 10Eh: 2 at 0041D8F0's) and asks 0044DF40 on 004A98B0. When +7C4h is 1 it asks with
 // position and kind 0. Returns that answer; the two asks share the final `return true` through a goto
 // (the original's false paths return AL as the call left it, the true path is one shared exit).
-static bool Key_Handle(P<KeyOwner> self, P<KeyEvent> ev) {
+bool Key_Handle(P<KeyOwner> self, P<KeyEvent> ev) {
     s32 kind = ev->code;
     switch (G<u32>(0x004851f4)) {
     case 3:
@@ -3747,32 +3737,32 @@ static bool Key_Handle(P<KeyOwner> self, P<KeyEvent> ev) {
     if (self->mode == 1) {
         pos.x = 0;
         pos.y = 0;
-        if (!call_this<bool>(0x0044df40, 0x004a98b0u, ev, *P<u32>(&pos), 0)) return false;
+        if (!Panels_Add(0x004a98b0u, ev, *P<u32>(&pos), 0)) return false;
         goto yes;
     } else {
         KeyPt pt;
         switch (kind) {
         case 0:
             kind = 4;
-            pt = call_this<Pt16>(0x0041d950, 0x004a9990u);
+            pt = ScreenPoint_C(0x004a9990u);
             break;
         case 0x5a:
             kind = 1;
-            pt = call_this<Pt16>(0x0041d920, 0x004a9990u);
+            pt = ScreenPoint_B(0x004a9990u);
             break;
         case 0xb4:
             kind = 3;
-            pt = call_this<Pt16>(0x0041d980, 0x004a9990u);
+            pt = ScreenPoint_D(0x004a9990u);
             break;
         case 0x10e:
             kind = 2;
-            pt = call_this<Pt16>(0x0041d8f0, 0x004a9990u);
+            pt = ScreenPoint_A(0x004a9990u);
             break;
         }
         pos.x = pt.x;
         pos.y = pt.y;
     }
-    if (!call_this<bool>(0x0044df40, 0x004a98b0u, ev, *P<u32>(&pos), kind)) return false;
+    if (!Panels_Add(0x004a98b0u, ev, *P<u32>(&pos), kind)) return false;
 yes:
     return true;
 }
@@ -3804,7 +3794,7 @@ struct EntryBoard {
 // to the chain starting at +7E0h (chained through +70h, flag at +88h cleared; the
 // first entry also sets +7ECh to the value at +7F0h minus 20h). In any other state the
 // entry is taken out of `msg` and deleted (virtual destructor, flag 1).
-static void EntryBoard_Append(P<EntryBoard> self, P<EntryMsg> msg) {
+void EntryBoard_Append(P<EntryBoard> self, P<EntryMsg> msg) {
     if (self->state != 1) {
         P<ChainEntry> e = msg->entry;
         msg->entry = 0u;
@@ -3870,7 +3860,7 @@ struct EnqBoard {  // mode at +7C4h, queue head at +7E0h
 // position). Finally the item's members (0040D750 knows one of them or not) are switched: when some
 // member is known, members whose 0040E0D0 is 1870h become 1871h; otherwise 1871h become 1870h
 // (virtual 3Ch to change the kind, 20h to put its own value back).
-static void Queue_Add_c5(P<EnqBoard> self, P<EnqMsg> msg) {
+void Queue_Add_c5(P<EnqBoard> self, P<EnqMsg> msg) {
     u32 slot = PARAM_ADDR(msg, 0);
     if (self->mode != 2) {
         P<EnqItem> old = msg->item;
@@ -3893,26 +3883,26 @@ static void Queue_Add_c5(P<EnqBoard> self, P<EnqMsg> msg) {
     item->b88 = 0;
     switch (kind) {
     case 0:
-        *P<Pt16>(slot) = call_this<Pt16>(0x0041d950, 0x004a9990u);
+        *P<Pt16>(slot) = ScreenPoint_C(0x004a9990u);
         P<Pair16>(slot)->lo = P<Pair16>(slot)->lo + 1;
         break;
     case 0x5a:
-        *P<Pt16>(slot) = call_this<Pt16>(0x0041d920, 0x004a9990u);
+        *P<Pt16>(slot) = ScreenPoint_B(0x004a9990u);
         P<Pair16>(slot)->hi = P<Pair16>(slot)->hi + 1;
         break;
     case 0x10e:
-        *P<Pt16>(slot) = call_this<Pt16>(0x0041d8f0, 0x004a9990u);
+        *P<Pt16>(slot) = ScreenPoint_A(0x004a9990u);
         P<Pair16>(slot)->hi = P<Pair16>(slot)->hi + 1;
         break;
     case 0xb4:
-        *P<Pt16>(slot) = call_this<Pt16>(0x0041d980, 0x004a9990u);
+        *P<Pt16>(slot) = ScreenPoint_D(0x004a9990u);
         P<Pair16>(slot)->lo = P<Pair16>(slot)->lo + 1;
         break;
     }
-    call_this(0x00440610, self, item->w7a, *P<Byte1>(&item->b78), (u8)item->b7c, (s32)P<Pair16>(slot)->lo, (s32)P<Pair16>(slot)->hi);
+    ChainBoard_Place(self, item->w7a, *P<Byte1>(&item->b78), (u8)item->b7c, (s32)P<Pair16>(slot)->lo, (s32)P<Pair16>(slot)->hi);
     bool known = false;
     for (s32 i = 1; i <= (s32)item->count; i++) {
-        if (call_this(0x0040d750, item->members[i - 1]) != 0) {
+        if (Obj_SubObjectIfSet(item->members[i - 1]) != 0) {
             known = true;
             break;
         }
@@ -3922,7 +3912,7 @@ static void Queue_Add_c5(P<EnqBoard> self, P<EnqMsg> msg) {
         if (item->count >= 1) {
             P<u32> member = &item->members[0];
             do {
-                if (call_this(0x0040e0d0, *member) == 0x1871) {
+                if (Obj_ValueIfSet(*member) == 0x1871) {
                     P<u32> obj = *member;
                     u32 v = obj[0x15];
                     call_virtual(obj, 0x3c, 0x1870u, 0xffffffffu);
@@ -3937,7 +3927,7 @@ static void Queue_Add_c5(P<EnqBoard> self, P<EnqMsg> msg) {
         if (item->count >= 1) {
             P<u32> member = &item->members[0];
             do {
-                if (call_this(0x0040e0d0, *member) == 0x1870) {
+                if (Obj_ValueIfSet(*member) == 0x1870) {
                     P<u32> obj = *member;
                     u32 v = obj[0x15];
                     call_virtual(obj, 0x3c, 0x1871u, 0xffffffffu);
@@ -3979,11 +3969,11 @@ static inline u32 Board_SlotAt(P<PlaceBoard> self, s32 i) {
 // kind-1 item is deleted. Otherwise it is linked at the head of the list at +7E0h, unless
 // 0043e690 says no (mode 1 only) or, in mode 1, 0043ee80, or, in mode 2, 0043eec0 refuse
 // it or its slot is unused (then it is deleted). Always true.
-static bool Board_Place(P<PlaceBoard> self, s32 a, s32 b, P<PlaceItem> item) {
-    call_this(0x0044e800, 0x004a98b0u, item);
-    call_this(0x004408b0, self, item);
+bool Board_Place(P<PlaceBoard> self, s32 a, s32 b, P<PlaceItem> item) {
+    Obj_FreeAttachments(0x004a98b0u, item);
+    Group_Sync(self, item);
     if (item->kind != 1) {
-        if (call_this<bool>(0x0043e690, self, item) && self->mode == 1) {
+        if (Railway_Unload(self, item) && self->mode == 1) {
             item->next = self->head;
             self->head = item.a;
             return true;
@@ -3995,7 +3985,7 @@ static bool Board_Place(P<PlaceBoard> self, s32 a, s32 b, P<PlaceItem> item) {
         }
         switch (self->mode) {
         case 1:
-            if (!call_this<bool>(0x0043ee80, self, item)) {
+            if (!Queue_PostKind0E(self, item)) {
                 item->next = self->head;
                 self->head = item.a;
             }
@@ -4003,7 +3993,7 @@ static bool Board_Place(P<PlaceBoard> self, s32 a, s32 b, P<PlaceItem> item) {
         case 2: {
             u32 slot = Board_SlotAt(self, item->slot);
             if (*P<u32>(slot) != 0) {
-                if (!call_this<bool>(0x0043eec0, self, a, b, item)) {
+                if (!Queue_PostMove(self, a, b, item)) {
                     item->next = self->head;
                     self->head = item.a;
                 }
@@ -4063,7 +4053,7 @@ struct Railway {
 // mode is 1.
 // The new train's fields go through a raw pointer local (`made.n()`): the compiler then schedules the
 // cargo loop's `lea eax,[esp+28h]` right after the 0044d6c0 call, as the original.
-static bool Railway_Unload(P<Railway> self, P<Consist> train) {
+bool Railway_Unload(P<Railway> self, P<Consist> train) {
     s32 i;
     StackBuf found(16);
     P<u32> load = P<u32>(found.a);
@@ -4071,12 +4061,12 @@ static bool Railway_Unload(P<Railway> self, P<Consist> train) {
     bool moved = false;
     mem_set(found.a, 0, 16);
     for (i = 1; i <= train->count; i++) {
-        u32 car = call_this(0x0040d750, train->cars[i]);
+        u32 car = Obj_SubObjectIfSet(train->cars[i]);
         load[i] = car;
         if (car != 0) {
             if (*P<u8>(car + 0x24) != 0) {
-                call_this(0x0040d770, train->cars[i], 0u);
-                load[i] = call_this(0x0043e900, self, car);
+                Holder_StoreRecord(train->cars[i], 0u);
+                load[i] = Railway_MakeCargo(self, car);
                 if (load[i] != 0) moved = true;
             } else {
                 stayed = true;
@@ -4085,13 +4075,13 @@ static bool Railway_Unload(P<Railway> self, P<Consist> train) {
         }
     }
     if (moved) {
-        P<Consist> made = new_object(0x94, 0x0044be50, (s32)rt_call(0x00466150) % 3 * 2 + 0x1804, 1u, (u8)1, (u8)0);
+        P<Consist> made = new_object(0x94, Train_Construct, (s32)(crt_rand()) % 3 * 2 + 0x1804, 1u, (u8)1, (u8)0);
         Consist* m = made.n();
         s32 num = ++((P<Railway>)G<u32>(0x004fd3ac))->numbers;
         u32 engine = m->cars[0];
         m->number = (u16)num;
         call_virtual(engine, 0x34, 0x0047e1c0u);
-        call_this(0x0044d6c0, made, (s16)train->x58);
+        Group_Select(made, (s16)train->x58);
         m->x74 = 0;
         m->x76 = 0;
         m->x7e = 0;
@@ -4105,18 +4095,18 @@ static bool Railway_Unload(P<Railway> self, P<Consist> train) {
                 u32 cargo = load[k];
                 str_copy(cargo + 0x10, G<u32>(0x004aa4a8) + 6);
                 *P<u16>(cargo + 0x3a) = 0;
-                call_this(0x0044c220, made, 0x1871u, 4u, (u8)1);
-                call_this(0x0040d770, m->cars[++n], cargo);
+                Host450_AddChild(made, 0x1871u, 4u, (u8)1);
+                Holder_StoreRecord(m->cars[++n], cargo);
                 if (cargo != 0) call_virtual(cargo, 0, 1u);
                 load[k] = 0;
             }
         }
         m->x60 = 2;
-        call_this(0x0044d740, made, 0u);
+        Group_SetMode(made, 0u);
         m->next = (u32)self->trains;
         self->trains = made;
     }
-    call_this(0x004408b0, self, train);
+    Group_Sync(self, train);
     if (!stayed && self->mode == 1) return true;
     return false;
 }
@@ -4129,7 +4119,7 @@ DECOMP_THISCALL(0x0043e690, Railway_Unload);
 // from the second line with "//" for "/", "/n" for a line break and "/?" for the player name. Tries up
 // to 20 times until the text fits; then 00442bf0(1, -1). Returns the object, 0 on a file error.
 // CreateFileA is read into a local once per turn: as a cached import it lost EBX to CloseHandle.
-static u32 Railway_MakeCargo(P<u8> self, u32 car) {
+u32 Railway_MakeCargo(P<u8> self, u32 car) {
     StackVar<u32> got;
     s32 tries;
     u32 obj = 0;
@@ -4148,7 +4138,7 @@ static u32 Railway_MakeCargo(P<u8> self, u32 car) {
     *P<u32>(got.a) = 0;
     done = 0;
     tries = 0;
-    call_this(0x00443260, G<u32>(0x004fd3b0));
+    Easter_LoadNames(G<u32>(0x004fd3b0));
     for (; !done; tries++) {
         if (tries >= 20) break;
         found = 0;
@@ -4157,23 +4147,23 @@ static u32 Railway_MakeCargo(P<u8> self, u32 car) {
             u32 base = G<u32>(0x004fd3b0);
             if (str_cmp(car + 0x10, base + 0xb13 + i * 13) == 0) {
                 found = 1;
-                rt_call(0x00467ea0, i + 1, num.a, 10u);
+                crt_itoa(i + 1, num.a, 10u);
             }
             if (found) break;
         }
-        call_this(0x00445620, G<u32>(0x004fd3b0), num.a, 1u, path1.a);
-        call_this(0x00445620, G<u32>(0x004fd3b0), num.a, 0u, path2.a);
+        PostBag_MailName(G<u32>(0x004fd3b0), num.a, 1u, path1.a);
+        PostBag_MailName(G<u32>(0x004fd3b0), num.a, 0u, path2.a);
         u32 open = G<u32>(0x004770b4);
         u32 h = call_stdcall(open, path1.a, 0x80000000u, 1u, 0u, 3u, 0x8000000u, 0u);
         if (h == 0xffffffff) return 0;
-        if (call_import(0x004770bc, h, buf.a, 0x8000u, got.a, 0u) == 0) {
-            call_import(0x004770a0, h);
+        if ((u32)ReadFile(h, buf.a, 0x8000u, got.a, 0u) == 0) {
+            CloseHandle(h);
             return 0;
         }
-        call_import(0x004770a0, h);
+        CloseHandle(h);
         *P<u8>(buf.a + 2) = 0;
-        s32 lines = (s32)rt_call(0x00466390, buf.a);
-        s32 line = (s32)rt_call(0x00466150) / (0x7fff / lines);
+        s32 lines = (s32)(crt_atoi(buf.a));
+        s32 line = (s32)(crt_rand()) / (0x7fff / lines);
         u32 k;
         size = *P<u32>(got.a);
         for (k = 4; k < size && line != 0; k++)
@@ -4183,14 +4173,14 @@ static u32 Railway_MakeCargo(P<u8> self, u32 car) {
         str_copy(first.a, buf.a + k);
         h = call_stdcall(open, path2.a, 0x80000000u, 1u, 0u, 3u, 0x8000000u, 0u);
         if (h == 0xffffffff) return 0;
-        if (call_import(0x004770bc, h, buf.a, 0x8000u, got.a, 0u) == 0) {
-            call_import(0x004770a0, h);
+        if ((u32)ReadFile(h, buf.a, 0x8000u, got.a, 0u) == 0) {
+            CloseHandle(h);
             return 0;
         }
-        call_import(0x004770a0, h);
+        CloseHandle(h);
         *P<u8>(buf.a + 2) = 0;
-        lines = (s32)rt_call(0x00466390, buf.a);
-        line = (s32)rt_call(0x00466150) / (0x7fff / lines);
+        lines = (s32)(crt_atoi(buf.a));
+        line = (s32)(crt_rand()) / (0x7fff / lines);
         size = *P<u32>(got.a);
         for (k = 4; k < size && line != 0; k++)
             if (*P<u8>(buf.a + k) == '\n') line--;
@@ -4202,7 +4192,7 @@ static u32 Railway_MakeCargo(P<u8> self, u32 car) {
         *P<u8>(path1.a + cut) = 0;
         str_cat(path1.a, first.a);
         str_cat(path1.a, 0x0047eb4cu);
-        obj = call_this(0x00444c70, G<u32>(0x004fd3b0), path1.a);
+        obj = Record39c_Open(G<u32>(0x004fd3b0), path1.a);
         if (obj == 0) return 0;
         str_copy(obj + 0x25, car + 0x10);
         *P<u8>(text.a + 0) = 0;
@@ -4254,15 +4244,15 @@ static u32 Railway_MakeCargo(P<u8> self, u32 car) {
             str_copy(obj + 0x43, text.a);
         }
     }
-    call_this(0x00442bf0, obj, 1u, -1);
+    Obj_SetMode_442bf0(obj, 1u, -1);
     return obj;
 }
 DECOMP_THISCALL(0x0043e900, Railway_MakeCargo);
 
 // 0043ee80: posts a kind 0Eh message about the object and sets its flag at +88h;
 // returns true.
-static bool Queue_PostKind0E(P<u8> obj) {
-    P<u32> m = rt_call(0x00465ce0, 0x1cu);
+bool Queue_PostKind0E(u32 self, P<u8> obj) {
+    P<u32> m = crt_new(0x1cu);
     if (m != 0) {
         m[2] = 0;
         m[6] = 0;
@@ -4272,31 +4262,31 @@ static bool Queue_PostKind0E(P<u8> obj) {
     m[0] = 0x0e;
     m[2] = obj;
     obj[0x88] = 1;
-    call_this(0x004393d0, G<u32>(0x004fd3a4), m);
+    Queue_Add(G<u32>(0x004fd3a4), m);
     return true;
 }
-DECOMP_STDCALL(0x0043ee80, Queue_PostKind0E);
+DECOMP_THISCALL(0x0043ee80, Queue_PostKind0E);
 
 // 0043eec0: picks a direction from a and b (0 when b is 0, 10Eh when a is 0, else 5Ah
 // or B4h by comparing them); when 0043de30 doesn't allow it, tries 0, 10Eh and 5Ah in
 // turn. Posts a kind 10h message for `obj` with the direction (also stored at +74h, flag
 // at +88h) and returns true, or returns false when none is allowed.
-static bool Queue_PostMove(s32 a, s32 b, P<u8> obj) {
+bool Queue_PostMove(u32 self, s32 a, s32 b, P<u8> obj) {
     s32 dir;
     if (b == 0) dir = 0;
     else if (a == 0) dir = 0x10e;
     else dir = ((a <= b) - 1 & 0xffffffa6) + 0xb4;
-    if (!call_this<bool>(0x0043de30, G<u32>(0x004fd3ac), dir, 0xffffffffu)) {
+    if (!Grid_CanMove(G<u32>(0x004fd3ac), dir, 0xffffffffu)) {
         dir = 0;
-        if (!call_this<bool>(0x0043de30, G<u32>(0x004fd3ac), dir, 0xffffffffu)) {
+        if (!Grid_CanMove(G<u32>(0x004fd3ac), dir, 0xffffffffu)) {
             dir = 0x10e;
-            if (!call_this<bool>(0x0043de30, G<u32>(0x004fd3ac), dir, 0xffffffffu)) {
+            if (!Grid_CanMove(G<u32>(0x004fd3ac), dir, 0xffffffffu)) {
                 dir = 0x5a;
-                if (!call_this<bool>(0x0043de30, G<u32>(0x004fd3ac), dir, 0xffffffffu)) return false;
+                if (!Grid_CanMove(G<u32>(0x004fd3ac), dir, 0xffffffffu)) return false;
             }
         }
     }
-    P<u32> m = rt_call(0x00465ce0, 0x1cu);
+    P<u32> m = crt_new(0x1cu);
     if (m != 0) {
         m[2] = 0;
         m[6] = 0;
@@ -4308,10 +4298,10 @@ static bool Queue_PostMove(s32 a, s32 b, P<u8> obj) {
     m[4] = dir;
     *P<s16>(obj + 0x74) = (s16)dir;
     obj[0x88] = 1;
-    call_this(0x004393d0, G<u32>(0x004fd3a4), m);
+    Queue_Add(G<u32>(0x004fd3a4), m);
     return true;
 }
-DECOMP_STDCALL(0x0043eec0, Queue_PostMove);
+DECOMP_THISCALL(0x0043eec0, Queue_PostMove);
 
 struct BoardScreen {
     u8 pad0[0x7c8];
@@ -4320,10 +4310,10 @@ struct BoardScreen {
 
 // 0043efa0: clears the byte at 7C8h, resets the board with keep = 0 (0043d130), and posts a
 // message of kind 5 (28 bytes, fields +8 and +18h cleared) to the object at 4FD3A4.
-static void Board_ResetAndPost(P<BoardScreen> self) {
+void Board_ResetAndPost(P<BoardScreen> self) {
     self->flag7c8 = 0;
-    call_this(0x0043d130, self, (u8)0);
-    P<u32> msg = rt_call(0x00465ce0, 0x1cu);
+    Board_Reset(self, (u8)0);
+    P<u32> msg = crt_new(0x1cu);
     if (msg != 0) {
         msg[2] = 0;
         msg[6] = 0;
@@ -4331,13 +4321,13 @@ static void Board_ResetAndPost(P<BoardScreen> self) {
         msg = 0u;
     }
     msg[0] = 5;
-    call_this(0x004393d0, G<u32>(0x004fd3a4), msg);
+    Queue_Add(G<u32>(0x004fd3a4), msg);
 }
 DECOMP_THISCALL(0x0043efa0, Board_ResetAndPost);
 
 // 0043f000: queues a new 1Ch-byte message of kind 3 (value 0) on the queue at 004fd3a4.
-static void Queue_PostKind3() {
-    P<u32> m = rt_call(0x00465ce0, 0x1cu);
+void Queue_PostKind3(u32 self) {
+    P<u32> m = crt_new(0x1cu);
     if (m != 0) {
         m[2] = 0;
         m[6] = 0;
@@ -4346,14 +4336,14 @@ static void Queue_PostKind3() {
     }
     m[0] = 3;
     m[2] = 0;
-    call_this(0x004393d0, G<u32>(0x004fd3a4), m);
+    Queue_Add(G<u32>(0x004fd3a4), m);
 }
-DECOMP_CDECL(0x0043f000, Queue_PostKind3);
+DECOMP_THISCALL(0x0043f000, Queue_PostKind3);
 
 // 0043f030: queues a new 1Ch-byte message of kind 1 carrying the byte at +8 of
 // the object in 004fd3a8, on the queue at 004fd3a4.
-static void Queue_PostKind1() {
-    P<u32> m = rt_call(0x00465ce0, 0x1cu);
+void Queue_PostKind1(u32 self) {
+    P<u32> m = crt_new(0x1cu);
     if (m != 0) {
         m[2] = 0;
         m[6] = 0;
@@ -4362,14 +4352,14 @@ static void Queue_PostKind1() {
     }
     m[0] = 1;
     m[2] = *P<u8>(G<u32>(0x004fd3a8) + 8);
-    call_this(0x004393d0, G<u32>(0x004fd3a4), m);
+    Queue_Add(G<u32>(0x004fd3a4), m);
 }
-DECOMP_CDECL(0x0043f030, Queue_PostKind1);
+DECOMP_THISCALL(0x0043f030, Queue_PostKind1);
 
 // 0043f070: posts a kind 0 message: +8 is 1 when the byte at +8 of the object in
 // 004fd3a8 is set, else 0; +10h is the value at +8 of the argument object.
-static void Queue_PostKind0(P<u8> src) {
-    P<u32> m = rt_call(0x00465ce0, 0x1cu);
+void Queue_PostKind0(P<u8> src) {
+    P<u32> m = crt_new(0x1cu);
     if (m != 0) {
         m[2] = 0;
         m[6] = 0;
@@ -4380,7 +4370,7 @@ static void Queue_PostKind0(P<u8> src) {
     if (*P<u8>(G<u32>(0x004fd3a8) + 8) != 0) m[2] = 1;
     else m[2] = 0;
     m[4] = *P<u32>(src + 8);
-    call_this(0x004393d0, G<u32>(0x004fd3a4), m);
+    Queue_Add(G<u32>(0x004fd3a4), m);
 }
 DECOMP_THISCALL(0x0043f070, Queue_PostKind0);
 
@@ -4390,23 +4380,23 @@ DECOMP_THISCALL(0x0043f070, Queue_PostKind0);
 // frees it (00465cd0), then runs 0043e010 when +7E0h is set and sends the piece
 // list (0043ded0). (If the queue empties between the check and the lock, the
 // original handles the previous message again; kept as is.)
-static void Net_Step(P<u8> self) {
+void Net_Step(P<u8> self) {
     u32 msg = 0;
     *P<u32>(self + 0x7ec) += 1;
     while (G<u32>(0x004fd3a0)) {
-        call_this(0x00449410, G<u32>(0x004fd394));
+        Lock_Enter_449410(G<u32>(0x004fd394));
         if (G<u32>(0x004fd3a0)) {
             msg = G<u32>(0x004fd3a0);
             G<u32>(0x004fd3a0) = *P<u32>(msg + 0x18);
         }
-        call_this(0x00449420, G<u32>(0x004fd394));
+        Lock_Leave_449420(G<u32>(0x004fd394));
         if (msg) {
-            call_this(0x0043f2b0, self, msg);
-            rt_call(0x00465cd0, msg);
+            NetGame_OnMessage(self, msg);
+            crt_delete(msg);
         }
     }
-    if (*P<u32>(self + 0x7e0)) call_this(0x0043e010, self);
-    call_this(0x0043ded0, self);
+    if (*P<u32>(self + 0x7e0)) Queue_Tick(self);
+    Net_SendPieceList(self);
 }
 DECOMP_THISCALL(0x0043f0c0, Net_Step);
 
@@ -4428,7 +4418,7 @@ static inline void Release_FreeItem(P<ReleasedItem> item) {
     if (item->data != 0) {
         switch (item->kind) {
         case 0x15: case 0x17:
-            call_import(0x004770e4, call_import(0x004770e8), 0u, item->data);
+            HeapFree((u32)GetProcessHeap(), 0u, item->data);
             item->data = 0;
             break;
         case 0xf: case 0x11: {
@@ -4445,31 +4435,31 @@ static inline void Release_FreeItem(P<ReleasedItem> item) {
                 done = link;
                 link = done->next;
                 if (done->buffer != 0) {
-                    rt_call(0x00465cd0, done->buffer);
+                    crt_delete(done->buffer);
                     done->buffer = 0;
                 }
-                rt_call(0x00465cd0, done);
+                crt_delete(done);
             }
             item->data = 0;
             break;
         default:
-            rt_call(0x00465cd0, item->data);
+            crt_delete(item->data);
             item->data = 0;
             break;
         }
     }
-    rt_call(0x00465cd0, item);
+    crt_delete(item);
 }
 // 0043f140: releases a queued item. In mode 10 it frees the item's data (+8) by its kind (+0): kind 2
 // a chain (next at +0, buffer at +8), kinds 0Fh and 11h an object (slot 0 with 1), 15h and 17h a
 // heap block (HeapFree), others plain memory; then clears +8 and frees the item. Otherwise it
 // appends the item to the list 004FD3A0 (next at +18h) under the lock 004FD394 (00449410 / 00449420).
-static void Queue_Release(u32 self, P<ReleasedItem> item) {
+void Queue_Release(u32 self, P<ReleasedItem> item) {
     if (ReleaseModeIs(10)) {
         Release_FreeItem(item);
     } else {
         item->next = (P<ReleasedItem>)0u;
-        call_this(0x00449410, G<u32>(0x004fd394));
+        Lock_Enter_449410(G<u32>(0x004fd394));
         P<ReleasedItem> last = G<u32>(0x004fd3a0);
         if (last != 0) {
             while (last->next != 0) last = last->next;
@@ -4477,7 +4467,7 @@ static void Queue_Release(u32 self, P<ReleasedItem> item) {
         } else {
             G<u32>(0x004fd3a0) = item;
         }
-        call_this(0x00449420, G<u32>(0x004fd394));
+        Lock_Leave_449420(G<u32>(0x004fd394));
     }
 }
 DECOMP_THISCALL(0x0043f140, Queue_Release);
@@ -4546,9 +4536,6 @@ struct OnMsgBytePair { u16 lo; u16 hi; };
 // 0043fe30's last parameter: two 16-bit values passed as one 4-byte struct (its name as in an earlier source file)
 struct Pos16 {
     s16 x, y;
-#ifdef __clang__
-    operator u32() const { return (u16)x | (u32)(u16)y << 16; }
-#endif
 };
 #pragma pack()
 
@@ -4558,12 +4545,12 @@ struct Pos16 {
 // 0043f2b0: handles one network message (thiscall, the message): frees or passes on lists and
 // packets, records joins, player data (+518h, 4Ch each) and train holds, and redraws the network
 // dialog (+220h of the object at 4FD378h) when it is visible.
-static void NetGame_OnMessage(P<OnMsgGame> self, P<OnMsgMessage> msg) {
+void NetGame_OnMessage(P<OnMsgGame> self, P<OnMsgMessage> msg) {
     s32 player;
     switch (msg->type) {
     case 9:
-        if (*P<u8>(G<u32>(0x004fd3a8) + 8) == 0) call_this(0x0043fc50, self, msg);
-        rt_call(0x00465cd0, msg->data);
+        if (*P<u8>(G<u32>(0x004fd3a8) + 8) == 0) Board_TakeUpdate(self, msg);
+        crt_delete(msg->data);
         return;
     case 4:
         if (*P<u8>(G<u32>(0x004fd3a8) + 8) != 0) {
@@ -4571,18 +4558,18 @@ static void NetGame_OnMessage(P<OnMsgGame> self, P<OnMsgMessage> msg) {
             P<OnMsgBytePair> half = pair.a;
             half->lo = msg->c;
             half->hi = msg->d;
-            call_this(0x0043fe30, self, msg->a, msg->b, msg->data, *P<Pos16>(pair.a));
+            Players_Set(self, msg->a, msg->b, msg->data, *P<Pos16>(pair.a));
         }
-        rt_call(0x00465cd0, msg->data);
-        if (call_import(0x00477388, *P<u32>(*P<u32>(G<u32>(0x004fd378) + 0x220) + 8)) != 0) {
-            call_this(0x00409970, *P<u32>(G<u32>(0x004fd378) + 0x220));
-            call_this(0x00426b90, *P<u32>(G<u32>(0x004fd378) + 0x220), *P<u32>(*P<u32>(G<u32>(0x004fd378) + 0x220) + 8), 0u, 0u, 0u);
+        crt_delete(msg->data);
+        if ((u32)IsWindowVisible(*P<u32>(*P<u32>(G<u32>(0x004fd378) + 0x220) + 8)) != 0) {
+            Fwd_00409980(*P<u32>(G<u32>(0x004fd378) + 0x220));
+            DragWin_Redraw(*P<u32>(G<u32>(0x004fd378) + 0x220), *P<u32>(*P<u32>(G<u32>(0x004fd378) + 0x220) + 8), 0u, 0u, 0u);
             return;
         }
         break;
     case 2:
         if (self->role == 0) {
-            call_this(0x0040a3d0, *P<u32>(G<u32>(0x004fd378) + 0x220), msg->data);
+            Screen_SetList(*P<u32>(G<u32>(0x004fd378) + 0x220), msg->data);
             return;
         }
         {
@@ -4591,42 +4578,42 @@ static void NetGame_OnMessage(P<OnMsgGame> self, P<OnMsgMessage> msg) {
                 P<OnMsgNode> cur = node;
                 node = node->next;
                 if (cur->data != 0) {
-                    rt_call(0x00465cd0, cur->data);
+                    crt_delete(cur->data);
                     cur->data = 0;
                 }
-                rt_call(0x00465cd0, cur);
+                crt_delete(cur);
             }
         }
         msg->data = 0;
         return;
     case 11:
-        call_this(0x0043f940, self, msg->a);
-        if (call_import(0x00477388, *P<u32>(*P<u32>(G<u32>(0x004fd378) + 0x220) + 8)) != 0) {
-            call_this(0x00409970, *P<u32>(G<u32>(0x004fd378) + 0x220));
-            call_this(0x00426b90, *P<u32>(G<u32>(0x004fd378) + 0x220), *P<u32>(*P<u32>(G<u32>(0x004fd378) + 0x220) + 8), 0u, 0u, 0u);
+        Net_RemovePlayer(self, msg->a);
+        if ((u32)IsWindowVisible(*P<u32>(*P<u32>(G<u32>(0x004fd378) + 0x220) + 8)) != 0) {
+            Fwd_00409980(*P<u32>(G<u32>(0x004fd378) + 0x220));
+            DragWin_Redraw(*P<u32>(G<u32>(0x004fd378) + 0x220), *P<u32>(*P<u32>(G<u32>(0x004fd378) + 0x220) + 8), 0u, 0u, 0u);
             return;
         }
         break;
     case 12:
-        call_this(0x0043f880, self);
+        Obj_ClearSlotsAndUpdate(self);
         return;
     case 5:
-        call_this(0x0043efa0, self);
+        Board_ResetAndPost(self);
         self->x7d8 = 0;
         self->player = 0;
         switch (self->role) {
         case 0:
             if (*P<u8>(*P<u32>(G<u32>(0x004fd378) + 0x220) + 0xe8) != 0) {
-                call_this(0x0040a350, *P<u32>(G<u32>(0x004fd378) + 0x220));
+                Obj_Restart(*P<u32>(G<u32>(0x004fd378) + 0x220));
                 return;
             }
             break;
         case 2: {
             StackBuf text(0x100);
-            call_import(0x0047725c, 0x30u);
-            call_this(0x00447330, 0x004855e8u, 0x7eu, text.a, 0x100u);
-            call_import(0x00477334, *P<u32>(G<u32>(0x004aa4a0) + 8), text.a, 0x0047e1c0u, 0u);
-            call_this(0x00406e80, G<u32>(0x004aa4a0));
+            MessageBeep(0x30u);
+            Obj_LoadString(0x004855e8u, 0x7eu, text.a, 0x100u);
+            MessageBoxA(*P<u32>(G<u32>(0x004aa4a0) + 8), text.a, 0x0047e1c0u, 0u);
+            Game_ShutdownStep(G<u32>(0x004aa4a0));
             return;
         }
         }
@@ -4641,20 +4628,20 @@ static void NetGame_OnMessage(P<OnMsgGame> self, P<OnMsgMessage> msg) {
             str_copy(P<u8>(&self->players[0].name[0]), G<u32>(0x004aa4a8) + 6);
         }
         if (self->role == 0 && *P<u8>(*P<u32>(G<u32>(0x004fd378) + 0x220) + 0xe8) != 0) {
-            call_this(0x0040a300, *P<u32>(G<u32>(0x004fd378) + 0x220));
+            Obj_Refresh(*P<u32>(G<u32>(0x004fd378) + 0x220));
             return;
         }
         break;
     case 15:
-        call_this(0x0043e2e0, self, msg);
+        EntryBoard_Append(self, msg);
         return;
     case 17:
-        call_this(0x0043e370, self, msg);
+        Queue_Add_c5(self, msg);
         return;
     case 18:
     case 21:
     case 23:
-        call_this(0x00440150, self, msg);
+        BoardWin_OnMessage(self, msg);
         return;
     case 19:
         if (msg->b >= 0) {
@@ -4675,8 +4662,8 @@ static void NetGame_OnMessage(P<OnMsgGame> self, P<OnMsgMessage> msg) {
         u32 size = packet->size;
         if (msg->b >= 0) {
             P<OnMsgPlayer> player = &self->players[msg->b];
-            if (player->data != 0) rt_call(0x00465cd0, player->data);
-            u32 copy = rt_call(0x00465ce0, size);
+            if (player->data != 0) crt_delete(player->data);
+            u32 copy = crt_new(size);
             player->size = size;
             player->data = copy;
             mem_copy(copy, P<u8>(&packet->bytes[0]), size);
@@ -4688,11 +4675,11 @@ static void NetGame_OnMessage(P<OnMsgGame> self, P<OnMsgMessage> msg) {
             if (player == 0) { }  // STAND-IN: a second use keeps the pointer (`lea ebx,[..]; mov [ebx+4],1`)
             player->updated = 1;
         }
-        call_import(0x004770e4, call_import(0x004770e8), 0u, msg->data);
+        HeapFree((u32)GetProcessHeap(), 0u, msg->data);
         return;
     }
     case 27:
-        call_this(0x0043d350, self, 0u);
+        Picture_Send(self, 0u);
         return;
     case 24: {
         P<OnMsgTrain> train = self->trains;
@@ -4710,10 +4697,10 @@ static void NetGame_OnMessage(P<OnMsgGame> self, P<OnMsgMessage> msg) {
         break;
     }
     case 26:
-        call_this(0x0043fb50, self, msg);
+        Obj_RemovePlayer(self, msg);
         return;
     case 28:
-        call_this(0x00440820, self, 2u);
+        Obj_SetMode(self, 2u);
         break;
     }
 }
@@ -4723,8 +4710,8 @@ DECOMP_THISCALL(0x0043f2b0, NetGame_OnMessage);
 // of the chains at +7DCh and +7E0h (chained through +70h, virtual destructor with
 // flag 1), frees the lists and buffers of the nine 4Ch-byte slots from +518h, then runs
 // 0043d130 (0), sets state 0 (0043d2b0) and runs 0043efa0 again.
-static void Obj_Reset(P<u8> self) {
-    call_this(0x0043efa0, self);
+void Obj_Reset_43f7b0(P<u8> self) {
+    Board_ResetAndPost(self);
     P<u32> e = *P<u32>(self + 0x7dc);
     *P<u32>(self + 0x7d8) = 0;
     *P<u32>(self + 0x7d4) = 0;
@@ -4745,21 +4732,21 @@ static void Obj_Reset(P<u8> self) {
         P<u32> node = p[-3];
         while (node != 0) {
             p[-3] = node[4];
-            rt_call(0x00465cd0, node);
+            crt_delete(node);
             node = p[-3];
         }
         if (p[0] != 0) {
-            rt_call(0x00465cd0, p[0]);
+            crt_delete(p[0]);
             p[0] = 0;
         }
         p += 0x13;
         n--;
     } while (n != 0);
-    call_this(0x0043d130, self, (u8)0);
-    call_this(0x0043d2b0, self, 0u);
-    call_this(0x0043efa0, self);
+    Board_Reset(self, (u8)0);
+    Obj_SetState(self, 0u);
+    Board_ResetAndPost(self);
 }
-DECOMP_THISCALL(0x0043f7b0, Obj_Reset);
+DECOMP_THISCALL(0x0043f7b0, Obj_Reset_43f7b0);
 
 struct ClearSlot4c {  // 4Ch bytes
     s32 value;
@@ -4796,7 +4783,7 @@ static inline P<MainWinHolder> MainHolder() { return G<P<struct MainWinHolder> >
 // that value, then acts by the state at +7C4h: state 0 runs 0040A260 on the main window (+220h of the
 // object at 4FD378) when its flag +E8h is set; state 2 marks the object at 4FD3A8, runs 00440070 and,
 // when the main window is visible, redraws it (00409970, 00426B90); other states run 0043EFA0.
-static void Obj_ClearSlotsAndUpdate(P<SlotClearer> self) {
+void Obj_ClearSlotsAndUpdate(P<SlotClearer> self) {
     for (u32 i = 0; i < 9; i++) {
         if (self->sl[i].value == self->value) {
             self->sl[i].used = 0;
@@ -4807,19 +4794,19 @@ static void Obj_ClearSlotsAndUpdate(P<SlotClearer> self) {
     self->value = 0;
     switch (state) {
     case 0:
-        if (MainWin()->flag != 0) call_this(0x0040a260, MainWin());
+        if (MainWin()->flag != 0) Screen_Refresh(MainWin());
         return;
     case 2:
         G<P<struct Flag8Obj> >(0x004fd3a8)->flag = 1;
-        call_this(0x00440070, self);
-        if (call_import(0x00477388, MainHolder()->window->hwnd) != 0) {
-            call_this(0x00409970, MainWin());
+        SlotsGame_PostPlayers(self);
+        if ((u32)IsWindowVisible(MainHolder()->window->hwnd) != 0) {
+            Fwd_00409980(MainWin());
             P<MainWinE8> w = MainWin();
-            call_this(0x00426b90, w, w->hwnd, 0u, 0u, 0u);
+            DragWin_Redraw(w, w->hwnd, 0u, 0u, 0u);
         }
         return;
     default:
-        call_this(0x0043efa0, self);
+        Board_ResetAndPost(self);
     }
 }
 DECOMP_THISCALL(0x0043f880, Obj_ClearSlotsAndUpdate);
@@ -4839,10 +4826,10 @@ static inline s32 Net_FindSlot(P<u8> self, u32 who) {
     }
     return -1;
 }
-static void Net_RemovePlayer(P<u8> self, u32 who) {
+void Net_RemovePlayer(P<u8> self, u32 who) {
     s32 slot = Net_FindSlot(self, who);
     if (slot < 0) return;
-    call_this(0x0044da50, 0x004a98b0u, slot);
+    Group_ReleaseKind(0x004a98b0u, slot);
     P<u8> train = *P<u32>(self + 0x7e0);
     P<u8> before = 0u;
     while (train != 0) {
@@ -4851,7 +4838,7 @@ static void Net_RemovePlayer(P<u8> self, u32 who) {
             else *P<u32>(self + 0x7e0) = *P<u32>(train + 0x70);
             *P<u32>(train + 0x70) = 0;
             if (train != 0) call_virtual(train, 0x00, 1u);
-            call_import(0x00477090, 0x0047eb54u);
+            OutputDebugStringA(0x0047eb54u);
             train = *P<u32>(self + 0x7e0);
             before = 0u;
         } else {
@@ -4869,7 +4856,7 @@ static void Net_RemovePlayer(P<u8> self, u32 who) {
                 if ((u32)msg[0xc] == slot) {
                     if (prev != 0) *P<u32>(prev + 0x10) = *P<u32>(msg + 0x10);
                     else *head = *P<u32>(msg + 0x10);
-                    rt_call(0x00465cd0, msg);
+                    crt_delete(msg);
                     msg = *head;
                 } else {
                     prev = msg;
@@ -4888,26 +4875,26 @@ static void Net_RemovePlayer(P<u8> self, u32 who) {
             s[0x51c] = 0;
             P<u8> buf = *P<u32>(s + 0x55c);
             if (buf != 0) {
-                rt_call(0x00465cd0, buf);
+                crt_delete(buf);
                 *P<u32>(s + 0x55c) = 0;
                 *P<u32>(s + 0x554) = 0;
                 *P<u16>(self + (i + 0x12) * 0x4c) = 0;
                 *P<u16>(s + 0x55a) = 0;
                 *P<u32>(s + 0x560) = 0;
             }
-            call_this(0x0043d6c0, self, (u32)i);
+            Slot_Reload(self, (u32)i);
             P<u8> m = *P<u32>(s + 0x550);
             while (m != 0) {
                 *P<u32>(s + 0x550) = *P<u32>(m + 0x10);
-                rt_call(0x00465cd0, m);
+                crt_delete(m);
                 m = *P<u32>(s + 0x550);
             }
             break;
         }
     }
-    if (call_import<bool>(0x00477388, *P<u32>(*P<u32>(G<u32>(0x004fd378) + 0x220) + 8))) {
-        call_this(0x00409970, *P<u32>(G<u32>(0x004fd378) + 0x220));
-        call_this(0x00426b90, *P<u32>(G<u32>(0x004fd378) + 0x220), *P<u32>(*P<u32>(G<u32>(0x004fd378) + 0x220) + 8), 0u, 0u, 0u);
+    if ((bool)IsWindowVisible(*P<u32>(*P<u32>(G<u32>(0x004fd378) + 0x220) + 8))) {
+        Fwd_00409980(*P<u32>(G<u32>(0x004fd378) + 0x220));
+        DragWin_Redraw(*P<u32>(G<u32>(0x004fd378) + 0x220), *P<u32>(*P<u32>(G<u32>(0x004fd378) + 0x220) + 8), 0u, 0u, 0u);
     }
 }
 DECOMP_THISCALL(0x0043f940, Net_RemovePlayer);
@@ -4917,9 +4904,9 @@ DECOMP_THISCALL(0x0043f940, Net_RemovePlayer);
 // reports every record of the current slot's list (+550h from the 4Ch-byte slots, next
 // at +10h) belonging to that player through 00440410 (the list is re-read after each),
 // then redraws the main window when it is visible.
-static void Obj_RemovePlayer(P<u8> self, P<u32> msg) {
+void Obj_RemovePlayer(P<u8> self, P<u32> msg) {
     u32 who = msg[2];
-    call_this(0x0044da50, 0x004a98b0u, who);
+    Group_ReleaseKind(0x004a98b0u, who);
     P<u32> prev = 0u;
     for (P<u32> e = *P<u32>(self + 0x7e0); e != 0; e = e[0x1c]) {
         if ((s32)who < 0) break;
@@ -4935,15 +4922,15 @@ static void Obj_RemovePlayer(P<u8> self, P<u32> msg) {
     P<u32> r = *P<u32>(self + *P<s32>(self + 0x7d0) * 0x4c + 0x550);
     while (r != 0) {
         if (*P<u8>((u32)r + 12) == who) {
-            call_this(0x00440410, self, r[0], (u8)*P<u8>((u32)r + 12), (u8)*P<u8>((u32)r + 13));
+            Obj_ReportAndContinue(self, r[0], (u8)*P<u8>((u32)r + 12), (u8)*P<u8>((u32)r + 13));
             r = *P<u32>(self + *P<s32>(self + 0x7d0) * 0x4c + 0x550);
         } else {
             r = r[4];
         }
     }
-    if (call_import(0x00477388, *P<u32>(*P<u32>(G<u32>(0x004fd378) + 0x220) + 8)) != 0) {
-        call_this(0x00409970, *P<u32>(G<u32>(0x004fd378) + 0x220));
-        call_this(0x00426b90, *P<u32>(G<u32>(0x004fd378) + 0x220), *P<u32>(*P<u32>(G<u32>(0x004fd378) + 0x220) + 8), 0u, 0u, 0u);
+    if ((u32)IsWindowVisible(*P<u32>(*P<u32>(G<u32>(0x004fd378) + 0x220) + 8)) != 0) {
+        Fwd_00409980(*P<u32>(G<u32>(0x004fd378) + 0x220));
+        DragWin_Redraw(*P<u32>(G<u32>(0x004fd378) + 0x220), *P<u32>(*P<u32>(G<u32>(0x004fd378) + 0x220) + 8), 0u, 0u, 0u);
     }
 }
 DECOMP_THISCALL(0x0043fb50, Obj_RemovePlayer);
@@ -4999,7 +4986,7 @@ struct BoardUpdApp {
 // index; other slots that became empty or whose link/value changed get 0043d6c0 / 0043d250.
 // Afterwards it marks the board started (0043d250(0)), re-runs 0043d520 if the chosen slot's
 // value changed, tells 0040a4a0 the chosen index in mode 0 and repaints the window when visible.
-static void Board_TakeUpdate(P<BoardUpdState> self, P<BoardUpdMsg> msg) {
+void Board_TakeUpdate(P<BoardUpdState> self, P<BoardUpdMsg> msg) {
     s32 chosen = 0;
     self->f0c = msg->b14;
     self->f10 = msg->b15;
@@ -5018,13 +5005,13 @@ static void Board_TakeUpdate(P<BoardUpdState> self, P<BoardUpdMsg> msg) {
         }
         u8 old_flag = self->slots[i].flag;
         s32 old_value = self->slots[i].value;
-        call_this(0x00442750, P<BoardUpdSlot>(&self->slots[i]), msg->slots + i);
+        Entry_CopyFrom(P<BoardUpdSlot>(&self->slots[i]), msg->slots + i);
         self->slots[i].value = old_value;
         if (self->slots[i].id == self->chosen_id) {
             if (old_flag != 0) {
-                if (self->slots[i].flag == 0) call_this(0x00440310, self);
+                if (self->slots[i].flag == 0) Obj_MarkAndPost3F4(self);
             } else if (self->slots[i].flag != 0) {
-                call_this(0x00440390, self);
+                Obj_ClearAndPost3F5(self);
             }
             if (self->chosen_index != i) {
                 chosen = i;
@@ -5035,21 +5022,21 @@ static void Board_TakeUpdate(P<BoardUpdState> self, P<BoardUpdMsg> msg) {
                 if (want != self->slots[i].value) changed = true;
             }
         } else if (self->slots[i].id == 0) {
-            if (was_used || self->slots[i].link == 0) call_this(0x0043d6c0, self, i);
+            if (was_used || self->slots[i].link == 0) Slot_Reload(self, i);
         } else {
-            if (was_empty || old_value != msg->slots[i].value) call_this(0x0043d250, self, self->slots[i].id);
+            if (was_empty || old_value != msg->slots[i].value) Queue_PostKind6(self, self->slots[i].id);
         }
         i++;
     } while (i < 9);
     if (self->started == 0) {
         self->started = 1;
-        call_this(0x0043d250, self, 0u);
+        Queue_PostKind6(self, 0u);
     }
-    if (changed) call_this(0x0043d520, self, self->f7d8);
-    if (self->mode == 0) call_this(0x0040a4a0, P<BoardUpdApp>(G<u32>(0x004fd378))->window, chosen);
-    if (call_import(0x00477388, P<BoardUpdApp>(G<u32>(0x004fd378))->window->hwnd) != 0) {
-        call_this(0x00409970, P<BoardUpdApp>(G<u32>(0x004fd378))->window);
-        call_this(0x00426b90, P<BoardUpdApp>(G<u32>(0x004fd378))->window, P<BoardUpdApp>(G<u32>(0x004fd378))->window->hwnd, 0u, 0u, 0u);
+    if (changed) BoardView_SendPicture(self, self->f7d8);
+    if (self->mode == 0) Obj_SetValueRedraw(P<BoardUpdApp>(G<u32>(0x004fd378))->window, chosen);
+    if ((u32)IsWindowVisible(P<BoardUpdApp>(G<u32>(0x004fd378))->window->hwnd) != 0) {
+        Fwd_00409980(P<BoardUpdApp>(G<u32>(0x004fd378))->window);
+        DragWin_Redraw(P<BoardUpdApp>(G<u32>(0x004fd378))->window, P<BoardUpdApp>(G<u32>(0x004fd378))->window->hwnd, 0u, 0u, 0u);
     }
 }
 DECOMP_THISCALL(0x0043fc50, Board_TakeUpdate);

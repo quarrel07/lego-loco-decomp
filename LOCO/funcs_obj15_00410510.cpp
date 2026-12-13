@@ -1,7 +1,6 @@
 // obj15_00410510: object 15 of the game code, functions 00410510..00412600; where it starts: guess (config/files.tsv)
-#include "decomp/decomp.h"
+#include "game/functions.h"
 
-#ifndef __clang__
 // The pointer containers as the original's source wrote them (Visual C++ 5.0 only): a class template per
 // container, instantiated per record class. VC5 emits an instance's members and its ??_G at the end of each object
 // that builds one (LINK keeps the first: 00410510's, 00412140 .. 004125c0 for the 10Ch-byte record). The record classes of that list
@@ -319,7 +318,6 @@ template <class T, u32 N> bool SortedListT<T, N>::IsUnsorted() {
     }
     return cmp < 0;
 }
-#endif
 
 // A list (vtable 00477758) on a buffer of 10 dwords (vtable 00477798): the buffer's part first
 // (data from operator new, cleared, at +4; its capacity at +8, 0 and no data when there was no
@@ -330,7 +328,7 @@ static P<u8> List477758_Construct(P<u8> self) {
     *P<u32>(self) = 0x00477798;
     *P<u32>(self + 8) = 0;
     *P<u32>(self + 4) = 0;
-    u32 data = rt_call(0x00465ce0, 0x28u);
+    u32 data = crt_new(0x28u);
     *P<u32>(self + 4) = data;
     mem_set(data, 0, 0x28);
     u32 cap;
@@ -374,20 +372,20 @@ struct Obj477718 {
 // +E8h..+108h cleared, the two system settings (3 at +F0h, 4 at +FCh), the flag bytes cleared,
 // and 00410840.
 // DECOMP_PLAIN
-static P<u8> Obj477718_Construct(P<u8> self) {
-    base_ctor(0x00405790, self, 0xffffffffu, 0xffffffffu, 0u, 0u);
+P<u8> Obj477718_Construct(P<u8> self) {
+    base_ctor(Obj477488_Construct, self, 0xffffffffu, 0xffffffffu, 0u, 0u);
     member_ctor(List477758_Construct, self + 0x10c);
     *P<u32>(self) = 0x00477718;
     P<Obj477718> o = self;
     self[0x24] = 1;
-    call_this(0x00411dc0, self, 0u, 1u, 0u);
+    Cursor_Capture(self, 0u, 1u, 0u);
     o->f88 = -1;
     o->fe8 = 0;
     o->fec = 0;
     mem_set(self + 0xf0, 0, 12);
     mem_set(self + 0xfc, 0, 12);
-    call_import(0x004772ec, 3u, 0u, self + 0xf0, 0u);
-    call_import(0x004772ec, 4u, 0u, self + 0xfc, 0u);
+    SystemParametersInfoA(3u, 0u, self + 0xf0, 0u);
+    SystemParametersInfoA(4u, 0u, self + 0xfc, 0u);
     o->fa4 = 0;
     o->fb4 = 0;
     o->fc4 = 0;
@@ -398,14 +396,14 @@ static P<u8> Obj477718_Construct(P<u8> self) {
     o->fe7 = 0;
     o->f108 = 0;
     o->f8d = 0;
-    call_this(0x00410840, self);
+    Pointer_Step(self);
     return self;
 }
 DECOMP_CONSTRUCTOR(0x00410510, Obj477718_Construct);
 // DECOMP_COMPILER_MADE M_00410510: VC5 makes this deleting destructor itself (with the class's vtable), as the original's compiler did; this text is for compilers that don't make it themselves
-static P<u32> Obj_Delete_00410680(P<u32> self, u32 flags) {
-    call_this(0x00410680, self);
-    if (flags & 1) rt_call(0x00465cd0, self);
+P<u32> Obj_Delete_00410680(P<u32> self, u32 flags) {
+    Obj477718_Destroy(self);
+    if (flags & 1) crt_delete(self);
     return self;
 }
 DECOMP_THISCALL(0x00410660, Obj_Delete_00410680);
@@ -416,7 +414,7 @@ static void Buffer477798_Destroy(P<u8> self) {
     *P<u32>(self) = 0x00477798;
     u32 data = *P<u32>(self + 4);
     *P<u32>(self + 8) = 0;
-    if (data != 0) rt_call(0x00465cd0, data);
+    if (data != 0) crt_delete(data);
     *P<u32>(self + 4) = 0;
 }
 // A list (vtable 00477758) on that buffer: its count at +0Ch cleared, then the buffer's destructor.
@@ -428,18 +426,18 @@ static void List477758_Destroy(P<u8> self) {
 
 // 00410680: destructor of the class with vtable 00477718: its list member at +10Ch destroyed
 // inline, then its base (00405870).
-static void Obj477718_Destroy(P<u8> self) {
+void Obj477718_Destroy(P<u8> self) {
     *P<u32>(self) = 0x00477718;
     member_dtor(List477758_Destroy, self + 0x10c);
-    base_dtor(0x00405870, self);
+    base_dtor(Holder_Destroy, self);
 }
 DECOMP_DESTRUCTOR(0x00410680, Obj477718_Destroy);
 
 // 00410700: reads the system parameter 4 into F0h, lets the sub-object at 10Ch run its slot 14h, then 00411dc0(0, 1, 0) and virtual slot 18h (0, -1, 0).
-static void Win_RefreshSystemInfo(P<u8> self) {
-    call_import(0x004772ec, 4u, 0u, self + 0xf0, 0u);
+void Win_RefreshSystemInfo(P<u8> self) {
+    SystemParametersInfoA(4u, 0u, self + 0xf0, 0u);
     call_virtual(self + 0x10c, 0x14);
-    call_this(0x00411dc0, self, 0u, 1u, 0u);
+    Cursor_Capture(self, 0u, 1u, 0u);
     call_virtual(self, 0x18, 0u, 0xffffffffu, 0u);
 }
 DECOMP_THISCALL(0x00410700, Win_RefreshSystemInfo);
@@ -447,38 +445,38 @@ DECOMP_THISCALL(0x00410700, Win_RefreshSystemInfo);
 // 00410750: checks that the four records 5015h, 5014h, 501Ah and 501Bh exist in the table
 // 004855E8 (004472b0): each one found is set up (00448d60), flagged 1 at +8 and released
 // (00448ee0); true only when all four were found. The record is kept at +44h meanwhile.
-static bool Obj_CheckRecords(P<u8> self) {
+bool Obj_CheckRecords(P<u8> self) {
     bool all = true;
-    P<u8> rec = call_this(0x004472b0, 0x004855e8u, 0x5015u);
+    P<u8> rec = Obj_GetSlot(0x004855e8u, 0x5015u);
     *P<u32>(self + 0x44) = rec;
     if (rec != 0) {
-        call_this(0x00448d60, rec);
+        Sound_Load(rec);
         *P<u8>(*P<u32>(self + 0x44) + 8) = 1;
-        call_this(0x00448ee0, *P<u32>(self + 0x44));
+        Obj_Unuse(*P<u32>(self + 0x44));
         *P<u32>(self + 0x44) = 0;
     } else all = false;
-    rec = call_this(0x004472b0, 0x004855e8u, 0x5014u);
+    rec = Obj_GetSlot(0x004855e8u, 0x5014u);
     *P<u32>(self + 0x44) = rec;
     if (rec != 0) {
-        call_this(0x00448d60, rec);
+        Sound_Load(rec);
         *P<u8>(*P<u32>(self + 0x44) + 8) = 1;
-        call_this(0x00448ee0, *P<u32>(self + 0x44));
+        Obj_Unuse(*P<u32>(self + 0x44));
         *P<u32>(self + 0x44) = 0;
     } else all = false;
-    rec = call_this(0x004472b0, 0x004855e8u, 0x501au);
+    rec = Obj_GetSlot(0x004855e8u, 0x501au);
     *P<u32>(self + 0x44) = rec;
     if (rec != 0) {
-        call_this(0x00448d60, rec);
+        Sound_Load(rec);
         *P<u8>(*P<u32>(self + 0x44) + 8) = 1;
-        call_this(0x00448ee0, *P<u32>(self + 0x44));
+        Obj_Unuse(*P<u32>(self + 0x44));
         *P<u32>(self + 0x44) = 0;
     } else all = false;
-    rec = call_this(0x004472b0, 0x004855e8u, 0x501bu);
+    rec = Obj_GetSlot(0x004855e8u, 0x501bu);
     *P<u32>(self + 0x44) = rec;
     if (rec != 0) {
-        call_this(0x00448d60, rec);
+        Sound_Load(rec);
         *P<u8>(*P<u32>(self + 0x44) + 8) = 1;
-        call_this(0x00448ee0, *P<u32>(self + 0x44));
+        Obj_Unuse(*P<u32>(self + 0x44));
         *P<u32>(self + 0x44) = 0;
         return all;
     }
@@ -504,93 +502,85 @@ struct PointerPts {  // the pointer object's two map positions (00412060 results
     u8 pad1[0xdc - 0xd4];
     Point world_b;  // +DCh: from the screen position at +D8h
 };
-static void Pointer_Step(P<u8> self) {
+void Pointer_Step(P<u8> self) {
     if (!self[0x24]) return;
-    call_this(0x00405c40, self);
+    Sprite_AnimateStep(self);
     bool pending;
     if (self[0xa4] || self[0xc4] || self[0xb4]) {
         pending = true;
     } else {
-        leave_eax((incoming_eax() & ~0xffu) | self[0x8e]);  // the original tests AL
         pending = false;
         if (self[0x8e]) pending = true;
     }
     if (*P<u32>(self + 0x40)) {
-        if (self[0x8e] && call_this<bool>(0x00410a40, self)) {
-            call_this(0x00410d20, self);
+        if (self[0x8e] && (bool)Pointer_Follow(self)) {
+            Pointer_Release(self);
             self[0x8e] = 0;
         }
-        if (self[0xa4]) call_this(0x00411000, self);
-        if (self[0xb4]) call_this(0x00411230, self);
+        if (self[0xa4]) Pointer_ClickJob(self);
+        if (self[0xb4]) Click_Handle(self);
         u32 carried = *P<u32>(self + 0xe8);
         if (carried && self[0xec] && !self[0xe6] && call_virtual<bool>(carried, 0x54, *P<u32>(carried + 0x4c), *P<u32>(carried + 0x50))) {
-            call_this(0x00411580, self);
+            Piece_File(self);
             if (self[0xe4]) {
                 u32 c = *P<u32>(self + 0xe8);
-                leave_eax(c);
                 *P<u32>(c + 0xa0) = 0;
                 *P<u32>(self + 0xe8) = 0;
             }
         }
         if (self[0xc4]) {
             u32 v = *P<u32>(self + 0xc8);
-            Point p = call_this<Point>(0x00412060, self, Point(v & 0xffff, v >> 16));
+            Point p = Pointer_ToWorld(self, Point(v & 0xffff, v >> 16));
             P<PointerPts>(self)->world_a = p;
             self[0xc4] = 0;
-            call_this(0x00456140, 0x004aad08u, 0u, 0u);
+            Obj_ClearFlag3C(0x004aad08u, 0u, 0u);
             self[0xe4] = 0;
         }
         if (self[0xd4]) {
             u32 v = *P<u32>(self + 0xd8);
-            Point p = call_this<Point>(0x00412060, self, Point(v & 0xffff, v >> 16));
+            Point p = Pointer_ToWorld(self, Point(v & 0xffff, v >> 16));
             P<PointerPts>(self)->world_b = p;
             self[0xb4] = 0;
             self[0xd4] = 0;
             self[0xe5] = 0;
-            call_this(0x00456140, 0x004aad08u, 0u, 0u);
+            Obj_ClearFlag3C(0x004aad08u, 0u, 0u);
         }
     }
     if (pending) {
         switch (G<u32>(0x004851f4)) {
-            case 1: leave_eax(0); break;
-            case 3: call_this(0x00411ae0, self); break;
+            case 1: break;
+            case 3: Pointer_UpdateShape(self); break;
             case 4:
-                call_this(0x004117b0, self);
-                call_this(0x00410d20, self);
+                Pointer_ChooseShape(self);
+                Pointer_Release(self);
                 break;
-            default: call_this(0x00411fb0, self, 0x1400u); break;
+            default: Obj_SwitchKind(self, 0x1400u); break;
         }
-        if (self[0x18] != 1) call_this(0x00411fb0, self, 0x1400u);
+        if (self[0x18] != 1) Obj_SwitchKind(self, 0x1400u);
     }
 }
 DECOMP_THISCALL(0x00410840, Pointer_Step);
 
 // 00410a20: when 00410a40 says yes, runs 00410d20 and clears the byte at 8Eh.
-static void Obj_FinishIfReady(P<u8> self) {
-    if (call_this<bool>(0x00410a40, self)) {
-        call_this(0x00410d20, self);
+void Obj_FinishIfReady(P<u8> self) {
+    if ((bool)Pointer_Follow(self)) {
+        Pointer_Release(self);
         self[0x8e] = 0;
     }
 }
 DECOMP_THISCALL(0x00410a20, Obj_FinishIfReady);
 
-static const u32 ClientToScreen = 0x00477378;
+// DECOMP_NAME ClientToScreen = 0x00477378;
 static const u32 WindowFromPoint = 0x004772e4;
-static const u32 SetCursorPos = 0x00477250;
+// DECOMP_NAME SetCursorPos = 0x00477250;
 
 // Pointer: +24h, +40h the object under it (its id at +4), +88h the id it is
 // dragging, +90h the position in the main window (x low word, y high word),
 // +94h/+98h on the screen, +9Ch/+0A0h in the world, +0E4h/+0E6h, +0E8h an
 // object that follows it (shown when +0ECh).
 
-#ifdef __clang__
-// The Mac side returns EAX whole: callers pass its upper bytes on (what the last call left).
-typedef u32 FollowResult;
-static inline u32 Follow_Result(u32 eax, u8 al) { return (eax & 0xffffff00u) | al; }
-#else
 typedef bool FollowResult;
 static inline bool Follow_Result(u32, u8 al) { return al != 0; }
-#endif
 static inline bool Pointer_ModeIs(u32 m) { return G<u32>(0x004851f4) == m; }
 static inline bool Points_Same(Point p1, Point p2) { return p1.x == p2.x && p1.y == p2.y; }
 
@@ -609,7 +599,7 @@ static inline bool Points_Same(Point p1, Point p2) { return p1.x == p2.x && p1.y
 // temporary of an inner block and is copied (`pt = r`), then pt itself is held
 // on the dragged axis; written into pt directly, the toolbox call (00449d00)
 // counts as rewriting it and its y is read again after that call.
-static FollowResult Pointer_Follow(P<u8> self) {
+FollowResult Pointer_Follow(P<u8> self) {
     u32 pos = *P<u32>(self + 0x90);
     s32 px = *P<u16>(self + 0x90);
     s32 py = pos >> 16;
@@ -623,7 +613,7 @@ static FollowResult Pointer_Follow(P<u8> self) {
             v >>= 16;
             p[1] = v;
             p[0] = lo;
-            call_import(ClientToScreen, *P<u32>(G<u32>(0x004aa4a0) + 8), pt.a);
+            ClientToScreen(*P<u32>(G<u32>(0x004aa4a0) + 8), pt.a);
             *P<s32>(self + 0x94) = p[0];
             *P<s32>(self + 0x98) = p[1];
             under = call_import(WindowFromPoint, p[0], p[1]);
@@ -631,9 +621,9 @@ static FollowResult Pointer_Follow(P<u8> self) {
         if (under == *P<u32>(G<u32>(0x004aa4a0) + 8) || self[0x24] == 0) {
             u32 v = *P<u32>(self + 0x90);
             Point pt;
-            { Point r = call_this<Point>(0x00412060, self, Point(v & 0xffff, v >> 16)); pt = r; }
+            { Point r = Pointer_ToWorld(self, Point(v & 0xffff, v >> 16)); pt = r; }
             if (Points_Same(pt, *P<Point>(self + 0x9c))) return Follow_Result(0, 0);
-            if (Pointer_ModeIs(4) && G<u32>(0x00485234) == 2) call_this(0x00449d00, 0x004aa5b8u, pt.x, pt.y);
+            if (Pointer_ModeIs(4) && G<u32>(0x00485234) == 2) Obj_HandlesPoint(0x004aa5b8u, pt.x, pt.y);
             if (self[0xe6]) self[0xe4] = 1;
             u32 under_obj = *P<u32>(self + 0x40);
             u32 id = under_obj == 0 ? 0xffffffffu : *P<u32>(under_obj + 4);
@@ -641,14 +631,14 @@ static FollowResult Pointer_Follow(P<u8> self) {
                 u32 drag = *P<u32>(self + 0x88);
                 if (drag == 0xc1c || drag == 0x3408) {
                     *P<s32>(self + 0x98) += *P<s32>(self + 0xa0) - pt.y;
-                    call_import(SetCursorPos, *P<u32>(self + 0x94), *P<u32>(self + 0x98));
+                    SetCursorPos(*P<u32>(self + 0x94), *P<u32>(self + 0x98));
                     pt.y = *P<s32>(self + 0xa0);
                 }
                 drag = *P<u32>(self + 0x88);
                 if (drag == 0xc1a || drag == 0x3409) {
                     u8* m = self.n();
                     *(s32*)(m + 0x94) += *(s32*)(m + 0x9c) - pt.x;
-                    call_import(SetCursorPos, *(u32*)(m + 0x94), *(u32*)(m + 0x98));
+                    SetCursorPos(*(u32*)(m + 0x94), *(u32*)(m + 0x98));
                     pt.x = *P<s32>(self + 0x9c);
                 }
             }
@@ -676,10 +666,10 @@ static FollowResult Pointer_Follow(P<u8> self) {
             ((w = G<u32>(0x004fd384)) != 0 && under == *P<u32>(w + 8)) ||
             ((w = G<u32>(0x004fd388)) != 0 && under == *P<u32>(w + 8)) ||
             ((w = G<u32>(0x004fd378)) != 0 && under == *P<u32>(w + 8))) {
-            return Follow_Result(call_this(0x00411dc0, self, 0u, 0u, 0u), 0);
+            return Follow_Result((Cursor_Capture(self, 0u, 0u, 0u), 0u), 0);
         }
     }
-    return Follow_Result(call_this(0x00411dc0, self, 0u, 1u, 0u), 0);
+    return Follow_Result((Cursor_Capture(self, 0u, 1u, 0u), 0u), 0);
 }
 DECOMP_THISCALL(0x00410a40, Pointer_Follow);
 
@@ -731,7 +721,7 @@ inline bool Display_ModeIs(u32 m) { return G<u32>(0x004851f4) == m; }
 // collected (and marked when 004FD3DC is set), and +2Ch = 400h when any were.
 // Leaves in EAX what the original does at each exit (callers pass it on).
 // (The cell is a 16-bit read target, and i, list are declared first, set after under, as the original needs.)
-static void Pointer_Release(P<PointerPos> self) {
+void Pointer_Release(P<PointerPos> self) {
     u32 row;
     u32 i;
     u32 list;
@@ -750,23 +740,19 @@ static void Pointer_Release(P<PointerPos> self) {
     call_virtual(list, 0x14);
     self->redraw = 0;
     if (!Display_ModeIs(4)) {
-        leave_eax(0);
         return;
     }
     if (G<u32>(0x00485234) == 0) {
-        leave_eax(0);
         return;
     }
-    bool hit = call_this<bool>(0x00449d00, 0x004aa5b8u, self->x, self->y);
+    bool hit = Obj_HandlesPoint(0x004aa5b8u, self->x, self->y);
     if (hit) {
         if (G<u32>(0x00485234) != 2) {
-            leave_eax(hit);
             return;
         }
         u32 now = self->over;
         u32 id = now == 0 ? 0xffffffffu : *P<u32>(now + 4);
         if (id != (u32)self->shape) {
-            leave_eax(id);
             return;
         }
         if (self->dragging == 1) {
@@ -774,7 +760,6 @@ static void Pointer_Release(P<PointerPos> self) {
             self->drag_moved = 0;
         }
         self->redraw = 0x400;
-        leave_eax(id);
         return;
     }
     u32 eax = hit;
@@ -785,7 +770,7 @@ static void Pointer_Release(P<PointerPos> self) {
         eax = held;
     }
     if (G<u32>(0x00485234) == 1) {
-        u32 obj = call_this(0x00455670, 0x004aad08u, Tile_Of(self->x), Tile_Of(self->y), cell.a);
+        u32 obj = World_TopObjectAt(0x004aad08u, Tile_Of(self->x), Tile_Of(self->y), cell.a);
         eax = obj;
         if (obj != 0 && *P<u8>(obj + 0x18) == 1) {
             eax = (obj & 0xffffff00u) | *P<u8>(obj + 0xc0);
@@ -797,13 +782,11 @@ static void Pointer_Release(P<PointerPos> self) {
         }
     }
     if (G<u32>(0x00485234) != 2) {
-        leave_eax(eax);
         return;
     }
     u32 now = self->over;
     u32 id = now == 0 ? 0xffffffffu : *P<u32>(now + 4);
     if (id != (u32)self->shape) {
-        leave_eax(id);
         return;
     }
     eax = under;
@@ -811,7 +794,7 @@ static void Pointer_Release(P<PointerPos> self) {
         row = under + 0x16e + i * 0x3f;
         for (u32 j = 0; j < *P<u8>(under + 0x169); j++) {
             if (*P<u8>(row + j * 7) == 0) continue;
-            u32 obj = call_this(0x00455620, 0x004aad08u, Tile_Of(self->x) + i, Tile_Of(self->y) + j, 0u);
+            u32 obj = World_ObjectAt(0x004aad08u, Tile_Of(self->x) + i, Tile_Of(self->y) + j, 0u);
             if (obj != 0 && *P<u8>(obj + 0x18) == 1) {
                 if (G<u8>(0x004fd3dc) == 1) {
                     *P<u32>(obj + 0x2c) = 0x400;
@@ -823,16 +806,13 @@ static void Pointer_Release(P<PointerPos> self) {
         eax = row + 0x3f;
     }
     if (G<u8>(0x004fd3dc) == 1) {
-        leave_eax(eax);
         return;
     }
     u32 n = call_virtual(list, 0x2c);
     if (n > 0) {
         self->redraw = 0x400;
-        leave_eax(n);
         return;
     }
-    leave_eax(0);
 }
 DECOMP_THISCALL(0x00410d20, Pointer_Release);
 
@@ -841,12 +821,12 @@ DECOMP_THISCALL(0x00410d20, Pointer_Release);
 // otherwise the carried object at +E8h is dropped on 004aad08's item or the pointer is set via 00455d60).
 // The x store and the record read go through the plain pointer: VC5 then loads the record between the
 // two halves of the point, as the original does.
-static void Pointer_ClickJob(P<u8> self) {
+void Pointer_ClickJob(P<u8> self) {
     u32 v = *P<u32>(self + 0xa8);
     u32 lo = v & 0xffff;
     v >>= 16;
     PointC q(lo, v);
-    Point pt = call_this<Point>(0x00412060, self, q);
+    Point pt = Pointer_ToWorld(self, q);
     *(u32*)(self.n() + 0xac) = pt.x;
     P<u8> rec = *(u32*)(self.n() + 0x40);
     *P<u32>(self + 0xb0) = pt.y;
@@ -854,28 +834,28 @@ static void Pointer_ClickJob(P<u8> self) {
     if (!rec) kind = -1;
     else kind = *P<s32>(rec + 4);
     if (kind == 0x1402 && *P<s32>(self + 0x28) != *P<s16>(rec + 0x1e)) call_virtual(self, 0x1c, (s32)*P<s16>(rec + 0x1e));
-    if (G<u8>(0x00485328) && call_this<bool>(0x00436a10, 0x004852a0u, *P<u32>(self + 0xac), *P<u32>(self + 0xb0))) {
-        if (call_this<bool>(0x0042d670, 0x004852a0u, *P<u32>(self + 0xac), *P<u32>(self + 0xb0)))
-            call_this(0x004479d0, 0x004855e8u, 0x5015u, *P<u32>(self + 0xac), *P<u32>(self + 0xb0), 4u);
-    } else if (G<u8>(0x004a9f78) && call_this<u8>(0x00459d60, 0x004a9ef0u, *P<u32>(self + 0xac), *P<u32>(self + 0xb0))) {
-        if (call_this<bool>(0x0045a740, 0x004a9ef0u, *P<u32>(self + 0xac), *P<u32>(self + 0xb0)))
-            call_this(0x004479d0, 0x004855e8u, 0x5015u, *P<u32>(self + 0xac), *P<u32>(self + 0xb0), 4u);
-    } else if (call_this<bool>(0x00449d00, 0x004aa5b8u, *P<u32>(self + 0xac), *P<u32>(self + 0xb0))) {
-        if (call_this<bool>(0x0044a0c0, 0x004aa5b8u, *P<u32>(self + 0xac), *P<u32>(self + 0xb0)))
-            call_this(0x004479d0, 0x004855e8u, 0x5015u, *P<u32>(self + 0xac), *P<u32>(self + 0xb0), 4u);
+    if (G<u8>(0x00485328) && Obj_ContainsPoint(0x004852a0u, *P<u32>(self + 0xac), *P<u32>(self + 0xb0))) {
+        if (Obj_StateCheck(0x004852a0u, *P<u32>(self + 0xac), *P<u32>(self + 0xb0)))
+            Sounds_Play(0x004855e8u, 0x5015u, *P<u32>(self + 0xac), *P<u32>(self + 0xb0), 4u);
+    } else if (G<u8>(0x004a9f78) && (u8)Panel_HitTest(0x004a9ef0u, *P<u32>(self + 0xac), *P<u32>(self + 0xb0))) {
+        if (Panel45a_Click(0x004a9ef0u, *P<u32>(self + 0xac), *P<u32>(self + 0xb0)))
+            Sounds_Play(0x004855e8u, 0x5015u, *P<u32>(self + 0xac), *P<u32>(self + 0xb0), 4u);
+    } else if (Obj_HandlesPoint(0x004aa5b8u, *P<u32>(self + 0xac), *P<u32>(self + 0xb0))) {
+        if (Control_OnPress(0x004aa5b8u, *P<u32>(self + 0xac), *P<u32>(self + 0xb0)))
+            Sounds_Play(0x004855e8u, 0x5015u, *P<u32>(self + 0xac), *P<u32>(self + 0xb0), 4u);
     } else if (*P<u32>(self + 0xe8) == 0 || self[0xec] != 0) {
-        if (!call_this<bool>(0x00434c50, 0x00485448u, *P<u32>(self + 0xac), *P<u32>(self + 0xb0)))
-            call_this(0x00455d60, 0x004aad08u, *P<u32>(self + 0x9c), *P<u32>(self + 0xa0));
+        if (!Lists_Offer(0x00485448u, *P<u32>(self + 0xac), *P<u32>(self + 0xb0)))
+            ClickGrid_Click(0x004aad08u, *P<u32>(self + 0x9c), *P<u32>(self + 0xa0));
     } else {
-        u32 item = call_this(0x004556f0, 0x004aad08u, *P<u32>(self + 0xac), *P<u32>(self + 0xb0));
+        u32 item = CellMap_ItemAt(0x004aad08u, *P<u32>(self + 0xac), *P<u32>(self + 0xb0));
         if (item != 0) {
             P<u8> c = *P<u32>(self + 0xe8);
             u8 n = c[0x88];
             if (n <= 6) c[0x88] = n + 1;
             call_virtual(*P<u32>(self + 0xe8), 0x44, item);
-            call_this(0x00423ab0, 0x004fd220u, 0x386du, 0u, 0x57u, *P<u32>(self + 0xac), *P<u32>(self + 0xb0), 1u);
+            Scene_AddItem(0x004fd220u, 0x386du, 0u, 0x57u, *P<u32>(self + 0xac), *P<u32>(self + 0xb0), 1u);
             *P<u32>(*P<u32>(self + 0xe8) + 0xa0) = 0;
-            call_this(0x004113a0, self, 0u);
+            ViewHolder_Set(self, 0u);
         }
     }
     self[0xa4] = 0;
@@ -911,12 +891,12 @@ struct ClickWinG {
 
 // 00411230: handles a click: finds what lies under the pointer and posts the matching message. The position
 // word is split as `lo = x & 0xffff; x >>= 16` (the high word in x's own register, as the original).
-static void Click_Handle(P<ClickWinG> self) {
+void Click_Handle(P<ClickWinG> self) {
     u32 x = self->pos;
     u32 lo = x & 0xffff;
     x >>= 16;
     PointC q(lo, x);
-    Point pt = call_this<Point>(0x00412060, self, q);
+    Point pt = Pointer_ToWorld(self, q);
     self->at = pt;
     P<ClickOwnerG> o = self->owner;
     if (o == 0) return;
@@ -924,18 +904,18 @@ static void Click_Handle(P<ClickWinG> self) {
     if (self->id == oid && o->sel == 0) {
         if (self->cur + 1 < (s32)self->owner->count) call_virtual(self, 0x1c, (s32)(s16)((s16)self->cur + 1));
         else call_virtual(self, 0x1c, 0u);
-        call_this(0x004479d0, 0x004855e8u, 0x502cu, self->notifyA, self->notifyB, 4u);
+        Sounds_Play(0x004855e8u, 0x502cu, self->notifyA, self->notifyB, 4u);
     } else if (self->id == oid && o->sel > 0) {
         self->id = self->owner->sel;
-        call_this(0x004479d0, 0x004855e8u, 0x502cu, self->notifyA, self->notifyB, 4u);
-    } else if (call_this<bool>(0x00434c50, 0x00485448u, self->at.x, self->at.y)) {
-        call_this(0x004479d0, 0x004855e8u, 0x5015u, self->at.x, self->at.y, 4u);
-    } else if (call_this<bool>(0x0044e830, 0x004a98b0u, self->at.x, self->at.y)) {
-        call_this(0x004479d0, 0x004855e8u, 0x5015u, self->at.x, self->at.y, 4u);
-    } else if (call_this<bool>(0x00455d60, 0x004aad08u, self->at.x, self->at.y)) {
-        call_this(0x004479d0, 0x004855e8u, 0x5015u, self->at.x, self->at.y, 4u);
+        Sounds_Play(0x004855e8u, 0x502cu, self->notifyA, self->notifyB, 4u);
+    } else if (Lists_Offer(0x00485448u, self->at.x, self->at.y)) {
+        Sounds_Play(0x004855e8u, 0x5015u, self->at.x, self->at.y, 4u);
+    } else if (Group_HitChild(0x004a98b0u, self->at.x, self->at.y)) {
+        Sounds_Play(0x004855e8u, 0x5015u, self->at.x, self->at.y, 4u);
+    } else if (ClickGrid_Click(0x004aad08u, self->at.x, self->at.y)) {
+        Sounds_Play(0x004855e8u, 0x5015u, self->at.x, self->at.y, 4u);
     }
-    if (self->fec == 0) call_this(0x004113a0, self, 0u);
+    if (self->fec == 0) ViewHolder_Set(self, 0u);
     self->f_b4 = 0;
 }
 DECOMP_THISCALL(0x00411230, Click_Handle);
@@ -956,10 +936,10 @@ struct ViewHolder {
     u8 flagEC;  // +ECh
 };
 struct ViewList { u32 vtbl; P<u32> items; u32 cap; u32 count; };
-static bool ViewHolder_Set(P<ViewHolder> self, P<ViewObj> view) {
+bool ViewHolder_Set(P<ViewHolder> self, P<ViewObj> view) {
     bool set = false;
     if (self->cur != view) {
-        call_this(0x00411580, self);
+        Piece_File(self);
         self->cur = (P<ViewObj>)0u;
     }
     if (view != 0) {
@@ -972,7 +952,7 @@ static bool ViewHolder_Set(P<ViewHolder> self, P<ViewObj> view) {
             if (G<struct ViewList>(0x00485494).count > 0u) at = call_virtual(0x00485494u, 0x40, self->cur, 0u, G<struct ViewList>(0x00485494).count - 1);
             if (call_virtual(0x00485494u, 0x1c, at) != 0) {
                 if (at < G<struct ViewList>(0x00485494).count - 1) {
-                    rt_call(0x00466ea0, (u32)(G<struct ViewList>(0x00485494).items + at), (u32)(G<struct ViewList>(0x00485494).items + (at + 1)),
+                    crt_memmove((u32)(G<struct ViewList>(0x00485494).items + at), (u32)(G<struct ViewList>(0x00485494).items + (at + 1)),
                             (G<struct ViewList>(0x00485494).count + (at + 1) * 0x3fffffff) * 4);
                 }
                 G<struct ViewList>(0x00485494).items[G<struct ViewList>(0x00485494).count - 1] = 0;
@@ -986,7 +966,7 @@ static bool ViewHolder_Set(P<ViewHolder> self, P<ViewObj> view) {
             if (G<struct ViewList>(0x004854ac).count > 0u) at = call_virtual((u32)P<u32>(&G<struct ViewList>(0x004854ac).vtbl), 0x40, self->cur, 0u, G<struct ViewList>(0x004854ac).count - 1);
             if (call_virtual(0x004854acu, 0x1c, at) != 0) {
                 if (at < G<struct ViewList>(0x004854ac).count - 1) {
-                    rt_call(0x00466ea0, (u32)(G<struct ViewList>(0x004854ac).items + at), (u32)(G<struct ViewList>(0x004854ac).items + (at + 1)),
+                    crt_memmove((u32)(G<struct ViewList>(0x004854ac).items + at), (u32)(G<struct ViewList>(0x004854ac).items + (at + 1)),
                             (G<struct ViewList>(0x004854ac).count + (at + 1) * 0x3fffffff) * 4);
                 }
                 G<struct ViewList>(0x004854ac).items[G<struct ViewList>(0x004854ac).count - 1] = 0;
@@ -995,9 +975,9 @@ static bool ViewHolder_Set(P<ViewHolder> self, P<ViewObj> view) {
         }
         set = true;
         if (self->flagC4 == 0) self->flagEC = 1;
-        call_this(0x00423ab0, 0x004fd220u, 0x386du, 0u, 0x57u, view->x, view->y, 1u);
+        Scene_AddItem(0x004fd220u, 0x386du, 0u, 0x57u, view->x, view->y, 1u);
         u32 sound = self->cur->rec->sound;
-        if (sound != 0 && G<u32>(0x004fd3bc) != 0) call_this(0x00413180, G<u32>(0x004fd3bc), sound);
+        if (sound != 0 && G<u32>(0x004fd3bc) != 0) Obj_Open(G<u32>(0x004fd3bc), sound);
     }
     return set;
 }
@@ -1029,7 +1009,7 @@ struct PieceWin {
 // 00485494 and 004854AC, found by virtual 40h, else inserted at the sorted position through 30h/48h/44h);
 // for kind 7 also moves its level (+88h) up or down by whether the map cell under it (00455620) is set;
 // then runs the object's virtual 4. Always ends with +ECh cleared.
-static void Piece_File(P<PieceWin> self) {
+void Piece_File(P<PieceWin> self) {
     P<PieceObj> o = self->obj;
     if (o != 0 && o->state == 1) {
         u8 kind = o->link == 0 ? 0 : o->link->kind;
@@ -1053,7 +1033,7 @@ static void Piece_File(P<PieceWin> self) {
             s32 ty = y < 0 ? -1 : y >> 4;
             s32 x = self->obj->x;
             s32 tx = x < 0 ? -1 : x >> 4;
-            if (call_this(0x00455620, 0x004aad08u, tx, ty, 0u) == 0) {
+            if (World_ObjectAt(0x004aad08u, tx, ty, 0u) == 0) {
                 if (self->obj->level > 0) self->obj->level--;
             } else {
                 if (self->obj->level <= 6) self->obj->level++;
@@ -1085,21 +1065,21 @@ static void Piece_File(P<PieceWin> self) {
 DECOMP_THISCALL(0x00411580, Piece_File);
 
 // 00411760: acts by the pointer mode at 4851F4: 1: nothing; 3: 00411ae0; 4: 004117b0 then 00410d20; otherwise 00411fb0(1400h). Then, when the byte at 18h is not 1, 00411fb0(1400h) again.
-static void Pointer_ApplyMode(P<u8> self) {
+void Pointer_ApplyMode(P<u8> self) {
     switch (G<u32>(0x004851f4)) {
     case 1:
         break;
     case 3:
-        call_this(0x00411ae0, self);
+        Pointer_UpdateShape(self);
         break;
     case 4:
-        call_this(0x004117b0, self);
-        call_this(0x00410d20, self);
+        Pointer_ChooseShape(self);
+        Pointer_Release(self);
         break;
     default:
-        call_this(0x00411fb0, self, 0x1400u);
+        Obj_SwitchKind(self, 0x1400u);
     }
-    if (self[0x18] != 1) call_this(0x00411fb0, self, 0x1400u);
+    if (self[0x18] != 1) Obj_SwitchKind(self, 0x1400u);
 }
 DECOMP_THISCALL(0x00411760, Pointer_ApplyMode);
 
@@ -1134,39 +1114,39 @@ inline u8 Obj_Shown(u32 obj) { return obj == 0 ? (u8)0 : *P<u8>(obj + 8); }  // 
 // (004AA8A0): 1400h; in game mode 1: 1402h (no drag id); otherwise the drag id
 // over an object (+40h, its +8), turned into the edge-scroll shape near the
 // screen's edges (0C26h-0C2Ch, 0C42h-0C48h groups), else 1400h.
-static void Pointer_ChooseShape(P<PointerPos_pointer> self) {
+void Pointer_ChooseShape(P<PointerPos_pointer> self) {
     if (G<u8>(0x004aa648) == 1) {
-        call_this(0x00411fb0, self, 0x1404u);
+        Obj_SwitchKind(self, 0x1404u);
         call_virtual(self, 0x1c, 2u);
         return;
     }
-    if (call_this<bool>(0x00449d80, 0x004aa5b8u, self->x, self->y)) {
-        call_this(0x00411fb0, self, 0x1404u);
+    if (Obj_ContainsPointAt168(0x004aa5b8u, self->x, self->y)) {
+        Obj_SwitchKind(self, 0x1404u);
         call_virtual(self, 0x1c, 0u);
         G<u8>(0x004aa664) = 0;
         return;
     }
-    if (call_this<bool>(0x00449ce0, 0x004aa5b8u, self->x, self->y)) {
+    if (Obj_ContainsPoint2(0x004aa5b8u, self->x, self->y)) {
         if (G<u8>(0x004aa664) == 0) {
-            call_this(0x00411fb0, self, 0x1400u);
+            Obj_SwitchKind(self, 0x1400u);
             return;
         }
     } else {
         G<u8>(0x004aa664) = 0;
     }
-    if (G<u8>(0x004aa7b8) && call_this<bool>(0x00436a10, 0x004aa730u, self->x, self->y)) {
+    if (G<u8>(0x004aa7b8) && Obj_ContainsPoint(0x004aa730u, self->x, self->y)) {
         if (self->y <= G<s32>(0x004aa744) - 0x34) {
             if (G<u8>(0x004aa648) == 0 && self->shape > 0) {
-                call_this(0x00411fb0, self, self->shape);
+                Obj_SwitchKind(self, self->shape);
                 return;
             }
-            call_this(0x00411fb0, self, 0x1404u);
+            Obj_SwitchKind(self, 0x1404u);
             return;
         }
-    } else if (!G<u8>(0x004aa8a0) || !call_this<bool>(0x00436a10, 0x004aa818u, self->x, self->y)) {
+    } else if (!G<u8>(0x004aa8a0) || !Obj_ContainsPoint(0x004aa818u, self->x, self->y)) {
         if (G<u32>(0x00485234) == 1) {
             self->shape = -1;
-            call_this(0x00411fb0, self, 0x1402u);
+            Obj_SwitchKind(self, 0x1402u);
             return;
         }
         if (self->shape >= 0 && Obj_Shown(self->over)) {
@@ -1174,11 +1154,11 @@ static void Pointer_ChooseShape(P<PointerPos_pointer> self) {
                 Pointer_EdgeShape(self, 0xc2c, 0xc26, 0xc28, 0xc2a);
             if (self->shape == 0xc46 || self->shape == 0xc48 || self->shape == 0xc42 || self->shape == 0xc44)
                 Pointer_EdgeShape(self, 0xc44, 0xc42, 0xc46, 0xc48);
-            call_this(0x00411fb0, self, self->shape);
+            Obj_SwitchKind(self, self->shape);
             return;
         }
     }
-    call_this(0x00411fb0, self, 0x1400u);
+    Obj_SwitchKind(self, 0x1400u);
 }
 DECOMP_THISCALL(0x004117b0, Pointer_ChooseShape);
 
@@ -1189,30 +1169,30 @@ DECOMP_THISCALL(0x004117b0, Pointer_ChooseShape);
 // 004A9F78 is set, inside 004A9FD0; 1400h over the toolbox's buttons
 // (00449ce0), the 004A9EF0 panel (while 004A9F78) or 004852A0 (while
 // 00485328); 1405h when +E8h is set without +ECh; else 1400h.
-static void Pointer_UpdateShape(P<u8> self) {
+void Pointer_UpdateShape(P<u8> self) {
     if (*P<u32>(self + 0xe8) && self[0xec]) {
-        call_this(0x00411fb0, self, 0x1404u);
+        Obj_SwitchKind(self, 0x1404u);
         call_virtual(self, 0x1c, 2u);
         return;
     }
     if (G<u8>(0x004aa648) || G<u8>(0x004a9f80)) {
-        call_this(0x00411fb0, self, 0x1404u);
+        Obj_SwitchKind(self, 0x1404u);
         call_virtual(self, 0x1c, 2u);
         return;
     }
-    if (call_this<bool>(0x00449d80, 0x004aa5b8u, *P<u32>(self + 0x9c), *P<u32>(self + 0xa0)) ||
-        (G<u8>(0x004a9f78) && call_this<bool>(0x00436a10, 0x004a9fd0u, *P<u32>(self + 0x9c), *P<u32>(self + 0xa0)))) {
-        call_this(0x00411fb0, self, 0x1404u);
+    if (Obj_ContainsPointAt168(0x004aa5b8u, *P<u32>(self + 0x9c), *P<u32>(self + 0xa0)) ||
+        (G<u8>(0x004a9f78) && Obj_ContainsPoint(0x004a9fd0u, *P<u32>(self + 0x9c), *P<u32>(self + 0xa0)))) {
+        Obj_SwitchKind(self, 0x1404u);
         call_virtual(self, 0x1c, 0u);
         return;
     }
-    if (call_this<bool>(0x00449ce0, 0x004aa5b8u, *P<u32>(self + 0x9c), *P<u32>(self + 0xa0))) { call_this(0x00411fb0, self, 0x1400u); return; }
-    if (G<u8>(0x004a9f78) && call_this<u8>(0x00459d60, 0x004a9ef0u, *P<u32>(self + 0x9c), *P<u32>(self + 0xa0)))
-        { call_this(0x00411fb0, self, 0x1400u); return; }
-    if (G<u8>(0x00485328) && call_this<bool>(0x00436a10, 0x004852a0u, *P<u32>(self + 0x9c), *P<u32>(self + 0xa0)))
-        { call_this(0x00411fb0, self, 0x1400u); return; }
-    if (*P<u32>(self + 0xe8) && !self[0xec]) { call_this(0x00411fb0, self, 0x1405u); return; }
-    call_this(0x00411fb0, self, 0x1400u);
+    if (Obj_ContainsPoint2(0x004aa5b8u, *P<u32>(self + 0x9c), *P<u32>(self + 0xa0))) { Obj_SwitchKind(self, 0x1400u); return; }
+    if (G<u8>(0x004a9f78) && (u8)Panel_HitTest(0x004a9ef0u, *P<u32>(self + 0x9c), *P<u32>(self + 0xa0)))
+        { Obj_SwitchKind(self, 0x1400u); return; }
+    if (G<u8>(0x00485328) && Obj_ContainsPoint(0x004852a0u, *P<u32>(self + 0x9c), *P<u32>(self + 0xa0)))
+        { Obj_SwitchKind(self, 0x1400u); return; }
+    if (*P<u32>(self + 0xe8) && !self[0xec]) { Obj_SwitchKind(self, 0x1405u); return; }
+    Obj_SwitchKind(self, 0x1400u);
 }
 DECOMP_THISCALL(0x00411ae0, Pointer_UpdateShape);
 
@@ -1221,27 +1201,27 @@ DECOMP_THISCALL(0x00411ae0, Pointer_UpdateShape);
 // itself through 00405e60 and 00405fd0, each with the rectangle and `extra`
 // (the byte transparency flag).
 // No caller reads the result.
-static void Pointer_Draw(P<u8> self, Rect r, u8 extra) {
+void Pointer_Draw(P<u8> self, Rect r, u8 extra) {
     if (!self[0x24]) return;
     if (self[0x8d]) return;
     u32 carried = *P<u32>(self + 0xe8);
     if (carried && self[0xec]) call_virtual(carried, 0x2c, r, (u8)extra, 0u);
-    call_this(0x00405e60, self, r, (u8)extra, *P<u32>(self + 0x2c));
-    call_this(0x00405fd0, self, r, (u8)extra, *P<u32>(self + 0x2c));
+    Sprite_RedrawIn(self, r, (u8)extra, *P<u32>(self + 0x2c));
+    Sprite_RedrawOverlay(self, r, (u8)extra, *P<u32>(self + 0x2c));
 }
 DECOMP_THISCALL(0x00411c50, Pointer_Draw);
 
 // 00411d10: when the object is active (byte +24h): tells the helper at +0E8h (when it has
 // one and +0ECh is set) to redraw its rectangle (virtual 2Ch), then redraws its own rectangle
 // at +8 through 00405e60 and 00405fd0 with the flag at +2Ch.
-static void Obj_Redraw(P<u8> self) {
+void Obj_Redraw(P<u8> self) {
     if (*P<u8>(self + 0x24) != 0) {
         u32 helper = *P<u32>(self + 0xe8);
         if (helper != 0 && *P<u8>(self + 0xec) != 0) {
             call_virtual(helper, 0x2c, *P<Rect>(helper + 8), 1u, 0u);
         }
-        call_this(0x00405e60, self, *P<Rect>(self + 8), 1u, *P<u32>(self + 0x2c));
-        call_this(0x00405fd0, self, *P<Rect>(self + 8), 1u, *P<u32>(self + 0x2c));
+        Sprite_RedrawIn(self, *P<Rect>(self + 8), 1u, *P<u32>(self + 0x2c));
+        Sprite_RedrawOverlay(self, *P<Rect>(self + 8), 1u, *P<u32>(self + 0x2c));
     }
 }
 DECOMP_THISCALL(0x00411d10, Obj_Redraw);
@@ -1262,49 +1242,49 @@ struct CursorObj {
 
 // 00411dc0: switches pointer capture on or off (param1), optionally with the busy animation cursor (param3);
 // off restores the arrow and, when param2 is set, the pointer; on hides or shows it and starts tracking.
-static void Cursor_Capture(P<CursorObj> self, u8 on, u8 show, u8 busy) {
+void Cursor_Capture(P<CursorObj> self, u8 on, u8 show, u8 busy) {
     StackBuf name(0x104);
     StackBuf pt(8);
     if ((self->captured != on || self->busy != busy) && G<u32>(0x004a9918) != 1) {
         self->captured = on;
-        call_this(0x00455840, 0x004aad08u, *P<Rect>((u32)self + 8));
+        ScreenUpdates_MarkRect(0x004aad08u, *P<Rect>((u32)self + 8));
         if (on != 0) {
             if (busy == 0) {
-                s32 n = call_import(0x004772c8, 0u);
-                while (n >= 0) n = call_import(0x004772c8, 0u);
+                s32 n = (u32)ShowCursor(0u);
+                while (n >= 0) n = (u32)ShowCursor(0u);
                 self->busy = 0;
             } else {
                 if (self->busy == 0) {
                     if (self->busyCursor == 0) {
-                        call_import(0x00477370, name.a, 0x0047e3f0u, 0x004a99c8u, 0x0047e400u);
-                        self->busyCursor = call_import(0x004772cc, name.a);
+                        wsprintfA(name.a, 0x0047e3f0u, 0x004a99c8u, 0x0047e400u);
+                        self->busyCursor = (u32)LoadCursorFromFileA(name.a);
                     }
                     self->busy = 1;
                 }
-                s32 n = call_import(0x004772c8, 1u);
-                while (n < 0) n = call_import(0x004772c8, 1u);
-                call_import(0x004772fc, self->busyCursor);
+                s32 n = (u32)ShowCursor(1u);
+                while (n < 0) n = (u32)ShowCursor(1u);
+                SetCursor(self->busyCursor);
             }
-            call_import(0x004772d0, *P<u32>(G<u32>(0x004aa4a0) + 8));
-            if (call_import(0x004772d4, pt.a) != 0) {
+            SetCapture(*P<u32>(G<u32>(0x004aa4a0) + 8));
+            if ((u32)GetCursorPos(pt.a) != 0) {
                 self->pending = 1;
-                call_import(0x004772d8, *P<u32>(G<u32>(0x004aa4a0) + 8), pt.a);
+                ScreenToClient(*P<u32>(G<u32>(0x004aa4a0) + 8), pt.a);
                 self->pos = (u16)*P<u32>(pt.a) | ((u32)(u16)*P<u32>(pt.a + 4) << 16);
-                if ((u8)call_this(0x00410a40, self) != 0) {
-                    call_this(0x00410d20, self);
+                if ((u8)(u32)Pointer_Follow(self) != 0) {
+                    Pointer_Release(self);
                     self->pending = 0;
                 }
             }
         } else {
             G<u8>(0x004855ae) = 0;
-            call_import(0x004772dc);
+            ReleaseCapture();
             if (self->busy != 0) {
-                call_import(0x004772fc, call_import(0x004772e0, 0u, 0x7f00u));
+                SetCursor((u32)LoadCursorA(0u, 0x7f00u));
                 self->busy = 0;
             }
             if (show != 0) {
-                s32 n = call_import(0x004772c8, 1u);
-                while (n < 0) n = call_import(0x004772c8, 1u);
+                s32 n = (u32)ShowCursor(1u);
+                while (n < 0) n = (u32)ShowCursor(1u);
             }
         }
     }
@@ -1315,19 +1295,19 @@ DECOMP_THISCALL(0x00411dc0, Cursor_Capture);
 // -1 without): looks it up in the table 004855E8 (00446ea0), calls virtual 18h with the
 // id and its value at +1Ch; when active (+18h), repositions: a kind with type 5 moves by its
 // offset (+32h, +34h), others record the id at +88h and move by the byte at +16Dh.
-static void Obj_SwitchKind(P<u8> self, s32 id) {
+void Obj_SwitchKind(P<u8> self, s32 id) {
     P<u8> cur = *P<u32>(self + 0x40);
     s32 curId;
     if (cur == 0) curId = -1;
     else curId = *P<s32>(cur + 4);
     if (curId != id) {
-        P<u8> entry = call_this(0x00446ea0, 0x004855e8u, id);
+        P<u8> entry = Text_GetByPointer(0x004855e8u, id);
         if (entry != 0) {
             call_virtual(self, 0x18, id, (s32)*P<s16>(entry + 0x1c), 0u);
             if (*P<u8>(self + 0x18) != 0) {
                 P<u8> kind = *P<u32>(self + 0x40);
                 if (*P<u8>(kind + 8) == 5) {
-                    call_this(0x00405c00, self, *P<s32>(self + 0x9c) - (s32)*P<s16>(kind + 0x32),
+                    Obj_MoveTo(self, *P<s32>(self + 0x9c) - (s32)*P<s16>(kind + 0x32),
                               *P<s32>(self + 0xa0) - (s32)*P<s16>(kind + 0x34));
                     return;
                 }
@@ -1335,7 +1315,7 @@ static void Obj_SwitchKind(P<u8> self, s32 id) {
                 if (kind == 0) kid = -1;
                 else kid = *P<s32>(kind + 4);
                 *P<s32>(self + 0x88) = kid;
-                call_this(0x00405c00, self, *P<s32>(self + 0x9c), *P<s32>(self + 0xa0) - (u32)*P<u8>(kind + 0x16d));
+                Obj_MoveTo(self, *P<s32>(self + 0x9c), *P<s32>(self + 0xa0) - (u32)*P<u8>(kind + 0x16d));
             }
         }
     }
@@ -1348,7 +1328,7 @@ DECOMP_THISCALL(0x00411fb0, Obj_SwitchKind);
 // it is also kept where the object fits (screen width 004AAD0C minus its
 // width, height 004AAD10 minus its +169h rows; at least +16Dh from the top),
 // and, outside the toolbox (00449d00), snapped to the 16-pixel tile grid.
-static Point Pointer_ToWorld(P<u8> self, PointC at) {
+Point Pointer_ToWorld(P<u8> self, PointC at) {
     s32 wx = at.x + G<s32>(0x004aad24);
     s32 wy = at.y + G<s32>(0x004aad28);
     if (wx < 0) wx = 0;
@@ -1360,7 +1340,7 @@ static Point Pointer_ToWorld(P<u8> self, PointC at) {
         if (wx > G<s32>(0x004aad0c) - *P<u16>(obj + 0x14)) wx = G<s32>(0x004aad0c) - *P<u16>(obj + 0x14);
         if (wy < (s32)*P<u8>(obj + 0x16d)) wy = *P<u8>(obj + 0x16d);
         if (wy > G<s32>(0x004aad10) - *P<u8>(obj + 0x169) * 16) wy = G<s32>(0x004aad10) - *P<u8>(obj + 0x169) * 16;
-        if (!call_this<bool>(0x00449d00, 0x004aa5b8u, wx, wy)) {
+        if (!Obj_HandlesPoint(0x004aa5b8u, wx, wy)) {
             wx -= wx % 16;
             wy -= wy % 16;
         }
@@ -1391,9 +1371,9 @@ struct RecFull : RecMid {  // vtable 004777D0, 10Ch bytes
 // `id` (0 when the allocation fails).
 // DECOMP_PLAIN
 // DECOMP_TEMPLATE_MEMBER ?AddCopy@?$PtrArrayT@UM_004580a0@@$09@@UAEXIPAX@Z: VC5 makes this function as the container template instance's member (the template in this file); this text is for compilers that don't make it themselves
-static void Record_Clone(P<u8> self, u32 id, P<RecFull> s) {
+void Record_Clone(P<u8> self, u32 id, P<RecFull> s) {
     P<RecFull> r;
-    P<RecFull> o = rt_call(0x00465ce0, 0x10cu);
+    P<RecFull> o = crt_new(0x10cu);
     if (o != 0) {
         o->f4 = s->f4; o->r8 = s->r8; o->b18 = s->b18; o->f1c = s->f1c; o->f20 = s->f20;
         o->vt = 0x00477820;
@@ -1427,7 +1407,7 @@ struct PtrArray {
     u32 count;
 };
 // DECOMP_TEMPLATE_MEMBER ?Set@?$PtrArrayT@UM_004580a0@@$09@@UAEIII@Z: VC5 makes this function as the container template instance's member (the template in this file); this text is for compilers that don't make it themselves
-static u32 Array_SetSlot(P<PtrArray> self, u32 index, u32 value) {
+u32 Array_SetSlot(P<PtrArray> self, u32 index, u32 value) {
     if (index >= self->capacity) {
         call_virtual(self, 0, 1 - s1_ftol((double)(u64)index * G<double>(0x00477838)));
     }
@@ -1449,12 +1429,12 @@ struct SmallBuffer {
 };
 // 00412410: clears a small buffer object: vtable 00477798, frees the block at 4.
 // DECOMP_TEMPLATE_MEMBER ??1?$PtrListT@UM_004580a0@@$09@@UAE@XZ: VC5 makes this function as the container template instance's member (the template in this file); this text is for compilers that don't make it themselves
-static void Buffer_Reset(P<SmallBuffer> self) {
+void Buffer_Reset(P<SmallBuffer> self) {
     u32 block = self->block;
     self->used = 0;
     self->vtable = 0x00477798;
     self->size = 0;
-    if (block != 0) rt_call(0x00465cd0, block);
+    if (block != 0) crt_delete(block);
     self->block = 0;
 }
 DECOMP_THISCALL(0x00412410, Buffer_Reset);
@@ -1472,7 +1452,7 @@ static inline u32 g1_ftol(double v) { return (u32)(s64)v; }
 // at 00477838) when full, stores it through virtual 28h at the old count; returns that index, or -1
 // (count restored) when the store fails.
 // DECOMP_TEMPLATE_MEMBER ?Append@?$PtrListT@UM_004580a0@@$09@@UAEHI@Z: VC5 makes this function as the container template instance's member (the template in this file); this text is for compilers that don't make it themselves
-static s32 Array_Append(P<ValueArray> self, u32 value) {
+s32 Array_Append(P<ValueArray> self, u32 value) {
     ValueArray* a = self.n();
     if (a->count >= a->capacity) {
         call_virtual(a, 0, 1 - g1_ftol((double)(u64)a->count * G<double>(0x00477838)));
@@ -1487,7 +1467,7 @@ DECOMP_THISCALL(0x00412440, Array_Append);
 // DECOMP_SYMBOLS 4: STAND-IN, register choices of 004124b0 with the classes named (the names and functions before it set them)
 // 004124b0: as 004123a0, but gives up (returns 0) when the index is past the count at +0Ch.
 // DECOMP_TEMPLATE_MEMBER ?Set@?$PtrListT@UM_004580a0@@$09@@UAEIII@Z: VC5 makes this function as the container template instance's member (the template in this file); this text is for compilers that don't make it themselves
-static u32 Array_SetSlotChecked(P<PtrArray> self, u32 index, u32 value) {
+u32 Array_SetSlotChecked(P<PtrArray> self, u32 index, u32 value) {
     if (index > self->count) return 0;
     if (index >= self->capacity) {
         call_virtual(self, 0, 1 - s1_ftol((double)(u64)index * G<double>(0x00477838)));
@@ -1504,7 +1484,7 @@ DECOMP_THISCALL(0x004124b0, Array_SetSlotChecked);
 
 // 00412540: index of the pointer in the list (items at +04, count at +0Ch), or -1.
 // DECOMP_TEMPLATE_MEMBER ?IndexOf@?$PtrListT@UM_004580a0@@$09@@UAEHI@Z: VC5 makes this function as the container template instance's member (the template in this file); this text is for compilers that don't make it themselves
-static s32 PtrList_IndexOf(P<u8> self, u32 item) {
+s32 PtrList_IndexOf(P<u8> self, u32 item) {
     s32 found = -1;
     if (item == 0) return -1;
     u32 n = *P<u32>(self + 0xc);
@@ -1521,40 +1501,40 @@ DECOMP_THISCALL(0x00412540, PtrList_IndexOf);
 // 00412580: destructor step with deleting flag: sets the vtable, clears the count (+08),
 // frees the buffer at +04 and clears it.
 // DECOMP_TEMPLATE_MEMBER ??_G?$PtrArrayT@UM_004580a0@@$09@@UAEPAXI@Z: VC5 makes this function as the container template instance's member (the template in this file); this text is for compilers that don't make it themselves
-static u32 Buffer_Delete(P<u8> self, u32 flags) {
+u32 Buffer_Delete(P<u8> self, u32 flags) {
     u32 buf = *P<u32>(self + 4);
     *P<u32>(self) = 0x00477798;
     *P<u32>(self + 8) = 0;
-    if (buf) rt_call(0x00465cd0, buf);
+    if (buf) crt_delete(buf);
     *P<u32>(self + 4) = 0;
-    if (flags & 1) rt_call(0x00465cd0, self);
+    if (flags & 1) crt_delete(self);
     return self;
 }
 DECOMP_THISCALL(0x00412580, Buffer_Delete);
 
 // 004125c0: scalar deleting destructor: runs 00412410, frees when bit 0 of flags is set.
 // DECOMP_TEMPLATE_MEMBER ??_G?$PtrListT@UM_004580a0@@$09@@UAEPAXI@Z: VC5 makes this function as the container template instance's member (the template in this file); this text is for compilers that don't make it themselves
-static u32 Obj412410_Delete(P<u8> self, u32 flags) {
-    call_this(0x00412410, self);
-    if (flags & 1) rt_call(0x00465cd0, self);
+u32 Obj412410_Delete(P<u8> self, u32 flags) {
+    Buffer_Reset(self);
+    if (flags & 1) crt_delete(self);
     return self;
 }
 DECOMP_THISCALL(0x004125c0, Obj412410_Delete);
 
 // 004125e0: scalar deleting destructor around 00458270.
 // DECOMP_COMPILER_MADE M_004580a0: VC5 makes this deleting destructor itself (with the class's vtable), as the original's compiler did; this text is for compilers that don't make it themselves
-static u32 Obj458270_Delete(P<u8> self, u32 flags) {
-    call_this(0x00458270, self);
-    if (flags & 1) rt_call(0x00465cd0, self);
+u32 Obj458270_Delete(P<u8> self, u32 flags) {
+    Obj4777d0_Destroy(self);
+    if (flags & 1) crt_delete(self);
     return self;
 }
 DECOMP_THISCALL(0x004125e0, Obj458270_Delete);
 
 // 00412600: scalar deleting destructor around 00436a00.
 // DECOMP_COMPILER_MADE M_004369d0: VC5 makes this deleting destructor itself (with the class's vtable), as the original's compiler did; this text is for compilers that don't make it themselves
-static u32 Obj436a00_Delete(P<u8> self, u32 flags) {
-    call_this(0x00436a00, self);
-    if (flags & 1) rt_call(0x00465cd0, self);
+u32 Obj436a00_Delete(P<u8> self, u32 flags) {
+    Ctor_477820(self);
+    if (flags & 1) crt_delete(self);
     return self;
 }
 DECOMP_THISCALL(0x00412600, Obj436a00_Delete);

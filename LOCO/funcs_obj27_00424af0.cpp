@@ -1,5 +1,5 @@
 // obj27_00424af0: object 27 of the game code, functions 00424af0..00424e00; where it starts: guess (config/files.tsv)
-#include "decomp/decomp.h"
+#include "game/functions.h"
 #include <stdlib.h>
 
 // An object that owns two sub-objects (+10h, +24h) and a buffer (+20h).
@@ -24,7 +24,7 @@ struct OwnerObj {
 #pragma intrinsic(abs)
 
 // 00424af0: constructor: clears the fields, sets vtable 00477C18, then runs 00424bf0.
-static P<OwnerObj> OwnerObj_Construct(P<OwnerObj> self, u32 a, u32 b, u32 /*unused*/) {
+P<OwnerObj> OwnerObj_Construct(P<OwnerObj> self, u32 a, u32 b, u32 /*unused*/) {
     *P<u32>(self) = 0x00477c18;
     self->child = 0;
     self->child2 = 0;
@@ -34,14 +34,14 @@ static P<OwnerObj> OwnerObj_Construct(P<OwnerObj> self, u32 a, u32 b, u32 /*unus
     self->f164 = 0;
     self->f32 = 0;
     self->f34 = 0;
-    call_this(0x00424bf0, self, a, b);
+    PieceData_Load(self, a, b);
     return self;
 }
 DECOMP_CONSTRUCTOR(0x00424af0, OwnerObj_Construct);
 
 // 00424b40: deleting destructor of OwnerObj.
 // DECOMP_COMPILER_MADE M_00424af0: VC5 makes this deleting destructor itself (with the class's vtable and its destructor 00424ba0 inlined), as the original's compiler did; this text is for compilers that don't make it themselves
-static P<OwnerObj> OwnerObj_Destroy(P<OwnerObj> self, u32 flags) {
+P<OwnerObj> OwnerObj_Destroy(P<OwnerObj> self, u32 flags) {
     P<u32> c = self->child;
     self->vtable = 0x00477c18;
     self->flag162 = 0;
@@ -50,7 +50,7 @@ static P<OwnerObj> OwnerObj_Destroy(P<OwnerObj> self, u32 flags) {
         self->child = 0;
     }
     if (self->f20) {
-        rt_call(0x00465cd0, self->f20);
+        crt_delete(self->f20);
         self->f20 = 0;
     }
     P<u32> c2 = self->child2;
@@ -58,14 +58,14 @@ static P<OwnerObj> OwnerObj_Destroy(P<OwnerObj> self, u32 flags) {
         call_virtual(c2, 0, 1u);
         self->child2 = 0;
     }
-    if (flags & 1) rt_call(0x00465cd0, self);
+    if (flags & 1) crt_delete(self);
     return self;
 }
 DECOMP_THISCALL(0x00424b40, OwnerObj_Destroy);
 
 // 00424ba0: the destructor body of OwnerObj without the delete.
 // DECOMP_INLINE_DESTRUCTOR: inlined in the compiler-made 00424b40, out of line here (STAND-IN reference, rule in tools/decomp_match.py destructor_head)
-static void OwnerObj_Release(P<OwnerObj> self) {
+void OwnerObj_Release(P<OwnerObj> self) {
     *P<u32>(self) = 0x00477c18;
     P<u32> c = self.n()->child;
     self->flag162 = 0;
@@ -74,7 +74,7 @@ static void OwnerObj_Release(P<OwnerObj> self) {
         self->child = 0;
     }
     if (self->f20) {
-        rt_call(0x00465cd0, self->f20);
+        crt_delete(self->f20);
         self->f20 = 0;
     }
     P<u32> c2 = self->child2;
@@ -123,13 +123,13 @@ struct PieceData {
 // 00424bf0: sets up the piece data of `id` (kind from 00446030, all state reset) and loads it from
 // "<dir><name>.dat" (picture "<dir><name>.bmp" at +48h): from the open archive (0045cd00, a reader
 // 00464490 deleted after) or else from disk through an ifstream; virtual slot 0Ch reads it.
-static void PieceData_Load(P<PieceData> self, u32 id, u32 name) {
+void PieceData_Load(P<PieceData> self, u32 id, u32 name) {
     StackBuf size(4);
     LocalObjectV file(0x5c, 0xc, 0x00463890, 0x00463a80, 0x00464620);
     StackBuf entry_name(0x108);
     StackBuf path(0x108);
     self->id = id;
-    self->kind = call_fn<u8>(0x00446030, id);
+    self->kind = PackedValueFilter(id);
     self->xc = 0;
     self->x38 = 0;
     self->x3c = 0;
@@ -150,25 +150,25 @@ static void PieceData_Load(P<PieceData> self, u32 id, u32 name) {
     self->x14d = 0;
     self->x15c = -1;
     if (name == 0) return;
-    rt_call(0x00466d60, path.a, 0x0047e368u, 0x004a99c8u, name);
-    rt_call(0x00466d60, (u32)P<char>(self->picture), 0x0047e35cu, 0x004a99c8u, name);
+    crt_sprintf(path.a, 0x0047e368u, 0x004a99c8u, name);
+    crt_sprintf((u32)P<char>(self->picture), 0x0047e35cu, 0x004a99c8u, name);
     if (Archive_Open()) {
-        rt_call(0x00466d60, entry_name.a, 0x0047e354u, name);
-        u32 entry = call_this(0x0045cd00, 0x00485600u, entry_name.a, size.a);
+        crt_sprintf(entry_name.a, 0x0047e354u, name);
+        u32 entry = ResourceFile_Load(0x00485600u, entry_name.a, size.a);
         if (entry != 0) {
             u32 r = new_object(0x5c, 0x00464490, entry, *P<u32>(size.a), 1u);
             if (r != 0) {
                 self->loaded = call_virtual<u8>(self, 0xc, r);
                 call_virtual(r + *P<u32>(*P<u32>(r) + 4), 0, 1u);
             }
-            rt_call(0x00466c70, entry);
+            crt_free(entry);
         }
     }
     if (self->loaded == 0) {
-        call_this(0x00463aa0, file.a, path.a, 0x20u, G<u32>(0x00479190));
+        IFStream_Open(file.a, path.a, 0x20u, G<u32>(0x00479190));
         if (*P<s32>(*P<u32>(*P<u32>(*P<u32>(file.a) + 4) + file.a + 4) + 0x4c) != -1) {
             self->loaded = call_virtual<u8>(self, 0xc, file.a);
-            call_this(0x00463b10, file.a);
+            IFStream_Close(file.a);
         }
     }
 }
@@ -222,11 +222,11 @@ struct AnimDef {
 // One line of the stream into buf (at most 104h bytes), with the stream locked around it.
 static inline void Stream_GetLine(u32 stream, u32 buf) {
     u32 ios = stream + *P<s32>(*P<u32>(stream) + 4);
-    if (*P<s32>(ios + 0x34) < 0) rt_call(0x00464d90, ios + 0x38);
+    if (*P<s32>(ios + 0x34) < 0) crt_mtlock(ios + 0x38);
     *P<u32>(stream + 4) += 1;
-    call_this(0x00464c70, stream, buf, 0x104u, 0xau);
+    IStream_Get(stream, buf, 0x104u, 0xau);
     ios = stream + *P<s32>(*P<u32>(stream) + 4);
-    if (*P<s32>(ios + 0x34) < 0) rt_call(0x00464da0, ios + 0x38);
+    if (*P<s32>(ios + 0x34) < 0) crt_mtunlock(ios + 0x38);
 }
 
 static inline bool Stream_Failed(u32 stream) {
@@ -240,71 +240,71 @@ static inline bool Stream_Failed(u32 stream) {
 // (starting with a slash) after it, then loads the picture named by the file with the last two letters replaced
 // (0042a110, 0042ab10; dropped when empty) and works out the frame size. False on a bad value or
 // a missing end word, and when the frame sets cannot be allocated.
-static bool AnimDef_Read(P<AnimDef> self, u32 stream) {
+bool AnimDef_Read(P<AnimDef> self, u32 stream) {
     StackVar<u16> value;
     bool ok = true;
     s32 i;
     StackBuf word(0x108);
     StackBuf path(0x108);
-    call_this(0x004649f0, stream, word.a);
-    while (rt_call(0x00471480, word.a, 0x0047e3ccu) != 0 && !Stream_Failed(stream)) {
-        if (rt_call(0x00471480, word.a, 0x0047e870u) == 0) {
-            call_this(0x004649f0, stream, word.a);
-            call_this(0x00464750, call_this<u32>(0x00464bc0, call_this<u32>(0x00464bc0, stream, &self->buttonX), &self->buttonY), &self->buttonFrames);
+    IStream_ReadWord(stream, word.a);
+    while (crt_stricmp(word.a, 0x0047e3ccu) != 0 && !Stream_Failed(stream)) {
+        if (crt_stricmp(word.a, 0x0047e870u) == 0) {
+            IStream_ReadWord(stream, word.a);
+            IStream_ReadU16(IStream_ReadS16(IStream_ReadS16(stream, &self->buttonX), &self->buttonY), &self->buttonFrames);
             if (self->buttonFrames == 0) self->buttonFrames = 3;
-        } else if (rt_call(0x00471480, word.a, 0x0047e73cu) == 0) {
+        } else if (crt_stricmp(word.a, 0x0047e73cu) == 0) {
             Stream_GetLine(stream, word.a);
             u32 name = self.a + 0x14d;
-            rt_call(0x004661f0, name, word.a + 1, 10u);
+            crt_strncpy(name, word.a + 1, 10u);
             self->nameEnd = 0;
             if (self->name[str_len(name) - 1] == '\r' || self->name[str_len(name) - 1] == '\n') self->name[str_len(name) - 1] = 0;
             if (self->name[str_len(name) - 1] == '\r' || self->name[str_len(name) - 1] == '\n') self->name[str_len(name) - 1] = 0;
-        } else if (rt_call(0x00471480, word.a, 0x0047e868u) == 0) {
-            call_this(0x00464bc0, stream, &self->hotX);
-            call_this(0x00464bc0, stream, &self->hotY);
-        } else if (rt_call(0x00471480, word.a, 0x0047e85cu) == 0) {
-            call_this(0x004646c0, stream, &self->shadowId);
-        } else if (rt_call(0x00471480, word.a, 0x0047e84cu) == 0) {
-            call_this(0x004646c0, stream, &self->shadowX);
-            call_this(0x004646c0, stream, &self->shadowY);
-        } else if (rt_call(0x00471480, word.a, 0x0047e840u) == 0) {
-        } else if (rt_call(0x00471480, word.a, 0x0047e82cu) == 0) {
+        } else if (crt_stricmp(word.a, 0x0047e868u) == 0) {
+            IStream_ReadS16(stream, &self->hotX);
+            IStream_ReadS16(stream, &self->hotY);
+        } else if (crt_stricmp(word.a, 0x0047e85cu) == 0) {
+            IStream_ReadS32(stream, &self->shadowId);
+        } else if (crt_stricmp(word.a, 0x0047e84cu) == 0) {
+            IStream_ReadS32(stream, &self->shadowX);
+            IStream_ReadS32(stream, &self->shadowY);
+        } else if (crt_stricmp(word.a, 0x0047e840u) == 0) {
+        } else if (crt_stricmp(word.a, 0x0047e82cu) == 0) {
             self->flags |= 0x400;
-        } else if (rt_call(0x00471480, word.a, 0x0047e824u) == 0) {
+        } else if (crt_stricmp(word.a, 0x0047e824u) == 0) {
             self->flags |= 2;
-        } else if (rt_call(0x00471480, word.a, 0x0047e814u) == 0) {
-            call_this(0x004646c0, call_this<u32>(0x004646c0, stream, &self->must), &self->cant);
-        } else if (rt_call(0x00471480, word.a, 0x0047e804u) == 0) {
-            call_this(0x00464f70, stream, &self->maxInstances);
-        } else if (rt_call(0x00471480, word.a, 0x0047e7ecu) == 0) {
-            call_this(0x00464750, stream, &self->frames);
+        } else if (crt_stricmp(word.a, 0x0047e814u) == 0) {
+            IStream_ReadS32(IStream_ReadS32(stream, &self->must), &self->cant);
+        } else if (crt_stricmp(word.a, 0x0047e804u) == 0) {
+            IStream_ReadU32(stream, &self->maxInstances);
+        } else if (crt_stricmp(word.a, 0x0047e7ecu) == 0) {
+            IStream_ReadU16(stream, &self->frames);
             if (self->frames == 0) self->frames = 1;
-        } else if (rt_call(0x00471480, word.a, 0x0047e7d4u) == 0) {
-            call_this(0x00464750, stream, &self->setCount);
+        } else if (crt_stricmp(word.a, 0x0047e7d4u) == 0) {
+            IStream_ReadU16(stream, &self->setCount);
             if (self->setCount > 0) {
-                self->sets = rt_call(0x00465ce0, self->setCount * 0x18);
+                self->sets = crt_new(self->setCount * 0x18);
                 if (self->sets == 0) return false;
             }
-        } else if (rt_call(0x00471480, word.a, 0x0047e7c0u) == 0 || rt_call(0x00471480, word.a, 0x0047e7a4u) == 0) {
-            call_this(0x00464bc0, call_this<u32>(0x00464bc0, stream, &self->cursorSet), &self->cursorDefault);
+        } else if (crt_stricmp(word.a, 0x0047e7c0u) == 0 || crt_stricmp(word.a, 0x0047e7a4u) == 0) {
+            IStream_ReadS16(IStream_ReadS16(stream, &self->cursorSet), &self->cursorDefault);
             if (self->cursorSet != -1 && self->cursorSet >= (s32)self->setCount) ok = false;
             if (self->cursorDefault != -1 && self->cursorDefault >= (s32)self->setCount) ok = false;
             i = 0;
             if (self->setCount > 0) {
                 do {
                     mem_set(self->sets.a + i * 0x18, 0, 0x18);
-                    call_this(0x004649f0, stream, word.a);
-                    call_this(0x00464750, stream, self->sets.a + i * 0x18);
-                    call_this(0x00464750, stream, self->sets.a + i * 0x18 + 2);
-                    call_this(0x00464750, stream, self->sets.a + i * 0x18 + 4);
-                    call_this(0x00464750, stream, value.a);
+                    IStream_ReadWord(stream, word.a);
+                    IStream_ReadU16(stream, self->sets.a + i * 0x18);
+                    IStream_ReadU16(stream, self->sets.a + i * 0x18 + 2);
+                    IStream_ReadU16(stream, self->sets.a + i * 0x18 + 4);
+                    IStream_ReadU16(stream, value.a);
                     *P<u8>(self->sets.a + i * 0x18 + 0x17) = *P<u8>(value.a);
-                    call_this(0x004646c0, stream, self->sets.a + i * 0x18 + 8);
-                    call_this(0x00464bc0, stream, self->sets.a + i * 0x18 + 0xc);
-                    call_this(0x00464bc0, stream, self->sets.a + i * 0x18 + 0xe);
-                    call_this(0x004646c0, stream, self->sets.a + i * 0x18 + 0x10);
-                    call_this(0x00464750, stream, self->sets.a + i * 0x18 + 0x14);
-                    call_this(0x00464750, stream, value.a);
+                    IStream_ReadS32(stream, self->sets.a + i * 0x18 + 8);
+                    IStream_ReadS16(stream, self->sets.a + i * 0x18 + 0xc);
+                    IStream_ReadS16(stream, self->sets.a + i * 0x18 + 0xe);
+                    IStream_ReadS32(stream, self->sets.a + i * 0x18 + 0x10);
+                    IStream_ReadU16(stream, self->sets.a + i * 0x18 + 0x14);
+                    IStream_ReadU16(stream, value.a);
                     *P<u8>(self->sets.a + i * 0x18 + 0x16) = *P<u8>(value.a);
                     if (*P<u16>(self->sets.a + i * 0x18 + 4) <= 0) *P<u16>(self->sets.a + i * 0x18 + 4) = 1;
                     if (P<FrameSet>(self->sets.a + i * 0x18)->first == P<FrameSet>(self->sets.a + i * 0x18)->last && P<FrameSet>(self->sets.a + i * 0x18)->next == i) P<FrameSet>(self->sets.a + i * 0x18)->next = -1;
@@ -316,18 +316,18 @@ static bool AnimDef_Read(P<AnimDef> self, u32 stream) {
         } else {
             break;
         }
-        call_this(0x004649f0, stream, word.a);
+        IStream_ReadWord(stream, word.a);
     }
-    if (rt_call(0x00471480, word.a, 0x0047e3ccu) != 0) ok = false;
+    if (crt_stricmp(word.a, 0x0047e3ccu) != 0) ok = false;
     Stream_GetLine(stream, word.a);
     while (*P<u8>(word.a) != '/' && !Stream_Failed(stream)) Stream_GetLine(stream, word.a);
     while (*P<u8>(word.a) == '/' && !Stream_Failed(stream)) Stream_GetLine(stream, word.a);
     if (str_len(self.a + 0x48) > 2) {
         str_copy(path.a, self.a + 0x48);
         str_copy(path.a + str_len(path.a) - 2, 0x0047e7a0u);
-        self->image = new_object(0x20, 0x0042a110);
+        self->image = new_object(0x20, Ctor_477d28);
         if (self->image != 0) {
-            call_this(0x0042ab10, self->image, path.a, 0u, 0u, 0u);
+            Picture_Load(self->image, path.a, 0u, 0u, 0u);
             P<u32> img = self->image;
             if (img[6] == 0 && img[7] == 0) {
                 if (img != 0) call_virtual(img, 0, 1u);

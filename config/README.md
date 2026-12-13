@@ -15,7 +15,8 @@ Each `.tsv` file has a header row, and each one-column list (`.txt`) starts with
 | `head_symbols.tsv` | per source file, the number of unused names declared at its top, standing for the declarations of the original's headers in front of the file's code (they change the compiler's register choices; INFERRED.md) |
 | `address_names.tsv` | functions whose constants stay plain numbers instead of named addresses (`fixed`) |
 | `classes.tsv` | the classes rebuilt from the exe: destructor, constructors, whether the destructor is virtual |
-| `call_names.txt`, `fn_names.txt`, `call_members.txt` | functions the code calls by name with their own types (as plain functions, or as members of their class) |
+| `call_names.txt`, `fn_names.txt` | functions the code calls by name with their own types (as plain functions, or as members of their class) |
+| `call_members.tsv` | member functions that leave their object unused: the source writes them as members (`u32 self` first), the original declared them `__stdcall` or `__cdecl` without it; `tools/call_names.py` gives this build the original's form |
 | `ctor_names.txt`, `dtor_names.txt` | constructors and destructors called by name |
 | `call_rawptr.txt`, `call_rawref.txt`, `call_ret.tsv` | how some of those are declared: plain pointer parameters, parameters passed on unchanged, another result type |
 | `library_names.tsv` | library functions the game calls, by their real names in Visual C++ 5.0's libraries, with the evidence |

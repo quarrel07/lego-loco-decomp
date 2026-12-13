@@ -1,13 +1,13 @@
 // obj68_0044f3a0: object 68 of the game code, functions 0044f3a0..00450d60; where it starts: guess (config/files.tsv)
-#include "decomp/decomp.h"
+#include "game/functions.h"
 
 // 0044f3a0: marks the object (mode 2, copy of +88h at +2Eh), runs 0044D740(0) and appends it to the queue at +124h.
-static bool Queue_Append(P<u8> self, P<u8> obj) {
+bool Queue_Append(P<u8> self, P<u8> obj) {
     u32 v = *P<u32>(self + 0x88);
     *P<u32>(obj + 0x60) = 2;
     *P<u32>(obj + 0x2e) = v;
-    call_this(0x0044d740, obj, 0u);
-    P<u32> node = rt_call(0x00465ce0, 8u);
+    Group_SetMode(obj, 0u);
+    P<u32> node = crt_new(8u);
     node[0] = obj;
     node[1] = 0;
     P<u32> head = *P<u32>(self + 0x124);
@@ -36,17 +36,17 @@ struct QHead {
     u32 first;  // 124
 };
 // 0044f410: removes (and frees) the queue entry whose object has the given id (+7Ah) and kind (+78h). True when found.
-static bool Queue_Remove(P<QHead> self, u32 id, u8 kind) {
+bool Queue_Remove(P<QHead> self, u32 id, u8 kind) {
     P<QNode> prev = 0u;
     for (P<QNode> node = self->first; node != 0; node = node->next) {
         if (P<QItem>(node->obj)->id == id && P<QItem>(node->obj)->kind == kind) {
             if (prev != 0) {
                 prev->next = node->next;
-                rt_call(0x00465cd0, node);
+                crt_delete(node);
                 return true;
             }
             self->first = node->next;
-            rt_call(0x00465cd0, node);
+            crt_delete(node);
             return true;
         }
         prev = node;
@@ -57,29 +57,29 @@ DECOMP_THISCALL(0x0044f410, Queue_Remove);
 
 // 0044f490: constructor of the class with vtable 00478428: its base (00413ab0 with the two
 // arguments), then its setup (00451180).
-static P<u8> Obj478428_Construct(P<u8> self, u32 a, u32 b) {
-    base_ctor(0x00413ab0, self, a, b);
+P<u8> Obj478428_Construct(P<u8> self, u32 a, u32 b) {
+    base_ctor(Obj477898_Init, self, a, b);
     *P<u32>(self) = 0x00478428;
-    call_this(0x00451180, self);
+    MenuReset_Reset(self);
     return self;
 }
 DECOMP_CONSTRUCTOR(0x0044f490, Obj478428_Construct);
 
 // 0044f4f0: scalar-deleting destructor: runs 0044f510, then frees the object when bit 0 of the flags is set.
 // DECOMP_COMPILER_MADE M_0044f490: VC5 makes this deleting destructor itself (with the class's vtable), as the original's compiler did; this text is for compilers that don't make it themselves
-static P<u32> Obj_0044f4f0_Destroy(P<u32> self, u8 flags) {
-    call_this(0x0044f510, self);
-    if (flags & 1) rt_call(0x00465cd0, self);
+P<u32> Obj_0044f4f0_Destroy(P<u32> self, u8 flags) {
+    Obj478428_Destroy(self);
+    if (flags & 1) crt_delete(self);
     return self;
 }
 DECOMP_THISCALL(0x0044f4f0, Obj_0044f4f0_Destroy);
 
 // 0044f510: destructor of the class with vtable 00478428: 00451440, then its base
 // class (00413b70).
-static void Obj478428_Destroy(P<u8> self) {
+void Obj478428_Destroy(P<u8> self) {
     *P<u32>(self) = 0x00478428;
-    call_this(0x00451440, self);
-    base_dtor(0x00413b70, self);
+    Dialog_FreeChildren(self);
+    base_dtor(Obj477898_Destroy, self);
 }
 DECOMP_DESTRUCTOR(0x0044f510, Obj478428_Destroy);
 
@@ -106,35 +106,35 @@ struct BoardMode {  // the object at 004FD3ACh: mode at +7C4h
 // entry missing (and a real step) it appends the formatted numbers to the section (00452df0); with
 // `record` set and the entry found, or the step -1, it returns false. Then 0044f560 copies
 // 004851F4 to +3074h, runs 00408130(8), 00450240 and 00450520 for the step and returns true.
-static u8 Tutorial_Start(P<TutorialHost> self, u32 record, u32 second) {
+u8 Tutorial_Start(P<TutorialHost> self, u32 record, u32 second) {
     StackBuf small(0x14);
     StackBuf buf(0x400);
     self->first = record;
     self->second = second;
     if (P<BoardMode>(G<u32>(0x004fd3ac))->mode == 2 || G<s32>(0x004a9918) == 1) return false;
-    self->step = call_this(0x0044f9a0, self);
+    self->step = (u32)Obj_KindCode(self);
     self->mark_byte = G<u8>(0x00485210);
-    call_this(0x00452d80, G<u32>(0x004a9eec), 0x0047f038u, G<u32>(0x004aa4a8) + 6, 0x004851d0u, buf.a, 0x400u);
+    IniFile_GetString(G<u32>(0x004a9eec), 0x0047f038u, G<u32>(0x004aa4a8) + 6, 0x004851d0u, buf.a, 0x400u);
     *P<u8>(small.a) = G<u8>(0x004851d0);
     mem_set(small.a + 1, 0, 0x13);
-    call_this(0x0044f750, self, small.a);
-    bool skip = rt_call(0x00468060, buf.a, small.a) != 0 ? true : false;
+    NumberPair_Format(self, small.a);
+    bool skip = (u32)crt_strstr(buf.a, small.a) != 0 ? true : false;
     if (skip) goto exists;
     if (self->step == -1) {
     exists:
         if (record != 0) return false;
     } else if (record != 0) {
-        call_this(0x00452d80, G<u32>(0x004a9eec), 0x0047f038u, G<u32>(0x004aa4a8) + 6, 0x004851d0u, buf.a, 0x400u);
+        IniFile_GetString(G<u32>(0x004a9eec), 0x0047f038u, G<u32>(0x004aa4a8) + 6, 0x004851d0u, buf.a, 0x400u);
         *P<u8>(small.a) = G<u8>(0x004851d0);
         mem_set(small.a + 1, 0, 0x13);
-        call_this(0x0044f750, self, small.a);
+        NumberPair_Format(self, small.a);
         str_cat(buf.a, small.a);
-        call_this(0x00452df0, G<u32>(0x004a9eec), 0x0047f038u, G<u32>(0x004aa4a8) + 6, buf.a);
+        IniFile_SetString(G<u32>(0x004a9eec), 0x0047f038u, G<u32>(0x004aa4a8) + 6, buf.a);
     }
     self->mark = G<u32>(0x004851f4);
-    call_fn<u32>(0x00408130, 8u);
-    call_this(0x00450240, self, self->step);
-    call_this(0x00450520, self, self->step);
+    Screen_Switch(8u);
+    MenuScreen_Open(self, self->step);
+    ListPanel_ShowPage(self, self->step);
     return true;
 }
 DECOMP_THISCALL(0x0044f560, Tutorial_Start);
@@ -147,13 +147,13 @@ struct NumberPair {  // the object whose two numbers 0044f750 writes out
 
 // 0044f750: writes the object's numbers into `out` as "(first)" or, when the second (+306Ch) is not 0,
 // "(first,second)" (decimal, _itoa 00467ea0).
-static void NumberPair_Format(P<NumberPair> self, u32 out) {
+void NumberPair_Format(P<NumberPair> self, u32 out) {
     if (self->second == 0) {
         StackBuf text(0x14);
         StackBuf num(0x14);
         *P<u8>(num.a) = G<u8>(0x004851d0);
         mem_set(num.a + 1, 0, 0x13);
-        rt_call(0x00467ea0, self->first, num.a, 10u);
+        crt_itoa(self->first, num.a, 10u);
         *P<u16>(text.a) = G<u16>(0x0047f04c);
         mem_set(text.a + 2, 0, 0x12);
         str_cat(text.a, num.a);
@@ -164,12 +164,12 @@ static void NumberPair_Format(P<NumberPair> self, u32 out) {
         StackBuf text(0x14);
         *P<u8>(num.a) = G<u8>(0x004851d0);
         mem_set(num.a + 1, 0, 0x13);
-        rt_call(0x00467ea0, self->first, num.a, 10u);
+        crt_itoa(self->first, num.a, 10u);
         *P<u16>(text.a) = G<u16>(0x0047f04c);
         mem_set(text.a + 2, 0, 0x12);
         str_cat(text.a, num.a);
         str_cat(text.a, 0x0047f044u);
-        rt_call(0x00467ea0, self->second, num.a, 10u);
+        crt_itoa(self->second, num.a, 10u);
         str_cat(text.a, num.a);
         str_cat(text.a, 0x0047f048u);
         str_copy(out, text.a);
@@ -178,7 +178,7 @@ static void NumberPair_Format(P<NumberPair> self, u32 out) {
 DECOMP_THISCALL(0x0044f750, NumberPair_Format);
 
 // 0044f9a0: maps the kind at +3070h (and the id at +306Ch) to a small code; -1 when none.
-static s32 Obj_KindCode(P<u8> self) {
+s32 Obj_KindCode(P<u8> self) {
     switch (*P<u32>(self + 0x3070)) {
     case 6:
         return 4;
@@ -240,29 +240,29 @@ static inline bool Archive_IsOpen() { return G<u32>(0x00485600) != 0; }
 // 0047F050 and 0047F05C) with 0044fc80: from the open archive (0045cd00, reader 00464490, deleted after)
 // or else from disk through an ifstream (00463890; open 00463aa0, close 00463b10). True if
 // it was read.
-static bool TrackList_Load(P<u8> self) {
+bool TrackList_Load(P<u8> self) {
     StackBuf size(4);
     StackBuf path(0x105);
     *P<u8>(path.a) = G<u8>(0x004851d0);
     mem_set(path.a + 1, 0, 0x104);
     bool ok = false;
     LocalObjectV file(0x5c, 0xc, 0x00463890, 0x00463a80, 0x00464620);
-    rt_call(0x00466d60, path.a, 0x0047e3d0u, 0x004a99c8u, 0x0047f050u, 0x0047f05cu);
+    crt_sprintf(path.a, 0x0047e3d0u, 0x004a99c8u, 0x0047f050u, 0x0047f05cu);
     if (Archive_IsOpen()) {
-        u32 entry = call_this(0x0045cd00, 0x00485600u, path.a + str_len(0x004a99c8u), size.a);
+        u32 entry = ResourceFile_Load(0x00485600u, path.a + str_len(0x004a99c8u), size.a);
         if (entry != 0) {
             u32 r = new_object(0x5c, 0x00464490, entry, *P<u32>(size.a), 1u);
             if (r != 0) {
-                ok = call_this<bool>(0x0044fc80, self, r);
+                ok = TrackTable_Read(self, r);
                 call_virtual(r + *P<u32>(*P<u32>(r) + 4), 0, 1u);
             }
-            rt_call(0x00466c70, entry);
+            crt_free(entry);
         }
     }
     if (!ok) {
-        call_this(0x00463aa0, file.a, path.a, 0x20u, G<u32>(0x00479190));
-        ok = call_this<bool>(0x0044fc80, self, file.a);
-        call_this(0x00463b10, file.a);
+        IFStream_Open(file.a, path.a, 0x20u, G<u32>(0x00479190));
+        ok = TrackTable_Read(self, file.a);
+        IFStream_Close(file.a);
     }
     return ok;
 }
@@ -290,68 +290,68 @@ struct TrackTable {
 // 0044fc80: reads the entry list from a text stream (operator>> 004649f0) until the end word
 // 0047E3CC: "<index> <\sound> <@text> <#> a\ b\ c\ <\l t r b\ \l t r b\>"; a word that should
 // end in '\' and doesn't fails (false). Rectangles are read with strtok (00466390 = atoi).
-static bool TrackTable_Read(P<TrackTable> self, P<u8> stream) {
+bool TrackTable_Read(P<TrackTable> self, P<u8> stream) {
     StackBuf word(0x108);
     StackBuf first(0x108);
     StackBuf second(0x108);
-    call_this(0x004649f0, stream, word.a);
-    while (rt_call(0x00471480, word.a, 0x0047e3ccu) != 0) {
+    IStream_ReadWord(stream, word.a);
+    while (crt_stricmp(word.a, 0x0047e3ccu) != 0) {
         if ((*P<u8>(*P<u32>(*P<u32>(stream) + 4) + stream.a + 8) & 1) != 0) return true;
-        s32 index = rt_call(0x00466390, word.a);
-        call_this(0x004649f0, stream, word.a);
+        s32 index = crt_atoi(word.a);
+        IStream_ReadWord(stream, word.a);
         if (*P<u8>(word.a + str_len(word.a) - 1) != 0x5c) return false;
-        call_this(0x004649f0, stream, word.a);
+        IStream_ReadWord(stream, word.a);
         if (*P<u8>(word.a) == 0x5c) {
-            self->entries[index].sound = rt_call(0x00466390, word.a + 1);
-            call_this(0x004649f0, stream, word.a);
+            self->entries[index].sound = crt_atoi(word.a + 1);
+            IStream_ReadWord(stream, word.a);
         } else {
             self->entries[index].sound = 0xaf;
         }
         if (*P<u8>(word.a) == 0x40) {
-            self->entries[index].text = rt_call(0x00466390, word.a + 1);
-            call_this(0x004649f0, stream, word.a);
+            self->entries[index].text = crt_atoi(word.a + 1);
+            IStream_ReadWord(stream, word.a);
         } else {
             self->entries[index].text = 0x50f8;
         }
         if (*P<u8>(word.a) == 0x23) {
             self->entries[index].marked = 1;
-            call_this(0x004649f0, stream, word.a);
+            IStream_ReadWord(stream, word.a);
         } else {
             self->entries[index].marked = 0;
         }
-        self->entries[index].a = rt_call(0x00466390, word.a);
-        call_this(0x004649f0, stream, word.a);
+        self->entries[index].a = crt_atoi(word.a);
+        IStream_ReadWord(stream, word.a);
         if (*P<u8>(word.a + str_len(word.a) - 1) != 0x5c) return false;
-        call_this(0x004649f0, stream, word.a);
-        self->entries[index].b = rt_call(0x00466390, word.a);
-        call_this(0x004649f0, stream, word.a);
+        IStream_ReadWord(stream, word.a);
+        self->entries[index].b = crt_atoi(word.a);
+        IStream_ReadWord(stream, word.a);
         if (*P<u8>(word.a + str_len(word.a) - 1) != 0x5c) return false;
-        call_this(0x004649f0, stream, word.a);
-        self->entries[index].c = rt_call(0x00466390, word.a);
-        call_this(0x004649f0, stream, word.a);
+        IStream_ReadWord(stream, word.a);
+        self->entries[index].c = crt_atoi(word.a);
+        IStream_ReadWord(stream, word.a);
         if (*P<u8>(word.a + str_len(word.a) - 1) != 0x5c) return false;
         self->entries[index].valid = 1;
-        call_this(0x004649f0, stream, word.a);
+        IStream_ReadWord(stream, word.a);
         if (*P<u8>(word.a) != 0x5c) {
-            call_import(0x00477350, P<Rect>(&self->entries[index].area));
-            call_import(0x00477350, P<Rect>(&self->entries[index].hot));
+            SetRectEmpty(P<Rect>(&self->entries[index].area));
+            SetRectEmpty(P<Rect>(&self->entries[index].hot));
         } else {
             str_copy(first.a, word.a);
             *P<u8>(first.a) = 0x20;
             *P<u8>(first.a + str_len(first.a) - 1) = 0x20;
-            self->entries[index].area.left = rt_call(0x00466390, rt_call(0x004663a0, first.a, 0x0047f044u));
-            self->entries[index].area.top = rt_call(0x00466390, rt_call(0x004663a0, 0u, 0x0047f044u));
-            self->entries[index].area.right = rt_call(0x00466390, rt_call(0x004663a0, 0u, 0x0047f044u));
-            self->entries[index].area.bottom = rt_call(0x00466390, rt_call(0x004663a0, 0u, 0x0047f044u));
-            call_this(0x004649f0, stream, word.a);
+            self->entries[index].area.left = crt_atoi(crt_strtok(first.a, 0x0047f044u));
+            self->entries[index].area.top = crt_atoi(crt_strtok(0u, 0x0047f044u));
+            self->entries[index].area.right = crt_atoi(crt_strtok(0u, 0x0047f044u));
+            self->entries[index].area.bottom = crt_atoi(crt_strtok(0u, 0x0047f044u));
+            IStream_ReadWord(stream, word.a);
             str_copy(second.a, word.a);
             *P<u8>(second.a) = 0x20;
             *P<u8>(second.a + str_len(second.a) - 1) = 0x20;
-            self->entries[index].hot.left = rt_call(0x00466390, rt_call(0x004663a0, second.a, 0x0047f044u));
-            self->entries[index].hot.top = rt_call(0x00466390, rt_call(0x004663a0, 0u, 0x0047f044u));
-            self->entries[index].hot.right = rt_call(0x00466390, rt_call(0x004663a0, 0u, 0x0047f044u));
-            self->entries[index].hot.bottom = rt_call(0x00466390, rt_call(0x004663a0, 0u, 0x0047f044u));
-            call_this(0x004649f0, stream, word.a);
+            self->entries[index].hot.left = crt_atoi(crt_strtok(second.a, 0x0047f044u));
+            self->entries[index].hot.top = crt_atoi(crt_strtok(0u, 0x0047f044u));
+            self->entries[index].hot.right = crt_atoi(crt_strtok(0u, 0x0047f044u));
+            self->entries[index].hot.bottom = crt_atoi(crt_strtok(0u, 0x0047f044u));
+            IStream_ReadWord(stream, word.a);
         }
     }
     return true;
@@ -387,7 +387,7 @@ struct RowList {
 // and the next one (+304Ch) with their slots (+3050h, +3054h), refreshes the view (00414c20) from
 // the row count (00450850 counts them) and drops a neighbor that is a different row of kind 1
 // when the list is sorted (+3070h).
-static void RowList_FindNeighbors(P<RowList> self) {
+void RowList_FindNeighbors(P<RowList> self) {
     if (self->shown > 0) {
         self->prev = self->cur;
         self->prev_slot = self->shown - 1;
@@ -405,20 +405,20 @@ static void RowList_FindNeighbors(P<RowList> self) {
         }
     }
     u32 local4;
-    local4 = call_this(0x00414bb0, self, self->view);
+    local4 = Obj_WaitReady(self, self->view);
     s32 count = 0;
     if (self->flag == 0) {
         count = 1;
     } else {
-        s32 r = call_this(0x00450850, self, 0u, P<u32>(&local4));
+        s32 r = (u32)HelpPanel_FitText(self, 0u, P<u32>(&local4));
         if (r > -1) {
             while (r > -1 && count < 200) {
                 count++;
-                r = call_this(0x00450850, self, count, P<u32>(&local4));
+                r = (u32)HelpPanel_FitText(self, count, P<u32>(&local4));
             }
         }
     }
-    call_this(0x00414c20, self, self->view, local4, 1u);
+    FloatWin_Redraw(self, self->view, local4, 1u);
     s32 cur = self->cur;
     if (self->shown < count - 1) {
         self->next = cur;
@@ -491,34 +491,34 @@ struct MenuScreen {
 // 00455840 with the rectangle at 004AAD14), the one-time setup (0044fb10) and button setup
 // (00454bf0), the 10 ms timer 54h, the position, which arrows show, then the kind's sound
 // (00425f20). Takes one stack argument.
-static void MenuScreen_Open(P<MenuScreen> self, u32 entry) {
+void MenuScreen_Open(P<MenuScreen> self, u32 entry) {
     G<u32>(0x004851f4) = self->music;
-    if (G<u8>(0x00485210) == 1) rt_call(0x00407d20, (u8)1);
-    call_this(0x00411dc0, 0x004854c8u, (u8)0, (u8)0, (u8)0);
-    call_this(0x00455840, 0x004aad08u, G<Rect>(0x004aad14));
-    call_this(0x00456150, 0x004aad08u, (u8)0);
+    if (G<u8>(0x00485210) == 1) MainWnd_SetFullScreen((u8)1);
+    Cursor_Capture(0x004854c8u, (u8)0, (u8)0, (u8)0);
+    ScreenUpdates_MarkRect(0x004aad08u, G<Rect>(0x004aad14));
+    ScreenUpdates_Flush(0x004aad08u, (u8)0);
     G<u32>(0x004851f4) = 8;
     if (self->set_up == 0) {
-        call_this(0x0044fb10, self);
+        TrackList_Load(self);
         self->set_up = 1;
     }
-    self->entry_count = call_this(0x00452170, self);
-    call_this(0x00450520, self, entry);
-    if (G<u32>(0x004fd3bc) != 0) call_this(0x004135b0, G<u32>(0x004fd3bc), (u8)1);
+    self->entry_count = Window_DrawLabel(self);
+    ListPanel_ShowPage(self, entry);
+    if (G<u32>(0x004fd3bc) != 0) ElemArray_UpdateAndApply(G<u32>(0x004fd3bc), (u8)1);
     if (self->buttons_ready != 1) {
-        call_this(0x00454bf0, self->button118);
-        call_this(0x00454bf0, self->button120);
-        call_this(0x00454bf0, self->button128);
-        call_this(0x00454bf0, self->button130);
-        call_this(0x00454bf0, self->button148);
+        Holder_Acquire(self->button118);
+        Holder_Acquire(self->button120);
+        Holder_Acquire(self->button128);
+        Holder_Acquire(self->button130);
+        Holder_Acquire(self->button148);
         self->buttons_ready = 1;
     }
     call_virtual(self, 0x18);
     self->step = 0;
-    self->timer = call_import(0x00477300, self->hwnd, 0x54u, 10u, 0u);
+    self->timer = (u32)SetTimer(self->hwnd, 0x54u, 10u, 0u);
     self->flag14c = 0;
     self->field3064 = 0;
-    call_this(0x00413d90, self, G<s32>(0x004851f8) - 0x120, G<s32>(0x004851fc) - 0xb8);
+    PlacedWin_Place(self, G<s32>(0x004851f8) - 0x120, G<s32>(0x004851fc) - 0xb8);
     if (self->prev_entry == -1) self->has_prev = 0;
     else self->has_prev = 1;
     if (self->next_entry == -1) self->has_next = 0;
@@ -527,11 +527,11 @@ static void MenuScreen_Open(P<MenuScreen> self, u32 entry) {
     else self->next_shown = 0;
     u32 pic = *P<u32>(self->button130 + 0x14);
     self->frame_id = *P<u16>(*P<u32>(pic + 0x20) + *P<s16>(pic + 0x1e) * 0x18);
-    call_this(0x00413d10, self);
+    Window_Open(self);
     switch (self->kind) {
-    case 1: call_this(0x00425f20, G<u32>(0x004fd37c), (u8)1); break;
-    case 2: call_this(0x00425f20, G<u32>(0x004fd384), (u8)1); return;
-    case 3: call_this(0x00425f20, G<u32>(0x004fd380), (u8)1); return;
+    case 1: ModalWin_SetMouseMode(G<u32>(0x004fd37c), (u8)1); break;
+    case 2: ModalWin_SetMouseMode(G<u32>(0x004fd384), (u8)1); return;
+    case 3: ModalWin_SetMouseMode(G<u32>(0x004fd380), (u8)1); return;
     }
 }
 DECOMP_THISCALL(0x00450240, MenuScreen_Open);
@@ -543,42 +543,39 @@ DECOMP_THISCALL(0x00450240, MenuScreen_Open);
 // frame advances to the sequence's last and wraps to its first; once it says
 // yes the frame is set to record 0's +18h. A changed frame is shown (00451fb0(6))
 // and the object redrawn (00414c20 at +8). EAX is left as the original leaves it.
-static void FrameAnim_Tick(P<u8> self) {
+void FrameAnim_Tick(P<u8> self) {
     u32 clock = *P<u32>(self + 0x158);
     if (clock == 0) {
-        leave_eax(incoming_eax());
         return;
     }
     bool changed = false;
     *P<s32>(self + 0x3064) += 1;
     if (*P<s32>(self + 0x3064) == 100) *P<s32>(self + 0x3064) = 0;
     s32 odd = *P<s32>(self + 0x3064) % 2;
-    leave_eax((u32)odd);
     if (odd == 0) {
-        if (!call_this<bool>(0x0040eeb0, clock)) {
+        if (!Obj_IsUsable(clock)) {
             u32 img = *P<u32>(*P<u32>(self + 0x130) + 0x14);
             u32 rec = *P<u32>(img + 0x20) + *P<s16>(img + 0x1e) * 0x18;
             if (*P<s32>(self + 0x150) < (s32)*P<u16>(rec + 2)) *P<s32>(self + 0x150) += 1;
             else *P<u32>(self + 0x150) = *P<u16>(rec);
-            call_this(0x00451fb0, self, 6u);
+            Control_PartClicked(self, 6u);
             changed = true;
         } else {
             u32 first = *P<u16>(*P<u32>(*P<u32>(*P<u32>(self + 0x130) + 0x14) + 0x20) + 0x18);
-            leave_eax(first);
             if (*P<u32>(self + 0x150) != first) {
                 *P<u32>(self + 0x150) = first;
-                call_this(0x00451fb0, self, 6u);
+                Control_PartClicked(self, 6u);
                 changed = true;
             }
         }
     }
-    if (changed == true) call_this(0x00414c20, self, *P<u32>(self + 8), 0u, 0u);
+    if (changed == true) FloatWin_Redraw(self, *P<u32>(self + 8), 0u, 0u);
 }
 DECOMP_THISCALL(0x00450450, FrameAnim_Tick);
 
 // 0044a250 Toolbox_Click: compiled in another source file (one copy kept).
 
-static const u32 OffsetRect = 0x00477374;  // import table slots
+// DECOMP_NAME OffsetRect = 0x00477374;  // import table slots
 
 // 00450520 ListPanel_ShowPage: the forms that make it match:
 // the image tested through `pic` and its size read through a P<Picture> local loaded again from
@@ -586,8 +583,8 @@ static const u32 OffsetRect = 0x00477374;  // import table slots
 // bottom trimmed in place, `rc.bottom -= (rc.bottom - rc.top) % line_height; rc.bottom--;` (sub, dec; one
 // expression folds the -1 into `or eax,-1`); the prev/next flags as plain if/else stores (with the one-expression
 // last block a ?: was needed to keep a const 0 out of EBX; with the in-place trim the if/else form matches).
-static const u32 SetRect = 0x00477384;  // import table slots (OffsetRect: above)
-static const u32 CopyRect = 0x00477354;
+// DECOMP_NAME SetRect = 0x00477384;  // import table slots (OffsetRect: above)
+// DECOMP_NAME CopyRect = 0x00477354;
 struct PanelPart {  // a part object (picture button) of a panel
     u32 vtable;
     Rect rect;  // +4
@@ -639,7 +636,7 @@ struct ListPanel {  // the list panel's fields used to switch pages
 // the page's frames on the picture part (+134h), placed at 232+150, 178 minus half its size, with the text
 // part (+138h) ending 10 above it (else 150 high), in whole lines (+3068h); a page with its own text and
 // picture areas (both over 60 x 20) uses those. Then 004500a0 and the prev/next flags.
-static void ListPanel_ShowPage(P<ListPanel> self, s32 page) {
+void ListPanel_ShowPage(P<ListPanel> self, s32 page) {
     StackBuf rc(16);
     StackBuf text(16);
     if (self->show_title != 0) {
@@ -647,24 +644,24 @@ static void ListPanel_ShowPage(P<ListPanel> self, s32 page) {
         self->title_id = *P<u16>(title->frame_table + title->frame * 0x18);
     }
     self->page = page;
-    if (P<PanelPart>(self->part_picture)->frames != 0) call_this(0x00454bc0, self->part_picture);
+    if (P<PanelPart>(self->part_picture)->frames != 0) Holder_Release(self->part_picture);
     P<PanelPart>(self->part_picture)->frames = self->pages[self->page].frames;
-    call_this(0x00454bf0, self->part_picture);
+    Holder_Acquire(self->part_picture);
     P<PanelPart> pic = self->part_picture;
     if (pic->image != 0 && pic->image2 != 0) {
         P<Picture> im = P<PanelPart>(self->part_picture)->image;
-        call_import(SetRect, rc.a, 0u, 0u, (u32)im->width, (u32)im->height);
-        call_import(OffsetRect, rc.a, 0xe8u, 0u);
-        call_import(OffsetRect, rc.a, 0x96u, 0xb2u);
+        SetRect(rc.a, 0u, 0u, (u32)im->width, (u32)im->height);
+        OffsetRect(rc.a, 0xe8u, 0u);
+        OffsetRect(rc.a, 0x96u, 0xb2u);
         P<Picture> img = P<PanelPart>(self->part_picture)->image;
-        call_import(OffsetRect, rc.a, -(s32)((u32)img->width >> 1), -(s32)((u32)img->height >> 1));
+        OffsetRect(rc.a, -(s32)((u32)img->width >> 1), -(s32)((u32)img->height >> 1));
         P<PanelPart>(self->part_picture)->rect = *P<Rect>(rc.a);
-        call_import(CopyRect, text.a, P<Rect>(&P<PanelPart>(self->part_text)->rect));
+        CopyRect(text.a, P<Rect>(&P<PanelPart>(self->part_text)->rect));
         s32 bottom = P<Rect>(rc.a)->top - 10;
         P<Rect>(text.a)->bottom = bottom - (bottom - P<Rect>(text.a)->top) % self->line_height - 1;
         P<PanelPart>(self->part_text)->rect = *P<Rect>(text.a);
     } else {
-        call_import(CopyRect, text.a, P<Rect>(&P<PanelPart>(self->part_text)->rect));
+        CopyRect(text.a, P<Rect>(&P<PanelPart>(self->part_text)->rect));
         s32 bottom = P<Rect>(text.a)->top + 0x96;
         P<Rect>(text.a)->bottom = bottom - (bottom - P<Rect>(text.a)->top) % self->line_height - 1;
         P<PanelPart>(self->part_text)->rect = *P<Rect>(text.a);
@@ -673,14 +670,14 @@ static void ListPanel_ShowPage(P<ListPanel> self, s32 page) {
         self->pages[self->page].text_area.bottom - self->pages[self->page].text_area.top > 0x14 &&
         self->pages[self->page].picture_area.right - self->pages[self->page].picture_area.left > 0x3c &&
         self->pages[self->page].picture_area.bottom - self->pages[self->page].picture_area.top > 0x14) {
-        call_import(CopyRect, rc.a, P<Rect>(&self->pages[self->page].text_area));
+        CopyRect(rc.a, P<Rect>(&self->pages[self->page].text_area));
         P<Rect>(rc.a)->bottom -= (P<Rect>(rc.a)->bottom - P<Rect>(rc.a)->top) % self->line_height;
         P<Rect>(rc.a)->bottom--;
         P<PanelPart>(self->part_text)->rect = *P<Rect>(rc.a);
-        call_import(CopyRect, rc.a, P<Rect>(&self->pages[self->page].picture_area));
+        CopyRect(rc.a, P<Rect>(&self->pages[self->page].picture_area));
         P<PanelPart>(self->part_picture)->rect = *P<Rect>(rc.a);
     }
-    call_this(0x004500a0, self);
+    RowList_FindNeighbors(self);
     if (self->prev_page == -1) self->has_prev = 0; else self->has_prev = 1;
     if (self->next_page == -1) self->has_next = 0; else self->has_next = 1;
     if (self->has_next != 0) {
@@ -714,11 +711,11 @@ struct PaintCtx {  // what a paint call is given: the dc first
 // fit in `lines` lines of the text box: each line is measured with DrawText (word break, ending
 // ellipsis, modify string) and ends at the last space before the cut. -1 when there is no text
 // or the rest fits.
-static s32 HelpPanel_FitText(P<HelpPanel> self, s32 lines, P<PaintCtx> ctx) {
+s32 HelpPanel_FitText(P<HelpPanel> self, s32 lines, P<PaintCtx> ctx) {
     if (self->has_text == 0) return -1;
-    u32 oldColor = call_import(0x00477060, ctx->hdc, 0xa0c0d1u);
-    u32 oldMode = call_import(0x00477064, ctx->hdc, 1);
-    u32 oldFont = call_import(0x0047703c, ctx->hdc, G<u32>(0x004855f4));
+    u32 oldColor = (u32)SetTextColor(ctx->hdc, 0xa0c0d1u);
+    u32 oldMode = (u32)SetBkMode(ctx->hdc, 1);
+    u32 oldFont = (u32)SelectObject(ctx->hdc, G<u32>(0x004855f4));
     StackBuf rc(16);
     StackBuf line(0x200);
     StackBuf full(0x200);
@@ -729,23 +726,23 @@ static s32 HelpPanel_FitText(P<HelpPanel> self, s32 lines, P<PaintCtx> ctx) {
     mem_set(full.a + 1, 0, 0x1ff);
     *P<u8>(text.a) = G<u8>(0x004851d0);
     mem_set(text.a + 1, 0, 0x1ff);
-    call_this(0x00447330, 0x004855e8u, self->entries[self->current].text_id, text.a, 0x200u);
+    Obj_LoadString(0x004855e8u, self->entries[self->current].text_id, text.a, 0x200u);
     s32 pos = 0;
     for (s32 i = 0; i < lines; i++) {
         if (i >= 200) break;
-        call_import(0x00477354, rc.a, self->text_box + 4);
+        CopyRect(rc.a, self->text_box + 4);
         str_copy(line.a, text.a + pos);
         str_copy(full.a, text.a + pos);
         u32 len = str_len(line.a);
-        call_import(0x00477348, ctx->hdc, line.a, len, rc.a, 0x18810u);
+        DrawTextA(ctx->hdc, line.a, len, rc.a, 0x18810u);
         u32 k = 0;
         if (*P<u8>(line.a) == *P<u8>(full.a)) {
             do {
                 k++;
                 if ((s32)k > (s32)str_len(line.a)) {
-                    call_import(0x0047703c, ctx->hdc, oldFont);
-                    call_import(0x00477064, ctx->hdc, oldMode);
-                    call_import(0x00477060, ctx->hdc, oldColor);
+                    SelectObject(ctx->hdc, oldFont);
+                    SetBkMode(ctx->hdc, oldMode);
+                    SetTextColor(ctx->hdc, oldColor);
                     return -1;
                 }
             } while (*P<u8>(line.a + k) == *P<u8>(full.a + k));
@@ -753,9 +750,9 @@ static s32 HelpPanel_FitText(P<HelpPanel> self, s32 lines, P<PaintCtx> ctx) {
         while (*P<u8>(line.a + k) != ' ' && k < 0x200) k--;
         pos += k + 1;
     }
-    call_import(0x0047703c, ctx->hdc, oldFont);
-    call_import(0x00477064, ctx->hdc, oldMode);
-    call_import(0x00477060, ctx->hdc, oldColor);
+    SelectObject(ctx->hdc, oldFont);
+    SetBkMode(ctx->hdc, oldMode);
+    SetTextColor(ctx->hdc, oldColor);
     return pos;
 }
 DECOMP_THISCALL(0x00450850, HelpPanel_FitText);
@@ -791,52 +788,52 @@ struct Screen4 {
 // they were set up, kills the timer, closes the tool at +158h (and its sound), then by mode (+3070h):
 // 1, 2, 3 reset one of the three screen objects; any other mode sets the game state to 4, refreshes the
 // screen, runs 00456150(0) and, for mode 7 with code 2407h, 0041E120 on 004A9990, then sets the state to 8.
-static void Screen4_Leave(P<Screen4> self) {
-    call_this(0x00413c10, self);
+void Screen4_Leave(P<Screen4> self) {
+    Window_HideFloating(self);
     self->pad14c = 0;
-    call_this(0x00414290, self, 1u);
+    FloatWindow_SetPointerOwner(self, 1u);
     if (self->flag_e != 0) {
-        call_this(0x00454bc0, self->btn_a);
-        call_this(0x00454bc0, self->btn_b);
-        call_this(0x00454bc0, self->btn_c);
-        call_this(0x00454bc0, self->btn_d);
-        if (*P<u32>(self->btn_e + 0x1c) != 0) call_this(0x00454bc0, self->btn_e);
-        call_this(0x00454bc0, self->btn_f);
+        Holder_Release(self->btn_a);
+        Holder_Release(self->btn_b);
+        Holder_Release(self->btn_c);
+        Holder_Release(self->btn_d);
+        if (*P<u32>(self->btn_e + 0x1c) != 0) Holder_Release(self->btn_e);
+        Holder_Release(self->btn_f);
         self->flag_e = 0;
     }
-    call_import(0x004772f0, self->hwnd, self->timer);
-    if (self->tool != 0) call_this(0x0040eca0, self->tool);
+    KillTimer(self->hwnd, self->timer);
+    if (self->tool != 0) Player_Release(self->tool);
     if (G<u32>(0x004fd3bc) != 0 && self->tool != 0) {
         u32 snd = *P<u32>(self->tool + 0x38);
         if (snd != 0) {
-            u32 o = call_this(0x004472b0, 0x004855e8u, snd);
-            call_this(0x00448ee0, o);
+            u32 o = Obj_GetSlot(0x004855e8u, snd);
+            Obj_Unuse(o);
         }
-        call_this(0x0040eca0, self->tool);
+        Player_Release(self->tool);
     }
-    if (self->flag_d == 1) rt_call(0x00407d20, 0u);
+    if (self->flag_d == 1) MainWnd_SetFullScreen(0u);
     switch (self->mode) {
     default:
         G<u32>(0x004851f4) = 4;
-        call_this(0x00455840, 0x004aad08u, G<Rect>(0x004aad14));
-        call_this(0x00456150, 0x004aad08u, 0u);
-        if (self->mode == 7 && self->code == 0x2407) call_this(0x0041e120, 0x004a9990u);
+        ScreenUpdates_MarkRect(0x004aad08u, G<Rect>(0x004aad14));
+        ScreenUpdates_Flush(0x004aad08u, 0u);
+        if (self->mode == 7 && self->code == 0x2407) Obj_RunQueue(0x004a9990u);
         G<u32>(0x004851f4) = 8;
         return;
     case 3: {
-        call_this(0x00425f20, G<u32>(0x004fd380), 0u);
+        ModalWin_SetMouseMode(G<u32>(0x004fd380), 0u);
         u32 screen = G<u32>(0x004fd380);
         *P<u32>(screen + 0xec) = 1;
         return;
     }
     case 2: {
-        call_this(0x00425f20, G<u32>(0x004fd384), 0u);
+        ModalWin_SetMouseMode(G<u32>(0x004fd384), 0u);
         u32 screen = G<u32>(0x004fd384);
         *P<u8>(screen + 0x110) = 0;
         return;
     }
     case 1: {
-        call_this(0x00425f20, G<u32>(0x004fd37c), 0u);
+        ModalWin_SetMouseMode(G<u32>(0x004fd37c), 0u);
         u32 screen = G<u32>(0x004fd37c);
         *P<u8>(screen + 0x5ed) = 0;
         return;
@@ -848,18 +845,18 @@ DECOMP_THISCALL(0x00450ae0, Screen4_Leave);
 // 00450ca0: creates the main window (00413de0, style 86000000) with the icon 65h loaded into
 // +154h: a 240h x 170h box whose position comes from 00425a50 of the desktop's client area
 // moved by (-30h, -30h). Takes the parent window. True if it was created.
-static bool Window_CreateMain(P<u8> self, u32 parent) {
+bool Window_CreateMain(P<u8> self, u32 parent) {
     StackBuf box(0x10);
     StackBuf desk(0x10);
-    *P<u32>(self + 0x154) = call_import(0x0047736c, *P<u32>(self + 4), 0x65u);
-    call_import(0x00477368, call_import(0x00477364), desk.a);
+    *P<u32>(self + 0x154) = (u32)LoadIconA(*P<u32>(self + 4), 0x65u);
+    GetClientRect((u32)GetDesktopWindow(), desk.a);
     *P<s32>(box.a) = 0;
     *P<s32>(box.a + 8) = 0x240;
     *P<s32>(box.a + 4) = 0;
     *P<s32>(box.a + 0xc) = 0x170;
-    rt_call(0x00425a50, desk.a, box.a);
-    call_import(0x00477374, desk.a, 0xffffffd0u, 0xffffffd0u);
-    return call_this<s8>(0x00413de0, self, 0u, parent, *P<s32>(box.a), *P<s32>(box.a + 4),
+    Rect_CenterIn(desk.a, box.a);
+    OffsetRect(desk.a, 0xffffffd0u, 0xffffffd0u);
+    return (s8)SurfaceWindow_Create(self, 0u, parent, *P<s32>(box.a), *P<s32>(box.a + 4),
                          *P<s32>(box.a + 8) - *P<s32>(box.a), *P<s32>(box.a + 0xc) - *P<s32>(box.a + 4), 0u,
                          *P<u32>(self + 0x154), 0u, 0x86000000u, 0u, 1u) ? true : false;
 }
@@ -867,79 +864,79 @@ DECOMP_THISCALL(0x00450ca0, Window_CreateMain);
 
 // 00450d60: lays out the menu screen: centers the 240h x 170h window on the desktop, then
 // places each button / panel rectangle (objects at +118h..+148h, their rects at +4).
-static void Menu_Layout(P<u8> self) {
+void Menu_Layout(P<u8> self) {
     if (*P<u8>(self + 0x14e) != 0) {
         StackBuf rcBtn(16);
         StackBuf rcPanel(16);
         StackBuf rcWin(16);
         StackBuf rcClient(16);
-        call_this(0x004140a0, self);
-        call_import(0x00477368, call_import(0x00477364), rcClient.a);
-        call_import(0x00477384, rcWin.a, 0u, 0u, 0x240u, 0x170u);
-        rt_call(0x00425a50, rcClient.a, rcWin.a);
+        Window_ReadRect(self);
+        GetClientRect((u32)GetDesktopWindow(), rcClient.a);
+        SetRect(rcWin.a, 0u, 0u, 0x240u, 0x170u);
+        Rect_CenterIn(rcClient.a, rcWin.a);
         P<Rect> w = rcWin.a;
-        call_import(0x00477344, *P<u32>(self + 8), 0u, w->left, w->top, w->right - w->left, w->bottom - w->top, 0x90u);
+        SetWindowPos(*P<u32>(self + 8), 0u, w->left, w->top, w->right - w->left, w->bottom - w->top, 0x90u);
         P<Rect> b = rcBtn.a;
         {
             P<u8> o = *P<u32>(self + 0x118);
             P<u8> img = *P<u32>(o + 0x14);
-            call_import(0x00477384, rcBtn.a, 0u, 0u, (u32)*P<u16>(img + 0x14), (u32)*P<u16>(img + 0x16));
-            call_import(0x00477374, rcBtn.a, 0xe8u, 0u);
-            call_import(0x00477374, rcBtn.a, 0x2au, 0xf4u);
+            SetRect(rcBtn.a, 0u, 0u, (u32)*P<u16>(img + 0x14), (u32)*P<u16>(img + 0x16));
+            OffsetRect(rcBtn.a, 0xe8u, 0u);
+            OffsetRect(rcBtn.a, 0x2au, 0xf4u);
             *P<Rect>(*P<u32>(self + 0x118) + 4) = *b;
         }
         {
             P<u8> o = *P<u32>(self + 0x120);
             P<u8> img = *P<u32>(o + 0x14);
-            call_import(0x00477384, rcBtn.a, 0u, 0u, (u32)*P<u16>(img + 0x14), (u32)*P<u16>(img + 0x16));
-            call_import(0x00477374, rcBtn.a, 0xe8u, 0u);
-            call_import(0x00477374, rcBtn.a, 0x57u, 0xf4u);
+            SetRect(rcBtn.a, 0u, 0u, (u32)*P<u16>(img + 0x14), (u32)*P<u16>(img + 0x16));
+            OffsetRect(rcBtn.a, 0xe8u, 0u);
+            OffsetRect(rcBtn.a, 0x57u, 0xf4u);
             *P<Rect>(*P<u32>(self + 0x120) + 4) = *b;
         }
         {
             P<u8> o = *P<u32>(self + 0x128);
             P<u8> img = *P<u32>(o + 0x14);
-            call_import(0x00477384, rcBtn.a, 0u, 0u, (u32)*P<u16>(img + 0x14), (u32)*P<u16>(img + 0x16));
-            call_import(0x00477374, rcBtn.a, 0xe8u, 0u);
-            call_import(0x00477374, rcBtn.a, 0xdeu, 0xf4u);
+            SetRect(rcBtn.a, 0u, 0u, (u32)*P<u16>(img + 0x14), (u32)*P<u16>(img + 0x16));
+            OffsetRect(rcBtn.a, 0xe8u, 0u);
+            OffsetRect(rcBtn.a, 0xdeu, 0xf4u);
             *P<Rect>(*P<u32>(self + 0x128) + 4) = *b;
         }
-        call_import(0x00477384, rcBtn.a, 0u, 0u, 0xe8u, 0x130u);
-        call_import(0x00477374, rcBtn.a, 0u, 0u);
+        SetRect(rcBtn.a, 0u, 0u, 0xe8u, 0x130u);
+        OffsetRect(rcBtn.a, 0u, 0u);
         *P<Rect>(*P<u32>(self + 0x130) + 4) = *b;
         {
             P<u8> o = *P<u32>(self + 0x148);
             P<u8> img = *P<u32>(o + 0x14);
-            call_import(0x00477384, rcBtn.a, 0u, 0u, (u32)*P<u16>(img + 0x14), (u32)*P<u16>(img + 0x16));
-            call_import(0x00477374, rcBtn.a, 0xe8u, 0u);
+            SetRect(rcBtn.a, 0u, 0u, (u32)*P<u16>(img + 0x14), (u32)*P<u16>(img + 0x16));
+            OffsetRect(rcBtn.a, 0xe8u, 0u);
             *P<Rect>(*P<u32>(self + 0x148) + 4) = *b;
         }
         {
             P<u8> o = *P<u32>(self + 0x134);
             if (*P<u32>(o.a + 0x14) && *P<u32>(o.a + 0x18)) {
-                call_import(0x00477384, rcPanel.a, 0u, 0u, (u32)*P<u16>(*P<u32>(*P<u32>(self + 0x134) + 0x14) + 0x14), (u32)*P<u16>(*P<u32>(*P<u32>(self + 0x134) + 0x14) + 0x16));
-                call_import(0x00477374, rcPanel.a, 0xe8u, 0u);
-                call_import(0x00477374, rcPanel.a, 0x96u, 0xb2u);
+                SetRect(rcPanel.a, 0u, 0u, (u32)*P<u16>(*P<u32>(*P<u32>(self + 0x134) + 0x14) + 0x14), (u32)*P<u16>(*P<u32>(*P<u32>(self + 0x134) + 0x14) + 0x16));
+                OffsetRect(rcPanel.a, 0xe8u, 0u);
+                OffsetRect(rcPanel.a, 0x96u, 0xb2u);
                 P<u8> img2 = *P<u32>(*P<u32>(self + 0x134) + 0x14);
-                call_import(0x00477374, rcPanel.a, -(s32)((u32)*P<u16>(img2 + 0x14) >> 1), -(s32)((u32)*P<u16>(img2 + 0x16) >> 1));
+                OffsetRect(rcPanel.a, -(s32)((u32)*P<u16>(img2 + 0x14) >> 1), -(s32)((u32)*P<u16>(img2 + 0x16) >> 1));
                 *P<Rect>(*P<u32>(self + 0x134) + 4) = *P<Rect>(rcPanel.a);
             } else {
-                call_import(0x00477350, rcPanel.a);
+                SetRectEmpty(rcPanel.a);
                 *P<Rect>(*P<u32>(self + 0x134) + 4) = *P<Rect>(rcPanel.a);
             }
         }
-        call_import(0x00477384, rcBtn.a, 0u, 0u, 0xd9u, 0x96u);
-        call_import(0x00477374, rcBtn.a, 0xe8u, 0u);
-        call_import(0x00477374, rcBtn.a, 0x2au, 0x23u);
+        SetRect(rcBtn.a, 0u, 0u, 0xd9u, 0x96u);
+        OffsetRect(rcBtn.a, 0xe8u, 0u);
+        OffsetRect(rcBtn.a, 0x2au, 0x23u);
         *P<Rect>(*P<u32>(self + 0x138) + 4) = *b;
-        call_import(0x00477384, rcBtn.a, 0u, 0u, 0xd9u, 0x14u);
-        call_import(0x00477374, rcBtn.a, 0xe8u, 0u);
-        call_import(0x00477374, rcBtn.a, 0x2au, 0xau);
+        SetRect(rcBtn.a, 0u, 0u, 0xd9u, 0x14u);
+        OffsetRect(rcBtn.a, 0xe8u, 0u);
+        OffsetRect(rcBtn.a, 0x2au, 0xau);
         *P<Rect>(*P<u32>(self + 0x13c) + 4) = *b;
-        call_import(0x00477384, rcBtn.a, 0u, 0u, 0xd9u, 0x14u);
-        call_import(0x00477374, rcBtn.a, 0xe8u, 0u);
-        call_import(0x00477374, rcBtn.a, 0x2au, 0x23u);
-        call_import(0x00477374, rcBtn.a, 0u, 0x69u);
+        SetRect(rcBtn.a, 0u, 0u, 0xd9u, 0x14u);
+        OffsetRect(rcBtn.a, 0xe8u, 0u);
+        OffsetRect(rcBtn.a, 0x2au, 0x23u);
+        OffsetRect(rcBtn.a, 0u, 0x69u);
         *P<Rect>(*P<u32>(self + 0x140) + 4) = *b;
     }
 }

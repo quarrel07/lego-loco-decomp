@@ -1,5 +1,5 @@
 // obj09_0040b500: object 9 of the game code, functions 0040b500..0040b550; where it starts: stand-in (config/files.tsv)
-#include "decomp/decomp.h"
+#include "game/functions.h"
 
 // 00465ac0 / 00465180: C runtime stream constructor steps that set the virtual
 // base's vtable (base table pointer at -8). 00465180 sets one and then, through
@@ -15,7 +15,7 @@ struct Obj477564 {
 // 0040b500: constructor (vtable 00477564). The flag picks which of +18h / +1Ch
 // gets 2 (the other 0). Returns `this`. The store order (a zero between the two
 // -1 stores, as fields) gives the original's -1 and 0 registers.
-static P<Obj477564> Ctor_477564(P<Obj477564> self, u8 flag) {
+P<Obj477564> Ctor_477564(P<Obj477564> self, u8 flag) {
     self->ax = -1;
     self->vtable = 0x00477564;
     self->f14 = 0;
@@ -44,13 +44,13 @@ struct RefHolder {
     u32 target;  // 14
 };
 // 0040b550: deleting destructor of the class with vtable 00477564: drops the reference, then frees on flag bit 0.
-static P<RefHolder> Ref_Delete(P<RefHolder> self, u32 flags) {
+P<RefHolder> Ref_Delete(P<RefHolder> self, u32 flags) {
     self->vtable = 0x00477564;
     if (self->target != 0 && !ModeIs10()) {
         *P<s16>(self->target + 0x114) -= 1;
         self->target = 0;
     }
-    if (flags & 1) rt_call(0x00465cd0, self);
+    if (flags & 1) crt_delete(self);
     return self;
 }
 DECOMP_THISCALL(0x0040b550, Ref_Delete);

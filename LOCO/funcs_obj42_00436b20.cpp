@@ -1,5 +1,5 @@
 // obj42_00436b20: object 42 of the game code, functions 00436b20..00438590; where it starts: stand-in (config/files.tsv)
-#include "decomp/decomp.h"
+#include "game/functions.h"
 
 struct Obj478130 {
     u32 vtbl;
@@ -24,8 +24,8 @@ struct Obj478130 {
 // 00436b20: constructor (vtable 00478130): runs the base constructor (00413ab0),
 // then clears the state fields and sets +190h and +1A0h to -1. Returns `this`. A -1 store
 // written among the zero stores keeps -1 in its own register (ECX).
-static P<Obj478130> Ctor_478130(P<Obj478130> self, u32 a, u32 b) {
-    base_ctor(0x00413ab0, self, a, b);
+P<Obj478130> Ctor_478130(P<Obj478130> self, u32 a, u32 b) {
+    base_ctor(Obj477898_Init, self, a, b);
     *P<u32>(self) = 0x00478130;
     self->w1a0 = -1;
     self->d128 = 0;
@@ -43,9 +43,9 @@ DECOMP_CONSTRUCTOR(0x00436b20, Ctor_478130);
 
 // 00436b90: scalar deleting destructor.
 // DECOMP_COMPILER_MADE M_00436b20: VC5 makes this deleting destructor itself (with the class's vtable), as the original's compiler did; this text is for compilers that don't make it themselves
-static P<u32> Delete_Via00436bb0(P<u32> self, u8 flags) {
-    call_this(0x00436bb0, self);
-    if ((flags & 1) != 0) rt_call(0x00465cd0, self);
+P<u32> Delete_Via00436bb0(P<u32> self, u8 flags) {
+    Obj478130_Destroy(self);
+    if ((flags & 1) != 0) crt_delete(self);
     return self;
 }
 DECOMP_THISCALL(0x00436b90, Delete_Via00436bb0);
@@ -53,7 +53,7 @@ DECOMP_THISCALL(0x00436b90, Delete_Via00436bb0);
 // 00436bb0: destructor of the class with vtable 00478130: when the flag at +16Ch is set,
 // releases the four interface objects at +170h, +178h, +188h and +180h (virtual slot 8
 // of each) and clears them and the flag; then its base class (00413b70).
-static void Obj478130_Destroy(P<u8> self) {
+void Obj478130_Destroy(P<u8> self) {
     *P<u32>(self) = 0x00478130;
     if (*P<u8>(self + 0x16c) != 0) {
         call_virtual(*P<u32>(self + 0x170), 0x08);
@@ -69,7 +69,7 @@ static void Obj478130_Destroy(P<u8> self) {
         *P<u32>(self + 0x180) = 0;
         *P<u8>(self + 0x16c) = 0;
     }
-    base_dtor(0x00413b70, self);
+    base_dtor(Obj477898_Destroy, self);
 }
 DECOMP_DESTRUCTOR(0x00436bb0, Obj478130_Destroy);
 
@@ -77,10 +77,10 @@ DECOMP_DESTRUCTOR(0x00436bb0, Obj478130_Destroy);
 // (stored at +128h), 00437670, then sizes it to the image at +188h placed by 00425a50 in
 // the desktop rectangle (004851D8 by 00485214); releases the four interface objects
 // first (as in 00436bb0). True when 00413de0 succeeds.
-static bool Obj478130_Create(P<u8> self, u32 parent) {
-    u32 icon = call_import(0x0047736c, *P<u32>(self + 4), 0x65u);
+bool Obj478130_Create(P<u8> self, u32 parent) {
+    u32 icon = (u32)LoadIconA(*P<u32>(self + 4), 0x65u);
     *P<u32>(self + 0x128) = icon;
-    call_this(0x00437670, self);
+    MsgBox_LoadPictures(self);
     StackBuf fixed(16);
     StackBuf desk(16);
     P<s32> f(fixed.a);
@@ -89,7 +89,7 @@ static bool Obj478130_Create(P<u8> self, u32 parent) {
     f[2] = *P<u16>(*P<u32>(self + 0x188) + 0x14);
     f[1] = 0;
     f[3] = *P<u16>(*P<u32>(self + 0x188) + 0x16);
-    call_import(0x00477350, desk.a);
+    SetRectEmpty(desk.a);
     d[2] = G<u32>(0x004851d8);
     d[3] = G<u32>(0x00485214);
     if (*P<u8>(self + 0x16c) != 0) {
@@ -106,8 +106,8 @@ static bool Obj478130_Create(P<u8> self, u32 parent) {
         *P<u32>(self + 0x180) = 0;
         *P<u8>(self + 0x16c) = 0;
     }
-    rt_call(0x00425a50, desk.a, fixed.a);
-    return call_this<u8>(0x00413de0, self, 0u, parent, f[0], f[1], f[2] - f[0], f[3] - f[1], 0u, *P<u32>(self + 0x128), 0u, 0x86000000u, 0u, 0u) != 0 ? true : false;
+    Rect_CenterIn(desk.a, fixed.a);
+    return (u8)SurfaceWindow_Create(self, 0u, parent, f[0], f[1], f[2] - f[0], f[3] - f[1], 0u, *P<u32>(self + 0x128), 0u, 0x86000000u, 0u, 0u) != 0 ? true : false;
 }
 DECOMP_THISCALL(0x00436c50, Obj478130_Create);
 
@@ -133,14 +133,14 @@ struct FollowDialog {
     Rect old;  // +1C4h
 };
 // Rect g_004aad14_Rect;
-static void Dialog_UpdateFollower(P<FollowDialog> self) {
+void Dialog_UpdateFollower(P<FollowDialog> self) {
     StackBuf shown(0x10);
     StackBuf window(0x10);
     StackBuf both(0x10);
     if (self->open == 0) return;
     s32 mode = self->mode;
     if (mode == 3 || mode == 4 || mode == 8 || mode == 10) return;
-    call_import(0x0047737c, *P<u32>(G<u32>(0x004aa4a0) + 8), window.a);
+    GetWindowRect(*P<u32>(G<u32>(0x004aa4a0) + 8), window.a);
     s32 x;
     s32 y;
     if (G<u8>(0x00485210) != 0) {
@@ -151,16 +151,16 @@ static void Dialog_UpdateFollower(P<FollowDialog> self) {
         y = self->y + 0x32;
     }
     if (self->follower != 0) {
-        call_import(0x00477354, P<Rect>(&self->old), P<Rect>(&self->follower->area));
+        CopyRect(P<Rect>(&self->old), P<Rect>(&self->follower->area));
         call_virtual(self->follower, 4);
         call_virtual(self->follower, 0xc, x, y);
     } else {
-        self->follower = call_this(0x00423c50, 0x004fd220u, 0x2c0du, 0u, x, y);
+        self->follower = (u32)Spawner_Make(0x004fd220u, 0x2c0du, 0u, x, y);
     }
-    call_import(0x004772a4, both.a, P<Rect>(&self->follower->area), P<Rect>(&self->old));
-    call_import(0x0047726c, shown.a, both.a, P<Rect>(&G<Rect>(0x004aad14)));
-    call_this(0x00455840, 0x004aad08u, *P<Rect>(shown.a));
-    call_this(0x00456150, 0x004aad08u, (u8)0);
+    UnionRect(both.a, P<Rect>(&self->follower->area), P<Rect>(&self->old));
+    IntersectRect(shown.a, both.a, P<Rect>(&G<Rect>(0x004aad14)));
+    ScreenUpdates_MarkRect(0x004aad08u, *P<Rect>(shown.a));
+    ScreenUpdates_Flush(0x004aad08u, (u8)0);
 }
 DECOMP_THISCALL(0x00436d60, Dialog_UpdateFollower);
 
@@ -184,26 +184,26 @@ struct DlgWin {
 // sets +1BCh and refreshes (00436d60). When 004fd3bc is set and +16Dh is not, looks up
 // the record 50F8h in the table at 004855e8 and, if 00448d60 accepts it, marks it (+8)
 // and +16Dh; finally runs 00447930 with 50F8h on the table.
-static void Dialog_Open(P<DlgWin> self, u32 mode, u32 extra) {
-    call_this(0x00413d10, self);
+void Dialog_Open(P<DlgWin> self, u32 mode, u32 extra) {
+    Window_Open(self);
     self->mode = mode;
-    call_this(0x00437670, self);
+    MsgBox_LoadPictures(self);
     call_virtual(self, 0x18);
     u32 wnd = self->hwnd;
-    call_import(0x0047735c, wnd, 1u);
-    call_import(0x00477360, wnd);
-    self->timer = call_import(0x00477300, wnd, 1u, 200u, 0u);
+    ShowWindow(wnd, 1u);
+    SetFocus(wnd);
+    self->timer = (u32)SetTimer(wnd, 1u, 200u, 0u);
     self->extra = extra;
     self->open = 1;
-    call_this(0x00436d60, self);
+    Dialog_UpdateFollower(self);
     if (G<u32>(0x004fd3bc) != 0 && self->marked == 0) {
-        u32 rec = call_this(0x004472b0, 0x004855e8u, 0x50f8u);
-        if (call_this<bool>(0x00448d60, rec)) {
+        u32 rec = Obj_GetSlot(0x004855e8u, 0x50f8u);
+        if (Sound_Load(rec)) {
             *P<u8>(rec + 8) = 1;
             self->marked = 1;
         }
     }
-    call_this(0x00447930, 0x004855e8u, 0x50f8u);
+    Handle_Notify(0x004855e8u, 0x50f8u);
 }
 DECOMP_THISCALL(0x00436ec0, Dialog_Open);
 
@@ -212,8 +212,8 @@ DECOMP_THISCALL(0x00436ec0, Dialog_Open);
 // image is held (+1C0h) redraws what it covered (its rectangle united with the window's,
 // clipped to 004AAD14) and gives it back to 004FD220; then, when 004FD3BC is set and the
 // flag at +16Dh is, clears the entry 0050F8 of the table 004855E8.
-static void Obj478130_Reset(P<u8> self) {
-    call_this(0x00413c10, self);
+void Obj478130_Reset(P<u8> self) {
+    Window_HideFloating(self);
     if (*P<u8>(self + 0x16c) != 0) {
         call_virtual(*P<u32>(self + 0x170), 0x08);
         u32 b = *P<u32>(self + 0x178);
@@ -228,7 +228,7 @@ static void Obj478130_Reset(P<u8> self) {
         *P<u32>(self + 0x180) = 0;
         *P<u8>(self + 0x16c) = 0;
     }
-    call_import(0x004772f0, *P<u32>(self + 8), *P<u32>(self + 0x19c));
+    KillTimer(*P<u32>(self + 8), *P<u32>(self + 0x19c));
     *P<u8>(self + 0x120) = 0;
     s32 none = -1;
     *P<s32>(self + 0x190) = none;
@@ -242,18 +242,18 @@ static void Obj478130_Reset(P<u8> self) {
         s32 w = *P<s32>(self + 0xe4);
         s32 t = *P<s32>(self + 0xe0);
         s32 l = *P<s32>(self + 0xdc);
-        call_import(0x00477384, own.a, l, t, w + l, t + w);
-        call_import(0x004772a4, both.a, *P<u32>(self + 0x1c0) + 8, own.a);
-        call_import(0x0047726c, inter.a, both.a, 0x004aad14u);
-        call_this(0x00423d20, 0x004fd220u, *P<u32>(self + 0x1c0));
+        SetRect(own.a, l, t, w + l, t + w);
+        UnionRect(both.a, *P<u32>(self + 0x1c0) + 8, own.a);
+        IntersectRect(inter.a, both.a, 0x004aad14u);
+        List_RemoveItem(0x004fd220u, *P<u32>(self + 0x1c0));
         *P<u32>(self + 0x1c0) = 0;
-        call_this(0x00455840, 0x004aad08u, *P<Rect>(inter.a));
-        call_this(0x00456150, 0x004aad08u, 0u);
+        ScreenUpdates_MarkRect(0x004aad08u, *P<Rect>(inter.a));
+        ScreenUpdates_Flush(0x004aad08u, 0u);
     }
     if (G<u32>(0x004fd3bc) != 0 && *P<u8>(self + 0x16d) != 0) {
-        u32 e = call_this(0x004472b0, 0x004855e8u, 0x50f8u);
+        u32 e = Obj_GetSlot(0x004855e8u, 0x50f8u);
         *P<u8>(e + 8) = 0;
-        call_this(0x00448ee0, e);
+        Obj_Unuse(e);
         *P<u8>(self + 0x16d) = 0;
     }
 }
@@ -274,15 +274,15 @@ struct ButtonEvent {
     u8 pad2[3];
     u32 code;  // +124h
 };
-static void Button_SendEvent(P<ButtonEvent> self) {
+void Button_SendEvent(P<ButtonEvent> self) {
     switch (self->code) {
     case 8:
-        call_import(0x00477340, P<MainWnd8>(G<u32>(0x004aa4a0))->hwnd, 0x401u, 8u, (u32)self->flag);
+        PostMessageA(P<MainWnd8>(G<u32>(0x004aa4a0))->hwnd, 0x401u, 8u, (u32)self->flag);
         call_virtual(self, 4);
         break;
     case 0: case 1: case 2: case 3: case 4: case 5: case 6: case 7:
     case 9: case 10: case 11: case 12: case 13:
-        if (self->flag != 0) call_import(0x00477340, P<MainWnd8>(G<u32>(0x004aa4a0))->hwnd, 0x401u, self->code, self->value);
+        if (self->flag != 0) PostMessageA(P<MainWnd8>(G<u32>(0x004aa4a0))->hwnd, 0x401u, self->code, self->value);
         call_virtual(self, 4);
     }
     self->pending = 0;
@@ -342,27 +342,27 @@ static inline void MsgBox_DrawPart(MsgBox* self, Rect* src, s32 n, u32 unused, u
         P<Rect>(r.a)->top = 0;
         P<Rect>(r.a)->right = src->right - src->left;
         P<Rect>(r.a)->bottom = src->bottom - src->top;
-        if (n != 0) call_import(0x00477374, r.a, n * (src->right - src->left), 0);
-        bool drawn = call_this<bool>(0x0042b050, dest, *P<Rect>(src), self->surface, *P<Rect>(r.a), 1u);
-        if (!drawn) call_import(0x00477090, 0x0047e99cu);
+        if (n != 0) OffsetRect(r.a, n * (src->right - src->left), 0);
+        bool drawn = Image_Draw(dest, *P<Rect>(src), self->surface, *P<Rect>(r.a), 1u);
+        if (!drawn) OutputDebugStringA(0x0047e99cu);
     }
 }
-static u32 MsgBox_OnKey(P<MsgBox> self, u32 hwnd, u32 msg, u32 key, u32 lparam) {
+u32 MsgBox_OnKey(P<MsgBox> self, u32 hwnd, u32 msg, u32 key, u32 lparam) {
     if (self->shown == 0) return 0;
     switch (key) {
     case 0xd:
     case 0x59:
     case 0x79:
         self->okState = self->okDown;
-        call_this(0x00437900, self, &self->okFrame[0], self->okDown, self->okPic, self->okSurface);
-        call_this(0x00414c20, self, self->hwnd, 0u, 0u);
-        call_import(0x004770c4, 0x96u);
+        FrameStrip_Draw(self, &self->okFrame[0], self->okDown, self->okPic, self->okSurface);
+        FloatWin_Redraw(self, self->hwnd, 0u, 0u);
+        Sleep(0x96u);
         self->okState = self->okUp;
-        call_this(0x00437900, self, &self->okFrame[0], self->okUp, self->okPic, self->okSurface);
-        call_this(0x00414c20, self, self->hwnd, 0u, 0u);
+        FrameStrip_Draw(self, &self->okFrame[0], self->okUp, self->okPic, self->okSurface);
+        FloatWin_Redraw(self, self->hwnd, 0u, 0u);
         self->confirmed = 1;
-        call_this(0x00447930, 0x004855e8u, 0x5015u);
-        call_this(0x004370f0, self);
+        Handle_Notify(0x004855e8u, 0x5015u);
+        Button_SendEvent(self);
         break;
     case 0x1b:
     case 0x4e:
@@ -370,22 +370,22 @@ static u32 MsgBox_OnKey(P<MsgBox> self, u32 hwnd, u32 msg, u32 key, u32 lparam) 
         P<Rect> area = &self->cancelRect;
         self->cancelDown = 1;
         MsgBox_DrawPart(self.n(), area.n(), self->cancelDown, 0u, self->frameSurface);
-        call_this(0x00414c20, self, self->hwnd, 0u, 0u);
-        call_import(0x004770c4, 0x96u);
+        FloatWin_Redraw(self, self->hwnd, 0u, 0u);
+        Sleep(0x96u);
         self->cancelDown = 0;
         MsgBox_DrawPart(self.n(), area.n(), self->cancelDown, 0u, self->frameSurface);
-        call_this(0x00414c20, self, self->hwnd, 0u, 0u);
+        FloatWin_Redraw(self, self->hwnd, 0u, 0u);
         self->confirmed = 0;
-        call_this(0x00447930, 0x004855e8u, 0x5015u);
+        Handle_Notify(0x004855e8u, 0x5015u);
         switch (self->kind) {
         case 8:
-            call_import(0x00477340, *P<u32>(G<u32>(0x004aa4a0) + 8), 0x401u, 8u, (u32)self->confirmed);
+            PostMessageA(*P<u32>(G<u32>(0x004aa4a0) + 8), 0x401u, 8u, (u32)self->confirmed);
             call_virtual(self, 4);
             break;
         case 0: case 1: case 2: case 3: case 4: case 5: case 6: case 7:
         case 9: case 10: case 11: case 12: case 13:
             if (self->confirmed != 0)
-                call_import(0x00477340, *P<u32>(G<u32>(0x004aa4a0) + 8), 0x401u, self->kind, self->param);
+                PostMessageA(*P<u32>(G<u32>(0x004aa4a0) + 8), 0x401u, self->kind, self->param);
             call_virtual(self, 4);
             break;
         }
@@ -393,7 +393,7 @@ static u32 MsgBox_OnKey(P<MsgBox> self, u32 hwnd, u32 msg, u32 key, u32 lparam) 
         break;
     }
     }
-    return call_import(0x00477358, hwnd, msg, key, lparam);
+    return (u32)DefWindowProcA(hwnd, msg, key, lparam);
 }
 DECOMP_THISCALL(0x00437180, MsgBox_OnKey);
 
@@ -420,9 +420,9 @@ struct PanelWin {  // the fields of the 478130 window this function uses
     P<PanelImgA> o188;
 };
 // 004374f0: when the flag at +16Ch is set: 004140a0, lays out the control rectangles (+12Ch..+15Ch: the main one from 0A4h/21h, the image at +170h, +178h, +180h), unites two of them into +15Ch, and moves the window (HWND_TOPMOST, flags 90h) to the size of the image at +188h placed by 00425a50 in the desktop rectangle.
-static void Obj478130_Layout(P<PanelWin> self) {
+void Obj478130_Layout(P<PanelWin> self) {
     if (self->on != 0) {
-        call_this(0x004140a0, self);
+        Window_ReadRect(self);
         P<PanelBox> a = self->o174;
         self->box.top = 0x21;
         self->box.left = 0xa4;
@@ -436,7 +436,7 @@ static void Obj478130_Layout(P<PanelWin> self) {
         self->small.top = 0x14;
         self->small.right = self->o180->w + 10;
         self->small.bottom = self->o180->h + 0x14;
-        call_import(0x004772a4, P<Rect>(&self->both), P<Rect>(&self->image), P<Rect>(&self->box));
+        UnionRect(P<Rect>(&self->both), P<Rect>(&self->image), P<Rect>(&self->box));
         StackBuf fixed(16);
         StackBuf desk(16);
         P<s32> f(fixed.a);
@@ -445,11 +445,11 @@ static void Obj478130_Layout(P<PanelWin> self) {
         f[2] = self->o188->w;
         f[1] = 0;
         f[3] = self->o188->h;
-        call_import(0x00477350, desk.a);
+        SetRectEmpty(desk.a);
         d[2] = G<u32>(0x004851d8);
         d[3] = G<u32>(0x00485214);
-        rt_call(0x00425a50, desk.a, fixed.a);
-        call_import(0x00477344, self->window, 0xffffffffu, f[0], f[1], f[2] - f[0], f[3] - f[1], 0x90u);
+        Rect_CenterIn(desk.a, fixed.a);
+        SetWindowPos(self->window, 0xffffffffu, f[0], f[1], f[2] - f[0], f[3] - f[1], 0x90u);
     }
 }
 DECOMP_THISCALL(0x004374f0, Obj478130_Layout);
@@ -461,13 +461,13 @@ DECOMP_THISCALL(0x004374f0, Obj478130_Layout);
 // +1B4h / +1A8h from the frame count; others a single frame: 387Bh, 2C05h, 2C0Ch, 3865h-3867h,
 // the last ones keeping the surface at +24h), the pressed picture (2C0Ah, +188h) and the
 // cancel picture (2C01h, +180h); prints a debug message when any of them is missing.
-static void MsgBox_LoadPictures(P<MsgBox> self) {
+void MsgBox_LoadPictures(P<MsgBox> self) {
     if (self->loaded != 0) return;
-    self->frame = call_this(0x00446ea0, 0x004855e8u, 0x2c04u);
+    self->frame = Text_GetByPointer(0x004855e8u, 0x2c04u);
     self->frameSurface = call_virtual(self->frame, 4, 0u, 0u);
     switch (self->kind) {
     case 10: {
-        u32 pic = call_this(0x00446ea0, 0x004855e8u, 0x2c05u);
+        u32 pic = Text_GetByPointer(0x004855e8u, 0x2c05u);
         self->okPic = pic;
         self->okSurface = *P<u32>(pic + 0x24);
         self->okUp = 0;
@@ -476,7 +476,7 @@ static void MsgBox_LoadPictures(P<MsgBox> self) {
         break;
     }
     case 9: {
-        u32 pic = call_this(0x00446ea0, 0x004855e8u, 0x2c0cu);
+        u32 pic = Text_GetByPointer(0x004855e8u, 0x2c0cu);
         self->okPic = pic;
         self->okSurface = *P<u32>(pic + 0x24);
         self->okUp = 0;
@@ -485,7 +485,7 @@ static void MsgBox_LoadPictures(P<MsgBox> self) {
         break;
     }
     case 11: {
-        u32 pic = call_this(0x00446ea0, 0x004855e8u, 0x3865u);
+        u32 pic = Text_GetByPointer(0x004855e8u, 0x3865u);
         self->okPic = pic;
         self->okSurface = *P<u32>(pic + 0x24);
         self->okUp = 0;
@@ -494,7 +494,7 @@ static void MsgBox_LoadPictures(P<MsgBox> self) {
         break;
     }
     case 12: {
-        u32 pic = call_this(0x00446ea0, 0x004855e8u, 0x3866u);
+        u32 pic = Text_GetByPointer(0x004855e8u, 0x3866u);
         self->okPic = pic;
         self->okSurface = *P<u32>(pic + 0x24);
         self->okUp = 0;
@@ -503,7 +503,7 @@ static void MsgBox_LoadPictures(P<MsgBox> self) {
         break;
     }
     case 13: {
-        u32 pic = call_this(0x00446ea0, 0x004855e8u, 0x3867u);
+        u32 pic = Text_GetByPointer(0x004855e8u, 0x3867u);
         self->okPic = pic;
         self->okSurface = *P<u32>(pic + 0x24);
         self->okUp = 0;
@@ -512,14 +512,14 @@ static void MsgBox_LoadPictures(P<MsgBox> self) {
         break;
     }
     case 5:
-        self->okPic = call_this(0x00446ea0, 0x004855e8u, 0x2c02u);
+        self->okPic = Text_GetByPointer(0x004855e8u, 0x2c02u);
         self->okSurface = call_virtual(self->okPic, 4, 0u, 0u);
         self->okUp = 0;
         self->okFirst = *P<u16>(self->okPic + 0x2c) - 3;
         self->okDown = *P<u16>(self->okPic + 0x2c) - 2;
         break;
     case 0:
-        self->okPic = call_this(0x00446ea0, 0x004855e8u, 0x387bu);
+        self->okPic = Text_GetByPointer(0x004855e8u, 0x387bu);
         self->okSurface = call_virtual(self->okPic, 4, 0u, 0u);
         self->okUp = 0;
         self->okFirst = 0;
@@ -528,7 +528,7 @@ static void MsgBox_LoadPictures(P<MsgBox> self) {
     case 1:
     case 3:
     case 6:
-        self->okPic = call_this(0x00446ea0, 0x004855e8u, 0x2c03u);
+        self->okPic = Text_GetByPointer(0x004855e8u, 0x2c03u);
         self->okSurface = call_virtual(self->okPic, 4, 0u, 0u);
         self->okUp = 0;
         self->okFirst = *P<u16>(self->okPic + 0x2c) - 3;
@@ -538,7 +538,7 @@ static void MsgBox_LoadPictures(P<MsgBox> self) {
     case 4:
     case 7:
     case 8:
-        self->okPic = call_this(0x00446ea0, 0x004855e8u, 0x2c05u);
+        self->okPic = Text_GetByPointer(0x004855e8u, 0x2c05u);
         self->okSurface = call_virtual(self->okPic, 4, 0u, 0u);
         self->okUp = 0;
         self->okFirst = 0;
@@ -547,14 +547,14 @@ static void MsgBox_LoadPictures(P<MsgBox> self) {
     }
     self->okState = self->okUp;
     self->cancelDown = 0;
-    self->pressedPic = call_this(0x00446ea0, 0x004855e8u, 0x2c0au);
+    self->pressedPic = Text_GetByPointer(0x004855e8u, 0x2c0au);
     self->pressedSurface = call_virtual(self->pressedPic, 4, 0u, 0u);
-    self->cancelPicObj = call_this(0x00446ea0, 0x004855e8u, 0x2c01u);
+    self->cancelPicObj = Text_GetByPointer(0x004855e8u, 0x2c01u);
     self->cancelPic = call_virtual(self->cancelPicObj, 4, 0u, 0u);
     self->loaded = 1;
     if (self->okPic == 0 || self->okSurface == 0 || self->frame == 0 || self->frameSurface == 0 ||
         self->pressedPic == 0 || self->pressedSurface == 0 || self->cancelPicObj == 0 || self->cancelPic == 0)
-        call_import(0x00477090, 0x0047e9b4u);
+        OutputDebugStringA(0x0047e9b4u);
 }
 DECOMP_THISCALL(0x00437670, MsgBox_LoadPictures);
 
@@ -566,16 +566,16 @@ struct FrameStrip {
 };
 // 00437900: when the image at +38h is loaded (+120h), copies frame `n` of it (a strip of frames
 // as wide as `src`) onto `dest` at `src` through 0042B050; writes a debug message when that fails.
-static void FrameStrip_Draw(P<FrameStrip> self, P<Rect> src, s32 n, u32 unused, u32 dest) {
+void FrameStrip_Draw(P<FrameStrip> self, P<Rect> src, s32 n, u32 unused, u32 dest) {
     if (self->loaded) {
         StackBuf r(16);
         P<Rect>(r.a)->left = 0;
         P<Rect>(r.a)->top = 0;
         P<Rect>(r.a)->right = src->right - src->left;
         P<Rect>(r.a)->bottom = src->bottom - src->top;
-        if (n != 0) call_import(0x00477374, r.a, n * (src->right - src->left), 0);
-        if (!call_this<bool>(0x0042b050, dest, *P<Rect>(src), self->image, *P<Rect>(r.a), 1u))
-            call_import(0x00477090, 0x0047e99cu);
+        if (n != 0) OffsetRect(r.a, n * (src->right - src->left), 0);
+        if (!Image_Draw(dest, *P<Rect>(src), self->image, *P<Rect>(r.a), 1u))
+            OutputDebugStringA(0x0047e99cu);
     }
 }
 DECOMP_THISCALL(0x00437900, FrameStrip_Draw);
@@ -637,9 +637,9 @@ static inline void MsgBox_DrawPart_r32b(MsgBox_r32b* self, Rect* src, s32 n, u32
         P<Rect>(r.a)->top = 0;
         P<Rect>(r.a)->right = src->right - src->left;
         P<Rect>(r.a)->bottom = src->bottom - src->top;
-        if (n != 0) call_import(0x00477374, r.a, n * (src->right - src->left), 0);
-        if (!call_this<bool>(0x0042b050, dest, *P<Rect>(src), self->surface, *P<Rect>(r.a), 1u))
-            call_import(0x00477090, 0x0047e99cu);
+        if (n != 0) OffsetRect(r.a, n * (src->right - src->left), 0);
+        if (!Image_Draw(dest, *P<Rect>(src), self->surface, *P<Rect>(r.a), 1u))
+            OutputDebugStringA(0x0047e99cu);
     }
 }
 
@@ -647,16 +647,16 @@ static inline void MsgBox_DrawPart_r32b(MsgBox_r32b* self, Rect* src, s32 n, u32
 // draws the background (+18Ch into +104h), the OK button (+174h, frame +1ACh) and the cancel
 // button (+17Ch, frame +198h), runs 00438280 (4) and the virtual method 0Ch, draws the last
 // part (+184h, frame +190h) and finishes with 00437cf0.
-static void MsgBox_Redraw(P<MsgBox_r32b> self, u32 unused) {
+void MsgBox_Redraw(P<MsgBox_r32b> self, u32 unused) {
     if (self->loaded == 0) return;
     if (self->shown == 0) self->shown = 1;
     MsgBox_DrawPart_r32b(self.n(), &self->bgRect, 0, 0u, self->pressedSurface);
     MsgBox_DrawPart_r32b(self.n(), &self->okRect, self->okState, 0u, self->okSurface);
     MsgBox_DrawPart_r32b(self.n(), &self->cancelRect, self->cancelDown, 0u, self->frameSurface);
-    call_this(0x00438280, self, 4u);
+    AnimButton_SetState(self, 4u);
     call_virtual(self, 0xc, self->x90, self->x98, 0u, 1u);
     { u32 f = self->lastFrame; MsgBox_DrawPart_r32b(self.n(), &self->lastRect, f, 0u, self->cancelPic); }
-    call_this(0x00437cf0, self);
+    Caption_Draw(self);
 }
 DECOMP_THISCALL(0x004379c0, MsgBox_Redraw);
 
@@ -664,34 +664,34 @@ DECOMP_THISCALL(0x004379c0, MsgBox_Redraw);
 // at +14Ch as a shadowed caption (orange 00FF5C00 outline in four offsets, white text on top) with the
 // font 004855F4, restoring the device context's color, mode and font afterwards (00414C20).
 struct CaptionWin { u8 pad0[8]; u32 hwnd; u8 pad1[0x124 - 0xc]; s32 code; u8 pad2[0x14c - 0x128]; Rect area; };
-static void Caption_Draw(P<CaptionWin> self) {
+void Caption_Draw(P<CaptionWin> self) {
     if (self->code != 0 && self->code == 8) {
         StackBuf text(0x200);
         StackBuf rc(16);
-        call_this(0x00447330, 0x004855e8u, 0x6cu, text.a, 0x200u);
-        u32 dc = call_this(0x00414bb0, self, self->hwnd);
-        u32 oldColor = call_import(0x00477060, dc, 0xff5c00u);
-        u32 oldMode = call_import(0x00477064, dc, 1u);
-        u32 oldFont = call_import(0x0047703c, dc, G<u32>(0x004855f4));
-        call_import(0x00477354, rc.a, P<Rect>(&self->area));
+        Obj_LoadString(0x004855e8u, 0x6cu, text.a, 0x200u);
+        u32 dc = Obj_WaitReady(self, self->hwnd);
+        u32 oldColor = (u32)SetTextColor(dc, 0xff5c00u);
+        u32 oldMode = (u32)SetBkMode(dc, 1u);
+        u32 oldFont = (u32)SelectObject(dc, G<u32>(0x004855f4));
+        CopyRect(rc.a, P<Rect>(&self->area));
         u32 drawText = G<u32>(0x00477348);
         s32 len = str_len(text.a);
         call_stdcall(drawText, dc, text.a, len, rc.a, 0xc11u);
-        rt_call(0x00425a50, P<Rect>(&self->area), rc.a);
+        Rect_CenterIn(P<Rect>(&self->area), rc.a);
         call_stdcall(drawText, dc, text.a, len, rc.a, 0x811u);
-        call_import(0x00477374, rc.a, 2u, 0u);
+        OffsetRect(rc.a, 2u, 0u);
         call_stdcall(drawText, dc, text.a, len, rc.a, 0x811u);
-        call_import(0x00477374, rc.a, 0u, 2u);
+        OffsetRect(rc.a, 0u, 2u);
         call_stdcall(drawText, dc, text.a, len, rc.a, 0x811u);
-        call_import(0x00477374, rc.a, -2, 0u);
+        OffsetRect(rc.a, -2, 0u);
         call_stdcall(drawText, dc, text.a, len, rc.a, 0x811u);
-        call_import(0x00477374, rc.a, 1u, -1);
-        call_import(0x00477060, dc, 0xffffffu);
+        OffsetRect(rc.a, 1u, -1);
+        SetTextColor(dc, 0xffffffu);
         call_stdcall(drawText, dc, text.a, len, rc.a, 0x811u);
-        call_import(0x0047703c, dc, oldFont);
-        call_import(0x00477060, dc, oldColor);
-        call_import(0x00477064, dc, oldMode);
-        call_this(0x00414c20, self, self->hwnd, dc, 0u);
+        SelectObject(dc, oldFont);
+        SetTextColor(dc, oldColor);
+        SetBkMode(dc, oldMode);
+        FloatWin_Redraw(self, self->hwnd, dc, 0u);
     }
 }
 DECOMP_THISCALL(0x00437cf0, Caption_Draw);
@@ -716,18 +716,18 @@ struct Notify {
     u8 pad2[3];
     u32 code;  // +124h
 };
-static u32 Notify_Handle(P<Notify> self, u32 a, u32 b, u32 c, u32 d) {
-    if (G<u32>(0x004aa4a0) == 0 || ModeIs(10)) return call_this(0x00414b80, self, a, b, c, d);
+u32 Notify_Handle(P<Notify> self, u32 a, u32 b, u32 c, u32 d) {
+    if (G<u32>(0x004aa4a0) == 0 || ModeIs(10)) return Window_OnMessageC(self, a, b, c, d);
     self->flag = 0;
-    call_this(0x00447930, 0x004855e8u, 0x5015u);
+    Handle_Notify(0x004855e8u, 0x5015u);
     switch (self->code) {
     case 8:
-        call_import(0x00477340, P<Window8>(G<u32>(0x004aa4a0))->hwnd, 0x401u, 8u, (u32)self->flag);
+        PostMessageA(P<Window8>(G<u32>(0x004aa4a0))->hwnd, 0x401u, 8u, (u32)self->flag);
         call_virtual(self, 4);
         break;
     case 0: case 1: case 2: case 3: case 4: case 5: case 6: case 7:
     case 9: case 10: case 11: case 12: case 13:
-        if (self->flag != 0) call_import(0x00477340, P<Window8>(G<u32>(0x004aa4a0))->hwnd, 0x401u, self->code, self->value);
+        if (self->flag != 0) PostMessageA(P<Window8>(G<u32>(0x004aa4a0))->hwnd, 0x401u, self->code, self->value);
         call_virtual(self, 4);
     }
     self->done = 0;
@@ -739,10 +739,10 @@ DECOMP_THISCALL(0x00437ea0, Notify_Handle);
 // 00437900 (the message box's draw-part routine, also inlined in 004379c0): `MessageBox2_DrawPart(self, area,
 // self->no_pressed, 0, self->no_picture)` after each store of the pressed flag, so frame 1 keeps the OffsetRect
 // and frame 0 folds it away. Its call result named (`bool drawn`); area and self passed as plain pointers.
-static const u32 OffsetRect = 0x00477374;
-static const u32 PostMessageA = 0x00477340;
-static const u32 PtInRect = 0x0047734c;
-static const u32 Sleep = 0x004770c4;
+// DECOMP_NAME OffsetRect = 0x00477374;
+// DECOMP_NAME PostMessageA = 0x00477340;
+// DECOMP_NAME PtInRect = 0x0047734c;
+// DECOMP_NAME Sleep = 0x004770c4;
 
 struct MessageBox2 {  // the two-button message box fields used by its click handler
     u32 vtable;
@@ -772,7 +772,7 @@ struct MessageBox2 {  // the two-button message box fields used by its click han
     u32 yes_frame;  // +1ACh
     u32 yes_frame_up;  // +1B0h
 };
-static const u32 OutputDebugStringA = 0x00477090;
+// DECOMP_NAME OutputDebugStringA = 0x00477090;
 
 // draws one part of the message box (when shown): picture `dest` frame `n` (frames side by side, each the
 // size of `src`) into `src` of the box's surface (0042b050); the same body as 00437900 inlined.
@@ -783,9 +783,9 @@ static inline void MessageBox2_DrawPart(MessageBox2* self, Rect* src, s32 n, u32
         P<Rect>(r.a)->top = 0;
         P<Rect>(r.a)->right = src->right - src->left;
         P<Rect>(r.a)->bottom = src->bottom - src->top;
-        if (n != 0) call_import(OffsetRect, r.a, n * (src->right - src->left), 0);
-        bool drawn = call_this<bool>(0x0042b050, dest, *P<Rect>(src), self->surface, *P<Rect>(r.a), 1u);
-        if (!drawn) call_import(OutputDebugStringA, 0x0047e99cu);
+        if (n != 0) OffsetRect(r.a, n * (src->right - src->left), 0);
+        bool drawn = Image_Draw(dest, *P<Rect>(src), self->surface, *P<Rect>(r.a), 1u);
+        if (!drawn) OutputDebugStringA(0x0047e99cu);
     }
 }
 
@@ -794,44 +794,44 @@ static inline void MessageBox2_DrawPart(MessageBox2* self, Rect* src, s32 n, u32
 // right half of the picture) and released, clears the answer and, for commands 0..13, posts 401h to the main
 // window (command 8 always, with the answer; the others only when answered, with +11Ch) and closes (slot 4).
 // DECOMP_PLAIN
-static u32 MessageBox2_Click(P<MessageBox2> self, u32 msg, u32 wparam, u32 unused, u32 lparam) {
+u32 MessageBox2_Click(P<MessageBox2> self, u32 msg, u32 wparam, u32 unused, u32 lparam) {
     if (self->shown == 0) return 0;
     u32 x = lparam & 0xffff;
     u32 y = lparam >> 16;
     P<Rect> area = &self->yes_area;
-    if (call_import(PtInRect, area, x, y) != 0) {
+    if ((u32)PtInRect(area, x, y) != 0) {
         self->yes_frame = self->yes_frame_down;
-        call_this(0x00437900, self, area, self->yes_frame_down, self->yes_x, self->yes_y);
-        call_this(0x00414c20, self, self->hwnd, 0u, (u8)0);
-        call_import(Sleep, 0x96u);
+        FrameStrip_Draw(self, area, self->yes_frame_down, self->yes_x, self->yes_y);
+        FloatWin_Redraw(self, self->hwnd, 0u, (u8)0);
+        Sleep(0x96u);
         self->yes_frame = self->yes_frame_up;
-        call_this(0x00437900, self, area, self->yes_frame_up, self->yes_x, self->yes_y);
-        call_this(0x00414c20, self, self->hwnd, 0u, (u8)0);
+        FrameStrip_Draw(self, area, self->yes_frame_up, self->yes_x, self->yes_y);
+        FloatWin_Redraw(self, self->hwnd, 0u, (u8)0);
         self->answer = 1;
-        call_this(0x00447930, 0x004855e8u, 0x5015u);
-        call_this(0x004370f0, self);
+        Handle_Notify(0x004855e8u, 0x5015u);
+        Button_SendEvent(self);
         return 0;
     }
     area = &self->no_area;
-    if (call_import(PtInRect, area, x, y) == 0) return 0;
+    if ((u32)PtInRect(area, x, y) == 0) return 0;
     self->no_pressed = 1;
     MessageBox2_DrawPart(self.n(), area.n(), self->no_pressed, 0u, self->no_picture);
-    call_this(0x00414c20, self, self->hwnd, 0u, (u8)0);
-    call_import(Sleep, 0x96u);
+    FloatWin_Redraw(self, self->hwnd, 0u, (u8)0);
+    Sleep(0x96u);
     self->no_pressed = 0;
     MessageBox2_DrawPart(self.n(), area.n(), self->no_pressed, 0u, self->no_picture);
-    call_this(0x00414c20, self, self->hwnd, 0u, (u8)0);
+    FloatWin_Redraw(self, self->hwnd, 0u, (u8)0);
     self->answer = 0;
-    call_this(0x00447930, 0x004855e8u, 0x5015u);
+    Handle_Notify(0x004855e8u, 0x5015u);
     u32 command = self->command;
     switch (command) {
     case 8:
-        call_import(PostMessageA, G<P<u32>>(0x004aa4a0)[2], 0x401u, 8u, (u32)self->answer);
+        PostMessageA(G<P<u32>>(0x004aa4a0)[2], 0x401u, 8u, (u32)self->answer);
         break;
     case 0: case 1: case 2: case 3: case 4: case 5: case 6: case 7:
     case 9: case 10: case 11: case 12: case 13:
         // STAND-IN: the empty test gives param a second use (allocator's ECX, not a rotation pick); what stood there is unknown.
-        if (self->answer) { u32 param = self->param; if (param == 0) { } call_import(PostMessageA, G<P<u32>>(0x004aa4a0)[2], 0x401u, command, param); }
+        if (self->answer) { u32 param = self->param; if (param == 0) { } PostMessageA(G<P<u32>>(0x004aa4a0)[2], 0x401u, command, param); }
         break;
     default:
         self->shown = 0;
@@ -872,7 +872,7 @@ struct AnimButton {
 // 00438280: sets the button's state (0-4) unless it is already in it: picks the track step (the
 // track's current one, or 2, 4, 0, 5) and its frame; states 0-2 draw it through 00437900, states 3
 // and 4 copy that frame of the sheet straight to the button when shown; then 00437CF0 and 00414C20.
-static void AnimButton_SetState(P<AnimButton> self, u16 state) {
+void AnimButton_SetState(P<AnimButton> self, u16 state) {
     u32 sheet;
     u32 w;
     u32 frame;
@@ -882,25 +882,25 @@ static void AnimButton_SetState(P<AnimButton> self, u16 state) {
         self->state = 0;
         self->step = self->track->current;
         self->frame = self->track->steps[self->track->current].frame;
-        call_this(0x00437900, self, &self->rect, self->frame, self->track, self->sheet);
-        call_this(0x00437cf0, self);
-        call_this(0x00414c20, self, self->hwnd, 0, (u8)0);
+        FrameStrip_Draw(self, &self->rect, self->frame, self->track, self->sheet);
+        Caption_Draw(self);
+        FloatWin_Redraw(self, self->hwnd, 0, (u8)0);
         break;
     case 1:
         self->state = 1;
         self->step = 2;
         self->frame = self->track->steps[2].frame;
-        call_this(0x00437900, self, &self->rect, self->frame, self->track, self->sheet);
-        call_this(0x00437cf0, self);
-        call_this(0x00414c20, self, self->hwnd, 0, (u8)0);
+        FrameStrip_Draw(self, &self->rect, self->frame, self->track, self->sheet);
+        Caption_Draw(self);
+        FloatWin_Redraw(self, self->hwnd, 0, (u8)0);
         break;
     case 2:
         self->state = 2;
         self->step = 4;
         self->frame = self->track->steps[4].frame;
-        call_this(0x00437900, self, &self->rect, self->frame, self->track, self->sheet);
-        call_this(0x00437cf0, self);
-        call_this(0x00414c20, self, self->hwnd, 0, (u8)0);
+        FrameStrip_Draw(self, &self->rect, self->frame, self->track, self->sheet);
+        Caption_Draw(self);
+        FloatWin_Redraw(self, self->hwnd, 0, (u8)0);
         break;
     case 3:
         self->state = 3;
@@ -915,12 +915,12 @@ static void AnimButton_SetState(P<AnimButton> self, u16 state) {
             w = self->rect.right - self->rect.left;
             P<Rect>(r.a)->right = w;
             P<Rect>(r.a)->bottom = self->rect.bottom - self->rect.top;
-            if (frame != 0) call_import(0x00477374, r.a, frame * w, 0);
-            if (!call_this<bool>(0x0042b050, sheet, *P<Rect>(&self->rect), self->surface, *P<Rect>(r.a), 1u))
-                call_import(0x00477090, 0x0047e99cu);
+            if (frame != 0) OffsetRect(r.a, frame * w, 0);
+            if (!Image_Draw(sheet, *P<Rect>(&self->rect), self->surface, *P<Rect>(r.a), 1u))
+                OutputDebugStringA(0x0047e99cu);
         }
-        call_this(0x00437cf0, self);
-        call_this(0x00414c20, self, self->hwnd, 0, (u8)0);
+        Caption_Draw(self);
+        FloatWin_Redraw(self, self->hwnd, 0, (u8)0);
         return;
     case 4:
         self->state = 4;
@@ -935,12 +935,12 @@ static void AnimButton_SetState(P<AnimButton> self, u16 state) {
             w = self->rect.right - self->rect.left;
             P<Rect>(r.a)->right = w;
             P<Rect>(r.a)->bottom = self->rect.bottom - self->rect.top;
-            if (frame != 0) call_import(0x00477374, r.a, frame * w, 0);
-            if (!call_this<bool>(0x0042b050, sheet, *P<Rect>(&self->rect), self->surface, *P<Rect>(r.a), 1u))
-                call_import(0x00477090, 0x0047e99cu);
+            if (frame != 0) OffsetRect(r.a, frame * w, 0);
+            if (!Image_Draw(sheet, *P<Rect>(&self->rect), self->surface, *P<Rect>(r.a), 1u))
+                OutputDebugStringA(0x0047e99cu);
         }
-        call_this(0x00437cf0, self);
-        call_this(0x00414c20, self, self->hwnd, 0, (u8)0);
+        Caption_Draw(self);
+        FloatWin_Redraw(self, self->hwnd, 0, (u8)0);
         return;
     }
 }
@@ -980,7 +980,7 @@ struct Anim {
 // 1, 2: the start of sequences 2, 4; 3: step through sequence 0, stopping (00438280) at its end; 4: step
 // sequence 5 back to its end, then go on with 6, drawing the frame from the sheet itself), then the calls
 // 00437cf0 and 00414c20.
-static void Anim_Step(P<Anim> self, u32 unused) {
+void Anim_Step(P<Anim> self, u32 unused) {
     s32 w;  // the frame width; declared before pic so the product keeps pic's register
     s32 pic = self->frame;
     if (pic == -1) return;
@@ -991,37 +991,37 @@ static void Anim_Step(P<Anim> self, u32 unused) {
         self->loops++;
         pic = def->seqs[def->current].first;
         self->frame = pic;
-        call_this(0x00437900, self, P<Rect>(&self->rect), pic, def, self->sheet);
-        call_this(0x00437cf0, self);
-        call_this(0x00414c20, self, self->id, 0u, 0u);
+        FrameStrip_Draw(self, P<Rect>(&self->rect), pic, def, self->sheet);
+        Caption_Draw(self);
+        FloatWin_Redraw(self, self->id, 0u, 0u);
         return;
     case 1:
         def = self->def;
         pic = def->seqs[2].first;
         self->frame = pic;
-        call_this(0x00437900, self, P<Rect>(&self->rect), pic, def, self->sheet);
-        call_this(0x00437cf0, self);
-        call_this(0x00414c20, self, self->id, 0u, 0u);
+        FrameStrip_Draw(self, P<Rect>(&self->rect), pic, def, self->sheet);
+        Caption_Draw(self);
+        FloatWin_Redraw(self, self->id, 0u, 0u);
         return;
     case 2:
         def = self->def;
         pic = def->seqs[4].first;
         self->frame = pic;
-        call_this(0x00437900, self, P<Rect>(&self->rect), pic, def, self->sheet);
-        call_this(0x00437cf0, self);
-        call_this(0x00414c20, self, self->id, 0u, 0u);
+        FrameStrip_Draw(self, P<Rect>(&self->rect), pic, def, self->sheet);
+        Caption_Draw(self);
+        FloatWin_Redraw(self, self->id, 0u, 0u);
         return;
     case 3:
         def = self->def;
         if (pic >= def->seqs[0].last - 1) {
-            call_this(0x00438280, self, 0u);
+            AnimButton_SetState(self, 0u);
             return;
         }
         pic++;
         self->frame = pic;
-        call_this(0x00437900, self, P<Rect>(&self->rect), pic, def, self->sheet);
-        call_this(0x00437cf0, self);
-        call_this(0x00414c20, self, self->id, 0u, 0u);
+        FrameStrip_Draw(self, P<Rect>(&self->rect), pic, def, self->sheet);
+        Caption_Draw(self);
+        FloatWin_Redraw(self, self->id, 0u, 0u);
         return;
     case 4:
         if (self->state == 5) {
@@ -1040,14 +1040,14 @@ static void Anim_Step(P<Anim> self, u32 unused) {
                 w = self->rect.right - self->rect.left;
                 P<Rect>(src.a)->right = w;
                 P<Rect>(src.a)->bottom = self->rect.bottom - self->rect.top;
-                if (pic != 0) call_import(OffsetRect, src.a, pic * w, 0);
-                if (!call_this<u8>(0x0042b050, sheet, *P<Rect>(&self->rect), self->surface, *P<Rect>(src.a), 1u))
-                    call_import(OutputDebugStringA, 0x0047e99cu);
+                if (pic != 0) OffsetRect(src.a, pic * w, 0);
+                if (!(u8)Image_Draw(sheet, *P<Rect>(&self->rect), self->surface, *P<Rect>(src.a), 1u))
+                    OutputDebugStringA(0x0047e99cu);
             }
         } else {
             def = self->def;
             if (pic == def->seqs[6].last - 1) {
-                call_this(0x00438280, self, 0u);
+                AnimButton_SetState(self, 0u);
                 return;
             }
             u32 sheet = self->sheet;
@@ -1059,20 +1059,20 @@ static void Anim_Step(P<Anim> self, u32 unused) {
                 w = self->rect.right - self->rect.left;
                 P<Rect>(src2.a)->right = w;
                 P<Rect>(src2.a)->bottom = self->rect.bottom - self->rect.top;
-                if (pic != 0) call_import(OffsetRect, src2.a, pic * w, 0);
-                if (!call_this<u8>(0x0042b050, sheet, *P<Rect>(&self->rect), self->surface, *P<Rect>(src2.a), 1u))
-                    call_import(OutputDebugStringA, 0x0047e99cu);
+                if (pic != 0) OffsetRect(src2.a, pic * w, 0);
+                if (!(u8)Image_Draw(sheet, *P<Rect>(&self->rect), self->surface, *P<Rect>(src2.a), 1u))
+                    OutputDebugStringA(0x0047e99cu);
             }
         }
-        call_this(0x00437cf0, self);
-        call_this(0x00414c20, self, self->id, 0u, 0u);
+        Caption_Draw(self);
+        FloatWin_Redraw(self, self->id, 0u, 0u);
         return;
     default:
         return;
     }
     self->frame = pic;
-    call_this(0x00437900, self, P<Rect>(&self->rect), pic, def, self->sheet);
-    call_this(0x00437cf0, self);
-    call_this(0x00414c20, self, self->id, 0u, 0u);
+    FrameStrip_Draw(self, P<Rect>(&self->rect), pic, def, self->sheet);
+    Caption_Draw(self);
+    FloatWin_Redraw(self, self->id, 0u, 0u);
 }
 DECOMP_THISCALL(0x00438590, Anim_Step);

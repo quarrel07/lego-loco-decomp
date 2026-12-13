@@ -1,9 +1,9 @@
 // obj65_0044da50: object 65 of the game code, functions 0044da50..0044e830; where it starts: guess (config/files.tsv)
-#include "decomp/decomp.h"
+#include "game/functions.h"
 
 // 0044da50: like 0044d9b0, but only for the objects whose kind (+78h) equals the argument:
 // frees their attachments, runs 0044E630 and 0044D8A0 (last argument 0).
-static void Group_ReleaseKind(P<u8> self, u32 kind) {
+void Group_ReleaseKind(P<u8> self, u32 kind) {
     s32 left = 4;
     P<u32> slot = self + 8;
     do {
@@ -13,14 +13,14 @@ static void Group_ReleaseKind(P<u8> self, u32 kind) {
             s32 n = 8;
             do {
                 if (*att != 0) {
-                    call_this(0x004336a0, *att);
+                    Unit_PutDown(*att);
                     *att = 0;
                 }
                 att = att + 1;
                 n--;
             } while (n != 0);
-            call_this(0x0044e630, self, *slot);
-            call_this(0x0044d8a0, self, (u32)*P<u16>(*slot + 0x7a), kind, 0u);
+            Actor_TakeOff(self, *slot);
+            ChildGroup_Remove(self, (u32)*P<u16>(*slot + 0x7a), kind, 0u);
         }
         slot = slot + 1;
         left--;
@@ -60,25 +60,25 @@ struct PanelSet {
 // of kind 4), checks whether the rectangle of any of its members (+10h..+1Ch) intersects the other
 // panel's rectangle (+8); if so frees its eight images from +38h (004336A0, each cleared), runs
 // 0044E630 on it and 0044D8A0 with its fields +7Ah, +78h and 1.
-static void PanelSet_ClearOverlapping(P<PanelSet> self, P<PanelOther> other) {
+void PanelSet_ClearOverlapping(P<PanelSet> self, P<PanelOther> other) {
     StackBuf area(0x10);
     for (s32 i = 0; i < 4; i++) {
         if (self->panels[i] != 0u && (self->panels[i]->state != 2 || other->kind == 4)) {
             bool hit = false;
             for (u32 k = 0; k < 4; k++) {
                 if (self->panels[i]->members[k] != 0u)
-                    hit = hit || call_import(0x0047726c, area.a, P<Rect>(&self->panels[i]->members[k]->area), P<Rect>(&other->area)) != 0;
+                    hit = hit || (u32)IntersectRect(area.a, P<Rect>(&self->panels[i]->members[k]->area), P<Rect>(&other->area)) != 0;
             }
             if (hit) {
                 P<Panel> p = self->panels[i];
                 for (u32 m = 0; m < 8; m++) {
                     if (p->images[m] != 0) {
-                        call_this(0x004336a0, p->images[m]);
+                        Unit_PutDown(p->images[m]);
                         p->images[m] = 0;
                     }
                 }
-                call_this(0x0044e630, self, self->panels[i]);
-                call_this(0x0044d8a0, self, self->panels[i]->f7a, (u8)self->panels[i]->f78, 1u);
+                Actor_TakeOff(self, self->panels[i]);
+                ChildGroup_Remove(self, self->panels[i]->f7a, (u8)self->panels[i]->f78, 1u);
             }
         }
     }
@@ -86,21 +86,21 @@ static void PanelSet_ClearOverlapping(P<PanelSet> self, P<PanelOther> other) {
 DECOMP_THISCALL(0x0044dad0, PanelSet_ClearOverlapping);
 
 // 0044dbb0: false while the count at +4 is below 4 and the count at +6 is below 3.
-static bool Group_IsFull(P<u8> self) {
+bool Group_IsFull(P<u8> self) {
     if (*P<u16>(self + 4) < 4 && *P<u16>(self + 6) < 3) return false;
     return true;
 }
 DECOMP_THISCALL(0x0044dbb0, Group_IsFull);
 
 // 0044dbd0: runs 0044D500(arg) on each of the four objects at +8 whose state (+64h) is 0, 4, 5 or 1.
-static void Group_Refresh(P<u8> self, u32 arg) {
+void Group_Refresh(P<u8> self, u32 arg) {
     P<u32> p = self + 8;
     s32 n = 4;
     do {
         P<u8> obj = *p;
         if (obj.a != 0) {
             s32 st = *P<s32>(obj + 0x64);
-            if (st == 0 || st == 4 || st == 5 || st == 1) call_this(0x0044d500, obj, arg);
+            if (st == 0 || st == 4 || st == 5 || st == 1) Panel_SetShown(obj, arg);
         }
         p = p + 1;
         n--;
@@ -124,7 +124,7 @@ struct TrainSet {
 // cars (2: 1866h.., 3: 186Ch.., 4: 1870h), else the engine codes[0] and the cars codes[1..3]. When
 // it has a body (+10h) whose kind (+18h) is 1, it gets the name "<player> <number>" (slot 34h),
 // is counted and placed at `where` (0044c170); otherwise it is deleted. Returns the slot.
-static u32 TrainSet_Add(P<TrainSet> self, u32 where, P<u32> codes) {
+u32 TrainSet_Add(P<TrainSet> self, u32 where, P<u32> codes) {
     if (self->placed >= 4) goto full;
     if (self->running >= 3) {
     full:
@@ -136,23 +136,23 @@ static u32 TrainSet_Add(P<TrainSet> self, u32 where, P<u32> codes) {
         if (self->slots[i] != 0) continue;
         u32 train;
         if (codes == 0) {
-            train = new_object(0x94, 0x0044be50, (s32)rt_call(0x00466150) % 3 * 2 + 0x1804, 0u, (u8)0, 0u);
+            train = new_object(0x94, Train_Construct, (s32)(crt_rand()) % 3 * 2 + 0x1804, 0u, (u8)0, 0u);
             self->slots[i] = train;
             if (train == 0) break;
             if (*P<u32>(train + 0x10) != 0 && *P<u8>(*P<u32>(train + 0x10) + 0x18) == 1) {
-                rt_call(0x00467ff0, name.a, 10u, 0x0047f030u, G<u32>(0x004aa4a8) + 6, (u32)*P<u16>(train + 0x7a));
+                crt_snprintf(name.a, 10u, 0x0047f030u, G<u32>(0x004aa4a8) + 6, (u32)*P<u16>(train + 0x7a));
                 call_virtual(*P<u32>(self->slots[i] + 0x10), 0x34, name.a);
-                u32 cars = (s32)rt_call(0x00466150) % 5;
+                u32 cars = (s32)(crt_rand()) % 5;
                 for (u32 k = 0; k < cars; k++) {
-                    switch ((s32)rt_call(0x00466150) % 3 + 2) {
+                    switch ((s32)(crt_rand()) % 3 + 2) {
                     case 2:
-                        call_this(0x0044c220, self->slots[i], (s32)rt_call(0x00466150) % 3 * 2 + 0x1866, 2u, (u8)0);
+                        Host450_AddChild(self->slots[i], (s32)(crt_rand()) % 3 * 2 + 0x1866, 2u, (u8)0);
                         break;
                     case 3:
-                        call_this(0x0044c220, self->slots[i], (s32)rt_call(0x00466150) % 2 * 2 + 0x186c, 3u, (u8)0);
+                        Host450_AddChild(self->slots[i], (s32)(crt_rand()) % 2 * 2 + 0x186c, 3u, (u8)0);
                         break;
                     case 4:
-                        call_this(0x0044c220, self->slots[i], 0x1870u, 4u, (u8)0);
+                        Host450_AddChild(self->slots[i], 0x1870u, 4u, (u8)0);
                         break;
                     }
                 }
@@ -162,17 +162,17 @@ static u32 TrainSet_Add(P<TrainSet> self, u32 where, P<u32> codes) {
                 break;
             }
         } else {
-            train = new_object(0x94, 0x0044be50, *codes, 0u, (u8)0, 0u);
+            train = new_object(0x94, Train_Construct, *codes, 0u, (u8)0, 0u);
             self->slots[i] = train;
             if (train == 0) break;
             if (*P<u32>(train + 0x10) != 0 && *P<u8>(*P<u32>(train + 0x10) + 0x18) == 1) {
-                rt_call(0x00467ff0, name.a, 10u, 0x0047f030u, G<u32>(0x004aa4a8) + 6, (u32)*P<u16>(train + 0x7a));
+                crt_snprintf(name.a, 10u, 0x0047f030u, G<u32>(0x004aa4a8) + 6, (u32)*P<u16>(train + 0x7a));
                 call_virtual(*P<u32>(self->slots[i] + 0x10), 0x34, name.a);
-                call_this(0x0044d500, self->slots[i], (u8)0);
+                Panel_SetShown(self->slots[i], (u8)0);
                 for (u32 k = 1; k < 4; k++) {
                     if (codes[k] != 0) {
-                        call_this(0x0044c220, self->slots[i], codes[k], rt_call(0x0040eb60, codes[k]), (u8)0);
-                        call_this(0x0044d500, self->slots[i], (u8)0);
+                        Host450_AddChild(self->slots[i], codes[k], CommandKind(codes[k]), (u8)0);
+                        Panel_SetShown(self->slots[i], (u8)0);
                     }
                 }
             } else {
@@ -183,7 +183,7 @@ static u32 TrainSet_Add(P<TrainSet> self, u32 where, P<u32> codes) {
         }
         self->placed++;
         self->running++;
-        call_this(0x0044c170, self->slots[i], where, (u8)1);
+        Panel_Activate(self->slots[i], where, (u8)1);
         break;
     }
     return self->slots[i];
@@ -194,38 +194,38 @@ DECOMP_THISCALL(0x0044dc10, TrainSet_Add);
 // `rec` (a value then three item ids): selects the first value (slot 3Ch of the object at +10h)
 // if it differs from the current one, runs 0044c310 three times, then 0044c220 for each non-zero
 // item. Finishes with 0044c170. True if anything was changed.
-static bool Panel_Refresh(P<u8> self, P<u32> rec) {
+bool Panel_Refresh(u32 obj, P<u8> self, P<u32> rec) {
     bool changed = false;
     if (*P<u32>(self + 0x11c) == 1) {
         P<u8> panel = *P<u32>(self + 0x120);
         if (panel != 0) {
             u32 value = rec[0];
-            if (call_this(0x0040e0d0, *P<u32>(panel + 0x10)) != value) {
+            if (Obj_ValueIfSet(*P<u32>(panel + 0x10)) != value) {
                 call_virtual(*P<u32>(panel + 0x10), 0x3c, value, 0xffffffffu);
                 changed = true;
             }
             s32 n = 3;
             do {
-                call_this(0x0044c310, panel, 1u);
+                SlotHolder4_Remove(panel, 1u);
                 n--;
             } while (n != 0);
             P<u32> item = rec + 1;
             n = 3;
             do {
                 if (*item != 0) {
-                    call_this(0x0044c220, panel, *item, rt_call(0x0040eb60, *item), 0u);
+                    Host450_AddChild(panel, *item, CommandKind(*item), 0u);
                     changed = true;
                 }
                 item++;
                 n--;
             } while (n != 0);
-            call_this(0x0044c170, panel, self, 1u);
+            Panel_Activate(panel, self, 1u);
             return changed;
         }
     }
     return false;
 }
-DECOMP_STDCALL(0x0044dea0, Panel_Refresh);
+DECOMP_THISCALL(0x0044dea0, Panel_Refresh);
 
 struct Tile16b {  // a board cell as two 16-bit halves
     s16 x;
@@ -250,7 +250,7 @@ struct PanelBoard {  // the object at 4FD3AC
 // puts it on the board cell for `pos` (x in the low half, y in the high half; one row lower for
 // modes 1 and 2 when the board kind at 004FD3AC+7C4 is 2). Falls back to the cell list 004A9990
 // entry 1, and marks the panel failed (0044d740 with 3) if there is none. True if added.
-static bool Panels_Add(P<PanelSlots> self, P<AddedPanel> panel, u32 pos, u8 mode) {
+bool Panels_Add(P<PanelSlots> self, P<AddedPanel> panel, u32 pos, u8 mode) {
     bool added = false;
     if (self->count < 4) {
         for (u16 i = 0; i < 4; i++) {
@@ -264,18 +264,18 @@ static bool Panels_Add(P<PanelSlots> self, P<AddedPanel> panel, u32 pos, u8 mode
             u32 cell;
             switch (P<PanelBoard>(G<u32>(0x004fd3ac))->kind) {
             case 1:
-                cell = call_this(0x0041e1f0, 0x004a9990u, 1u);
+                cell = Town_PickItem(0x004a9990u, 1u);
                 break;
             case 2:
                 if (mode == 1 || mode == 2) P<Tile16b>(at.a)->y = (s16)(*P<u32>(PARAM_ADDR(pos, 4) + 2) + 1);
-                cell = call_this(0x00455620, 0x004aad08u, (s16)P<Tile16b>(at.a)->x, (s16)P<Tile16b>(at.a)->y, 0u);
+                cell = World_ObjectAt(0x004aad08u, (s16)P<Tile16b>(at.a)->x, (s16)P<Tile16b>(at.a)->y, 0u);
                 break;
             default:
-                cell = call_this(0x0041e1f0, 0x004a9990u, 0u);
+                cell = Town_PickItem(0x004a9990u, 0u);
             }
-            if (cell == 0) cell = call_this(0x0041e1f0, 0x004a9990u, 1u);
-            if (cell != 0) call_this(0x0044f3a0, cell, panel);
-            else call_this(0x0044d740, panel, 3u);
+            if (cell == 0) cell = Town_PickItem(0x004a9990u, 1u);
+            if (cell != 0) Queue_Append(cell, panel);
+            else Group_SetMode(panel, 3u);
             break;
         }
     }
@@ -303,33 +303,33 @@ static void Train_DropAttachments(u32 train) {
     for (u32 k = 0; k < 8; k++) {
         P<u32> slot(train + 0x38 + k * 4);
         if (*slot) {
-            call_this(0x004336a0, *slot);
+            Unit_PutDown(*slot);
             *slot = 0;
         }
     }
 }
-static void Trains_Update(P<u8> self) {
+void Trains_Update(P<u8> self) {
     if (*P<u16>(self + 4) == 0) return;
     s32 mode = G<s32>(0x004851f4);
     if (!Mode_Is(mode, 3) && !Mode_Is(mode, 9)) return;
     P<u32> slot(self.a + 8);
     for (int k = 4; k != 0; k--, slot++) {
         if (!*slot) continue;
-        call_this(0x0044e3f0, self, *slot);
-        call_this(0x0044c3a0, *slot);
+        Groups_CheckCrash(self, *slot);
+        Train_Step_44c3a0(*slot);
         if (*P<u32>(*slot + 0x5c) == 3) {
             Train_DropAttachments(*slot);
-            call_this(0x0044e630, self, *slot);
-            call_this(0x0044d8a0, self, (u32)*P<u16>(*slot + 0x7a), (u8)*P<u8>(*slot + 0x78), 1u);
+            Actor_TakeOff(self, *slot);
+            ChildGroup_Remove(self, (u32)*P<u16>(*slot + 0x7a), (u8)*P<u8>(*slot + 0x78), 1u);
         } else if (*P<u32>(*slot + 0x68) == 1) {
             u32 train = *slot;
             GridPos where = *P<GridPos>(*P<u32>(*P<u32>(train + 0x20) + 0x14) + 0x88);
             *P<u32>(*slot + 0x68) = 2;
             if (*P<u32>(*slot + 4)) Train_DropAttachments(*slot);
-            call_this(0x0044e630, self, *slot);
+            Actor_TakeOff(self, *slot);
             *slot = 0;
             *P<u16>(self + 4) -= 1;
-            call_this(0x0043e560, G<u32>(0x004fd3ac), (u32)(s32)where.x, (u32)(s32)where.y, train);
+            Board_Place(G<u32>(0x004fd3ac), (u32)(s32)where.x, (u32)(s32)where.y, train);
         }
     }
 }
@@ -358,7 +358,7 @@ struct RefGroup {
 
 // 0044e160: does any of the four objects at +8 reference the value (the object at +20h, or the
 // objects in its slots at +10h whose +430h / +434h link to it)? True when found.
-static bool Group_References(P<RefGroup> self, s32 target) {
+bool Group_References(P<RefGroup> self, s32 target) {
     bool found = false;
     for (u16 i = 0; i < 4; i++) {
         if (found) return found;
@@ -405,7 +405,7 @@ struct PartGatherer {
 // out. The rest fill the 16-slot list at 18h (cleared beforehand by 0044e2d0), which is then
 // bubble sorted by the depth at +10h of each part's +430h record, until the first empty slot.
 // The part is read again through the P fields at each use (VC5 then reloads state, as the original).
-static void Obj_GatherPartsByDepth(P<PartGatherer> self) {
+void Obj_GatherPartsByDepth(P<PartGatherer> self) {
     s32 n = 0;
     if (self->count != 0) {
         for (int g = 0; g < 4; g++) {
@@ -437,7 +437,7 @@ static void Obj_GatherPartsByDepth(P<PartGatherer> self) {
 DECOMP_THISCALL(0x0044e200, Obj_GatherPartsByDepth);
 
 // 0044e2d0: clears the 16 values at offset 18h.
-static u32 Obj_Clear16(P<u32> self) {
+u32 Obj_Clear16(P<u32> self) {
     for (int i = 0; i < 16; i++) self[6 + i] = 0;
     return 0;  // the original leaves EAX = 0 (the fill value)
 }
@@ -448,20 +448,20 @@ DECOMP_THISCALL(0x0044e2d0, Obj_Clear16);
 // (0040e250), each through 0040e160. On layer 1, after a part is drawn, the
 // next part of the same kind (+44Ch) lying on layer 0 (+448h) that is near
 // too is drawn as well.
-static void Obj_RedrawPartsIn(P<u32> self, Rect area, s16 layer) {
+void Obj_RedrawPartsIn(P<u32> self, Rect area, s16 layer) {
     for (int i = 0; i < 16; i++) {
         u32 part = P<u32>(self.a + 0x18)[i];
         if (!part) return;
-        if (!call_this<bool>(0x0040e250, part, (u32)area.left, (u32)area.top, layer, (u8)*P<u8>(*P<u32>(part + 0x44c) + 0x2c))) continue;
-        call_this(0x0040e160, P<u32>(self.a + 0x18)[i], area);
+        if (!Obj_NearPointOnLayer(part, (u32)area.left, (u32)area.top, layer, (u8)*P<u8>(*P<u32>(part + 0x44c) + 0x2c))) continue;
+        Piece_RedrawIn(P<u32>(self.a + 0x18)[i], area);
         if ((s16)layer != 1) continue;
         for (int j = i + 1; j < 16; j++) {
             u32 q = P<u32>(self.a + 0x18)[j];
             if (!q) break;
             u32 q_kind = *P<u32>(q + 0x44c);
             if (q_kind == *P<u32>(P<u32>(self.a + 0x18)[i] + 0x44c) && *P<u16>(q + 0x448) == 0 &&
-                call_this<bool>(0x0040e250, q, (u32)area.left, (u32)area.top, 0u, (u8)*P<u8>(q_kind + 0x2c))) {
-                call_this(0x0040e160, self[6 + j], area);
+                Obj_NearPointOnLayer(q, (u32)area.left, (u32)area.top, 0u, (u8)*P<u8>(q_kind + 0x2c))) {
+                Piece_RedrawIn(self[6 + j], area);
                 break;
             }
         }
@@ -523,7 +523,7 @@ struct CrashGroups {
     u32 groups[4];      // +8
 };
 // DECOMP_SYMBOLS 400: names the original declared before this function; it matches with 211-1200
-static bool Groups_CheckCrash(P<CrashGroups> self, P<CrashGroup> group) {
+bool Groups_CheckCrash(P<CrashGroups> self, P<CrashGroup> group) {
     if (self->count < 2) return false;
     if (group == 0 || group->mode != 2 || group->state == 2 || group->state == 3 || group->busy == 2) return false;
     P<CrashView> view = group->view;
@@ -544,16 +544,16 @@ static bool Groups_CheckCrash(P<CrashGroups> self, P<CrashGroup> group) {
                 Rect r;
                 r.left = car->frame.left; r.top = car->frame.top; r.right = car->frame.right; r.bottom = car->frame.bottom;
                 u32 pic = car->picture;
-                if (call_this<u8>(0x0042cb10, *P<u32>(pic + 0x10),
+                if (Mask_Misses(*P<u32>(pic + 0x10),
                                     r,
                                     Point(*P<u16>(pic + 0x14) * car->frameNo - left + view->x, view->y - top)))
                     continue;
-                call_this(0x0044d740, group, 4u);
-                group->timer = (s32)rt_call(0x00466150) % 100 + 1;
-                call_this(0x00423ab0, 0x004fd220u, 0x3861u, 0u, 0x57u, P<CrashView>(group->view)->x, P<CrashView>(group->view)->y, 1u);
+                Group_SetMode(group, 4u);
+                group->timer = (s32)(crt_rand()) % 100 + 1;
+                Scene_AddItem(0x004fd220u, 0x3861u, 0u, 0x57u, P<CrashView>(group->view)->x, P<CrashView>(group->view)->y, 1u);
                 if (OTHER->mode != 0) {
-                    call_this(0x0044d740, OTHER, 4u);
-                    s32 t = (s32)rt_call(0x00466150) % 100 + 1;
+                    Group_SetMode(OTHER, 4u);
+                    s32 t = (s32)(crt_rand()) % 100 + 1;
                     OTHER->timer = t;
                 }
                 break;
@@ -612,15 +612,15 @@ struct Actor {
 // (+32h, +34h + 1) for modes 1, 2, 4 and 5 (00412b50 for mode 2; when it held this actor it lets
 // go), hides the parts (virtual 1Ch(1) when their state is 7) of its owner and of every slot, and
 // releases the slots' parts (0040b5a0) and its owner.
-static void Actor_TakeOff(P<Actor> self) {
+void Actor_TakeOff(u32 obj, P<Actor> self) {
     if (self != 0) {
-        call_this(0x0044d500, self, (u8)0);
-        P<Spot> spot = call_this(0x00455620, 0x004aad08u, (s16)self->ax, (s16)(self->ay + 1), 0u);
+        Panel_SetShown(self, (u8)0);
+        P<Spot> spot = World_ObjectAt(0x004aad08u, (s16)self->ax, (s16)(self->ay + 1), 0u);
         if (spot != 0) {
             switch (self->mode_a) {
             case 2:
             case 3:
-                call_this(0x0044f410, spot, (u32)self->w7a, (s8)self->b78);
+                Queue_Remove(spot, (u32)self->w7a, (s8)self->b78);
             case 0:
             case 1:
             case 4:
@@ -635,10 +635,10 @@ static void Actor_TakeOff(P<Actor> self) {
         case 2:
         case 4:
         case 5: {
-            P<Spot> other = call_this(0x00455620, 0x004aad08u, (s16)self->bx, (s16)(self->by + 1), 0u);
+            P<Spot> other = World_ObjectAt(0x004aad08u, (s16)self->bx, (s16)(self->by + 1), 0u);
             if (other != 0) {
                 if (self->mode_b == 2) {
-                    call_this(0x00412b50, other, (u32)self->w7a, (s8)self->b78);
+                    ItemList_Remove(other, (u32)self->w7a, (s8)self->b78);
                 }
                 if (other->held == self) {
                     other->held = 0u;
@@ -669,31 +669,31 @@ static void Actor_TakeOff(P<Actor> self) {
         }
         for (s32 i = 0; i <= self->count; i++) {
             if (self->slots[i] != 0) {
-                call_this(0x0040b5a0, self->slots[i]->part_a);
-                call_this(0x0040b5a0, self->slots[i]->part_b);
+                Ref_Drop(self->slots[i]->part_a);
+                Ref_Drop(self->slots[i]->part_b);
             }
         }
         if (self->owner != 0) {
-            call_this(0x0040b5a0, self->owner);
+            Ref_Drop(self->owner);
         }
     }
 }
-DECOMP_STDCALL(0x0044e630, Actor_TakeOff);
+DECOMP_THISCALL(0x0044e630, Actor_TakeOff);
 
 // 0044e800: frees the 8 attachments at +38h of the object (004336A0 each) and clears the slots.
-static void Obj_FreeAttachments(P<u8> obj) {
+void Obj_FreeAttachments(u32 self, P<u8> obj) {
     P<u32> p = obj + 0x38;
     s32 n = 8;
     do {
         if (*p != 0) {
-            call_this(0x004336a0, *p);
+            Unit_PutDown(*p);
             *p = 0;
         }
         p = p + 1;
         n--;
     } while (n != 0);
 }
-DECOMP_STDCALL(0x0044e800, Obj_FreeAttachments);
+DECOMP_THISCALL(0x0044e800, Obj_FreeAttachments);
 
 struct HitChild {
     u8 pad00[0x24];
@@ -713,7 +713,7 @@ struct HitGroup {
 // point (method 8); the first that does is passed to 0042D040 of the global 004852A0. True when one did.
 // False at once while the global flag 0048557C is clear. The indexed outer loop (not a slot pointer
 // counted down) gives the original's [eax+edi] child load.
-static bool Group_HitChild(P<HitGroup> self, u32 x, u32 y) {
+bool Group_HitChild(P<HitGroup> self, u32 x, u32 y) {
     bool hit = false;
     if (G<u8>(0x0048557c) == 0) return false;
     for (u32 g = 0; g < 4; g++) {
@@ -721,7 +721,7 @@ static bool Group_HitChild(P<HitGroup> self, u32 x, u32 y) {
             for (u32 i = 0; i <= (u32)P<HitMember>(self->members[g])->last; i++) {
                 P<HitChild> child = P<HitMember>(self->members[g])->children[i];
                 if (child != 0 && child->active == 1 && call_virtual<bool>(child, 8, x, y)) {
-                    call_this(0x0042d040, 0x004852a0u, P<HitMember>(self->members[g])->children[i]);
+                    Tool42d_Start(0x004852a0u, P<HitMember>(self->members[g])->children[i]);
                     hit = true;
                     break;
                 }

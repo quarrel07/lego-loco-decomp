@@ -1,10 +1,10 @@
 // obj50_00442850: object 50 of the game code, functions 00442850..00442a00; where it starts: stand-in (config/files.tsv)
-#include "decomp/decomp.h"
+#include "game/functions.h"
 
 // 00442850: constructor (vtable 00478264): mostly cleared, 66h at +4, 1 at
 // +3Ch, +8 from the global object 004AA4A8 (its +18h), and a table of 128
 // six-byte entries from +96h whose first two bytes are cleared. Returns `this`.
-static P<u8> Ctor_478264(P<u8> self) {
+P<u8> Ctor_478264(P<u8> self) {
     self[0x10] = 0;
     self[0x24] = 0;
     self[0x25] = 0;
@@ -31,9 +31,9 @@ static P<u8> Ctor_478264(P<u8> self) {
 DECOMP_THISCALL(0x00442850, Ctor_478264);
 
 // 004428c0: scalar deleting destructor of that class.
-static P<u32> Dtor_478264(P<u32> self, u8 flags) {
+P<u32> Dtor_478264(P<u32> self, u8 flags) {
     self[0] = 0x00478264;
-    if ((flags & 1) != 0) rt_call(0x00465cd0, self);
+    if ((flags & 1) != 0) crt_delete(self);
     return self;
 }
 DECOMP_THISCALL(0x004428c0, Dtor_478264);
@@ -82,7 +82,7 @@ static inline void Name20_Init(P<Name20> n) {
 // 004428e0: constructor (vtable 00478264) from a record: copies its names (15h bytes at +10h, 14h at
 // +25h), its text (+43h), single bytes and words, then its entries (count at +8Eh) into the 128 six-byte
 // entries at +96h, clearing the first two bytes of the rest; the type word at +4 is set to 66h.
-static P<Team> Team_Construct(P<Team> self, P<TeamRecord> src) {
+P<Team> Team_Construct(P<Team> self, P<TeamRecord> src) {
     Name21_Init(P<Name21>(&self->name));
     Name20_Init(P<Name20>(&self->nick));
     self->vtable = 0x00478264;
@@ -109,5 +109,5 @@ static P<Team> Team_Construct(P<Team> self, P<TeamRecord> src) {
 DECOMP_THISCALL(0x004428e0, Team_Construct);
 
 // 00442a00: sets the vtable (00478264).
-static void Ctor_478264_r00434040(P<u32> self) { self[0] = 0x00478264; }
+void Ctor_478264_r00434040(P<u32> self) { self[0] = 0x00478264; }
 DECOMP_THISCALL(0x00442a00, Ctor_478264_r00434040);

@@ -1,5 +1,5 @@
 // obj43_00438890: object 43 of the game code, functions 00438890..004391a0; where it starts: guess (config/files.tsv)
-#include "decomp/decomp.h"
+#include "game/functions.h"
 
 struct Dialog {
     u32 vt;
@@ -16,18 +16,18 @@ struct Dialog {
 // to the main window (004AA4A0 +8) with the button kind (kind 8 sends the confirmed flag, the
 // other kinds below 14 send the stored param, only if confirmed), closes the dialog
 // (virtual slot 4), and clears the shown flag; kinds of 14 and up do nothing but that.
-static u32 Dialog_OnButton(P<Dialog> self, u32 msg, u32 wparam, u32 unused, u32 lparam) {
+u32 Dialog_OnButton(P<Dialog> self, u32 msg, u32 wparam, u32 unused, u32 lparam) {
     self->confirmed = 0;
-    call_this(0x00447930, 0x004855e8u, 0x5015u);
+    Handle_Notify(0x004855e8u, 0x5015u);
     switch (self->kind) {
     case 8:
-        call_import(0x00477340, *P<u32>(G<u32>(0x004aa4a0) + 8), 0x401u, 8u, (u32)self->confirmed);
+        PostMessageA(*P<u32>(G<u32>(0x004aa4a0) + 8), 0x401u, 8u, (u32)self->confirmed);
         call_virtual(self, 4);
         break;
     case 0: case 1: case 2: case 3: case 4: case 5: case 6: case 7:
     case 9: case 10: case 11: case 12: case 13:
         if (self->confirmed != 0) {
-            call_import(0x00477340, *P<u32>(G<u32>(0x004aa4a0) + 8), 0x401u, self->kind, self->param);
+            PostMessageA(*P<u32>(G<u32>(0x004aa4a0) + 8), 0x401u, self->kind, self->param);
         }
         call_virtual(self, 4);
         break;
@@ -39,8 +39,8 @@ static u32 Dialog_OnButton(P<Dialog> self, u32 msg, u32 wparam, u32 unused, u32 
 }
 DECOMP_THISCALL(0x00438890, Dialog_OnButton);
 
-static const u32 DefWindowProcA = 0x00477358;   // import table slots
-static const u32 OutputDebugStringA = 0x00477090;
+// DECOMP_NAME DefWindowProcA = 0x00477358;   // import table slots
+// DECOMP_NAME OutputDebugStringA = 0x00477090;
 
 struct Anim438 {
     u32 vtable;
@@ -69,15 +69,15 @@ struct Anim438 {
 // to the next one (wrapping from last to first) and draws the piece of the picture
 // (0042b050; "Error drawing mb bitmap" if that fails); everything goes on to DefWindowProc.
 // DECOMP_PLAIN
-static u32 Anim438_Message(P<Anim438> self, u32 hwnd, u32 msg, u32 wparam, u32 lparam) {
+u32 Anim438_Message(P<Anim438> self, u32 hwnd, u32 msg, u32 wparam, u32 lparam) {
     if (self->ready == 0) return 0;
     if (hwnd == self->hwnd) {
         P<Anim438> b = self;
         if (b->f1a0 == 0 && b->ticks >= 0x28u) {
             b->ticks = 0;
-            call_this(0x00438280, self, 3u);
+            AnimButton_SetState(self, 3u);
         }
-        call_this(0x00438590, self, 1u);
+        Anim_Step(self, 1u);
         s32 cur = b->cur;
         if (cur != b->start) {
             s32 first = b->first;
@@ -96,15 +96,15 @@ static u32 Anim438_Message(P<Anim438> self, u32 hwnd, u32 msg, u32 wparam, u32 l
                     *P<s32>(box.a + 4) = 0;
                     *P<s32>(box.a + 8) = w;
                     *P<s32>(box.a + 12) = h;
-                    if (now != 0) call_import(0x00477374, box.a, (self->fr - self->fl) * now, 0u);
-                    if (!call_this<bool>(0x0042b050, piece, *P<Rect>(&self->fl), b->surface, *P<Rect>(box.a), 1u))
-                        call_import(OutputDebugStringA, 0x0047e99cu);
+                    if (now != 0) OffsetRect(box.a, (self->fr - self->fl) * now, 0u);
+                    if (!Image_Draw(piece, *P<Rect>(&self->fl), b->surface, *P<Rect>(box.a), 1u))
+                        OutputDebugStringA(0x0047e99cu);
                 }
-                call_this(0x00414c20, self, self->hwnd, 0u, 0u);
+                FloatWin_Redraw(self, self->hwnd, 0u, 0u);
             }
         }
     }
-    return call_import(DefWindowProcA, hwnd, msg, wparam, lparam);
+    return (u32)DefWindowProcA(hwnd, msg, wparam, lparam);
 }
 DECOMP_THISCALL(0x00438940, Anim438_Message);
 
@@ -113,22 +113,22 @@ DECOMP_THISCALL(0x00438940, Anim438_Message);
 // (+9Ch, +0A4h) with state 1, inside +13Ch to the same place with state 2, otherwise to
 // (+90h, +98h); then (outside +15Ch while the value at +1A0h is 1 or 2) state 0. A
 // state change goes through 00438280. Everything else is handed on to 00414a80.
-static u32 Button_MouseMove(P<u8> self, u32 a, u32 b, u32 c, u32 lparam) {
+u32 Button_MouseMove(P<u8> self, u32 a, u32 b, u32 c, u32 lparam) {
     u32 x = lparam & 0xffff;
     u32 y = lparam >> 16;
     if (*P<u8>(self + 0x120) == 0) return 0;
-    if (call_import(0x0047734c, self + 0x12c, x, y) != 0) {
+    if ((u32)PtInRect(self + 0x12c, x, y) != 0) {
         call_virtual(self, 0x0c, *P<u32>(self + 0x9c), *P<u32>(self + 0xa4), 0u, 1u);
-        call_this(0x00438280, self, 1u);
-    } else if (call_import(0x0047734c, self + 0x13c, x, y) != 0) {
+        AnimButton_SetState(self, 1u);
+    } else if ((u32)PtInRect(self + 0x13c, x, y) != 0) {
         call_virtual(self, 0x0c, *P<u32>(self + 0x9c), *P<u32>(self + 0xa4), 0u, 1u);
-        call_this(0x00438280, self, 2u);
+        AnimButton_SetState(self, 2u);
     } else {
         call_virtual(self, 0x0c, *P<u32>(self + 0x90), *P<u32>(self + 0x98), 0u, 1u);
-        if (call_import(0x0047734c, self + 0x15c, x, y) == 0 && (*P<u16>(self + 0x1a0) == 1 || *P<u16>(self + 0x1a0) == 2))
-            call_this(0x00438280, self, 0u);
+        if ((u32)PtInRect(self + 0x15c, x, y) == 0 && (*P<u16>(self + 0x1a0) == 1 || *P<u16>(self + 0x1a0) == 2))
+            AnimButton_SetState(self, 0u);
     }
-    return call_this(0x00414a80, self, a, b, c, lparam);
+    return Window_OnMessageA(self, a, b, c, lparam);
 }
 DECOMP_THISCALL(0x00438ad0, Button_MouseMove);
 
@@ -153,7 +153,7 @@ struct DigitTable {
 // returns (0045eab0) into reversed nodes of 8 bytes at +10h of the global 004FD3A8 and
 // fills the four digit-name slots at +14h from the names "0" to "3" (0045ee60). The node value is
 // copied through plain pointers (load before the next store) and the table read into a local once.
-static P<Obj4781c4> Obj4781c4_Construct(P<Obj4781c4> self, u32 a, u32 b) {
+P<Obj4781c4> Obj4781c4_Construct(P<Obj4781c4> self, u32 a, u32 b) {
     StackBuf name(12);
     self->vt = 0x004781c4u;
     self->f10 = 0;
@@ -169,11 +169,11 @@ static P<Obj4781c4> Obj4781c4_Construct(P<Obj4781c4> self, u32 a, u32 b) {
     self->f34 = 0;
     G<u32>(0x0048525c) = 0;
     if (G<u32>(0x004a9918) != 1) {
-        call_this(0x004391a0, self);
-        P<DigitNode> src = P<DigitNode>(call_this(0x0045eab0, G<u32>(0x0048525c)));
+        Worker_Restart(self);
+        P<DigitNode> src = P<DigitNode>(Link_List(G<u32>(0x0048525c)));
         P<DigitNode> prev = P<DigitNode>(0u);
         for (; src != 0; src = src->next) {
-            P<DigitNode> node = P<DigitNode>(rt_call(0x00465ce0, 8u));
+            P<DigitNode> node = P<DigitNode>(crt_new(8u));
             DigitNode* n = node.n();
             n->val = src.n()->val;
             n->next = prev;
@@ -184,7 +184,7 @@ static P<Obj4781c4> Obj4781c4_Construct(P<Obj4781c4> self, u32 a, u32 b) {
         for (s8 c = 0; c < 4; c++) {
             *P<u8>(name.a) = c + '0';
             *P<u8>(name.a + 1) = 0;
-            P<DigitTable>(G<u32>(0x004fd3a8))->digits[c] = call_this<u8>(0x0045ee60, G<u32>(0x0048525c), name.a);
+            P<DigitTable>(G<u32>(0x004fd3a8))->digits[c] = (u8)Drive_CanOpen(G<u32>(0x0048525c), name.a);
         }
     }
     self->f28 = 0;
@@ -194,9 +194,9 @@ static P<Obj4781c4> Obj4781c4_Construct(P<Obj4781c4> self, u32 a, u32 b) {
 DECOMP_THISCALL(0x00438bc0, Obj4781c4_Construct);
 
 // 00438ca0: scalar deleting destructor.
-static P<u32> Delete_Via00438cc0(P<u32> self, u8 flags) {
-    call_this(0x00438cc0, self);
-    if ((flags & 1) != 0) rt_call(0x00465cd0, self);
+P<u32> Delete_Via00438cc0(P<u32> self, u8 flags) {
+    Obj4781c4_Close(self);
+    if ((flags & 1) != 0) crt_delete(self);
     return self;
 }
 DECOMP_THISCALL(0x00438ca0, Delete_Via00438cc0);
@@ -218,15 +218,15 @@ struct Obj4781c4_a1 {
 // under its lock (004FD394; data of kind 0Eh is a deleted object, other data a freed buffer)
 // and closes and frees the nodes of the two handle lists at +28h and +2Ch. The data store written in each arm
 // (VC5 merges them) sets the register rotation.
-static void Obj4781c4_Close(P<Obj4781c4_a1> self) {
+void Obj4781c4_Close(P<Obj4781c4_a1> self) {
     self->vt = 0x004781c4u;
     if (G<u32>(0x004fd398) != 0) {
-        if (call_this<u8>(0x00461710, G<u32>(0x004fd398)) != 0) call_this(0x004394e0, G<u32>(0x004fd3a4));
+        if ((u8)Thread_IsRunning(G<u32>(0x004fd398)) != 0) Queue_StopAndWait(G<u32>(0x004fd3a4));
     }
     u32 conn = G<u32>(0x0048525c);
     if (conn != 0) {
-        call_this(0x0045e5a0, conn);
-        rt_call(0x00465cd0, conn);
+        NetHolder_Free(conn);
+        crt_delete(conn);
         G<u32>(0x0048525c) = 0;
     }
     P<Chain70> e = self->list5;
@@ -247,13 +247,13 @@ static void Obj4781c4_Close(P<Obj4781c4_a1> self) {
         if (e != 0) call_virtual(e, 0x00, 1u);
         e = self->list7;
     }
-    call_this(0x00449410, G<u32>(0x004fd394));
+    Lock_Enter_449410(G<u32>(0x004fd394));
     while (G<u32>(0x004fd39c) != 0) {
         P<u8> data = *P<u32>(G<u32>(0x004fd39c) + 8);
         P<u32> next = *P<u32>(G<u32>(0x004fd39c) + 0x18);
         if (data != 0) {
             if (*P<u32>(G<u32>(0x004fd39c)) != 0xe) {
-                rt_call(0x00465cd0, data);
+                crt_delete(data);
                 *P<u32>(G<u32>(0x004fd39c) + 8) = 0;
             } else {
                 P<u8> again = *P<u32>(G<u32>(0x004fd39c) + 8);
@@ -261,30 +261,30 @@ static void Obj4781c4_Close(P<Obj4781c4_a1> self) {
                 *P<u32>(G<u32>(0x004fd39c) + 8) = 0;
             }
         }
-        rt_call(0x00465cd0, G<u32>(0x004fd39c));
+        crt_delete(G<u32>(0x004fd39c));
         G<u32>(0x004fd39c) = (u32)next;
     }
-    call_this(0x00449420, G<u32>(0x004fd394));
+    Lock_Leave_449420(G<u32>(0x004fd394));
     u32 h = (u32)self->files1;
     while (h != 0) {
         if (*P<u32>(h + 0xc) != 0) {
-            call_import(0x004770a0, *P<u32>(h + 0xc));
+            CloseHandle(*P<u32>(h + 0xc));
             *P<u32>((u32)self->files1 + 0xc) = 0;
         }
         u32 cur = (u32)self->files1;
         self->files1 = *P<u32>(cur + 0x18);
-        rt_call(0x00465cd0, cur);
+        crt_delete(cur);
         h = (u32)self->files1;
     }
     h = (u32)self->files2;
     while (h != 0) {
         if (*P<u32>(h + 0xc) != 0) {
-            call_import(0x004770a0, *P<u32>(h + 0xc));
+            CloseHandle(*P<u32>(h + 0xc));
             *P<u32>((u32)self->files2 + 0xc) = 0;
         }
         u32 cur = (u32)self->files2;
         self->files2 = *P<u32>(cur + 0x18);
-        rt_call(0x00465cd0, cur);
+        crt_delete(cur);
         h = (u32)self->files2;
     }
 }
@@ -314,7 +314,7 @@ struct ClipOwner {
     s32 requests;   // +34h
 };
 static inline bool Archive_Open2() { return G<u32>(0x00485600) != 0; }
-static void ClipOwner_RequestPictures(P<ClipOwner> self, P<ClipCar> car) {
+void ClipOwner_RequestPictures(P<ClipOwner> self, P<ClipCar> car) {
     u32 list = 0;
     if (*P<u32>(G<u32>(0x004fd3ac) + 0x7c4) != 1) return;
     StackBuf path(0x504);
@@ -329,7 +329,7 @@ static void ClipOwner_RequestPictures(P<ClipOwner> self, P<ClipCar> car) {
             }
         }
         if (!seen) {
-            u32 n = rt_call(0x00465ce0, 0xcu);
+            u32 n = crt_new(0xcu);
             P<ClipPair>(n)->first = pair[-1];
             P<ClipPair>(n)->second = *pair;
             P<ClipPair>(n)->next = list;
@@ -338,81 +338,81 @@ static void ClipOwner_RequestPictures(P<ClipOwner> self, P<ClipCar> car) {
     }
     while (list != 0) {
         StackBuf size1(4);
-        call_this(0x00445700, G<u32>(0x004fd3b0), (u8)P<ClipPair>(list)->first, (u8)P<ClipPair>(list)->second, path.a);
+        Clipart_FileName(G<u32>(0x004fd3b0), (u8)P<ClipPair>(list)->first, (u8)P<ClipPair>(list)->second, path.a);
         bool found = false;
         if (Archive_Open2()) {
-            u32 e = call_this(0x0045cd00, 0x00485600u, path.a + str_len(0x004a99c8u), size1.a);
+            u32 e = ResourceFile_Load(0x00485600u, path.a + str_len(0x004a99c8u), size1.a);
             if (e != 0) {
                 found = true;
-                rt_call(0x00465cd0, e);
+                crt_delete(e);
             }
         }
         if (!found) {
-            if (call_import(0x0047709c, path.a) != 0xffffffff) found = true;
+            if ((u32)GetFileAttributesA(path.a) != 0xffffffff) found = true;
             if (!found) {
                 u8 second = P<ClipPair>(list)->second;
                 u8 first = P<ClipPair>(list)->first;
-                P<u8> msg = rt_call(0x00465ce0, 6u);
+                P<u8> msg = crt_new(6u);
                 *P<u16>(msg) = 0x3ed;
                 msg[4] = second;
                 msg[5] = first;
-                call_this(0x00460d40, G<u32>(0x0048525c), self->sender, msg, 6u, 1u);
-                rt_call(0x00465cd0, msg);
+                Lobby_Send(G<u32>(0x0048525c), self->sender, msg, 6u, 1u);
+                crt_delete(msg);
                 self->requests++;
             }
         }
         u32 done = list;
         list = P<ClipPair>(list)->next;
-        rt_call(0x00465cd0, done);
+        crt_delete(done);
     }
     if (car->pic94 != 0) {
         StackBuf size2(4);
-        u8 kind = call_this<u8>(0x00445910, G<u32>(0x004fd3b0), (u8)0x1e, (u8)car->pic95);
-        call_this(0x00445700, G<u32>(0x004fd3b0), (u8)kind, (u8)car->pic94, path.a);
+        u8 kind = PackHiLo(G<u32>(0x004fd3b0), (u8)0x1e, (u8)car->pic95);
+        Clipart_FileName(G<u32>(0x004fd3b0), (u8)kind, (u8)car->pic94, path.a);
         bool found = false;
         if (Archive_Open2()) {
-            u32 e = call_this(0x0045cd00, 0x00485600u, path.a + str_len(0x004a99c8u), size2.a);
+            u32 e = ResourceFile_Load(0x00485600u, path.a + str_len(0x004a99c8u), size2.a);
             if (e != 0) {
                 found = true;
-                rt_call(0x00465cd0, e);
+                crt_delete(e);
             }
         }
         if (!found) {
-            if (call_import(0x0047709c, path.a) != 0xffffffff) found = true;
+            if ((u32)GetFileAttributesA(path.a) != 0xffffffff) found = true;
             if (!found) {
                 u8 second = car->pic94;
-                P<u8> msg = rt_call(0x00465ce0, 6u);
+                P<u8> msg = crt_new(6u);
                 *P<u16>(msg) = 0x3ed;
                 msg[4] = second;
                 msg[5] = kind;
-                call_this(0x00460d40, G<u32>(0x0048525c), self->sender, msg, 6u, 1u);
-                rt_call(0x00465cd0, msg);
+                Lobby_Send(G<u32>(0x0048525c), self->sender, msg, 6u, 1u);
+                crt_delete(msg);
                 self->requests++;
             }
         }
     }
     if (car->pic93 != 0) {
         StackBuf size3(4);
-        u8 kind = call_this<u8>(0x00445910, G<u32>(0x004fd3b0), (u8)0x1f, (u8)1);
-        call_this(0x00445700, G<u32>(0x004fd3b0), (u8)kind, (u8)car->pic93, path.a);
+        u8 kind = PackHiLo(G<u32>(0x004fd3b0), (u8)0x1f, (u8)1);
+        Clipart_FileName(G<u32>(0x004fd3b0), (u8)kind, (u8)car->pic93, path.a);
         bool found = false;
         if (Archive_Open2()) {
-            u32 e = call_this(0x0045cd00, 0x00485600u, path.a + str_len(0x004a99c8u), size3.a);
+            u32 e = ResourceFile_Load(0x00485600u, path.a + str_len(0x004a99c8u), size3.a);
             if (e != 0) {
                 found = true;
-                rt_call(0x00465cd0, e);
+                crt_delete(e);
             }
         }
         if (!found) {
-            if (call_import(0x0047709c, path.a) != 0xffffffff) found = true;
+            if ((u32)GetFileAttributesA(path.a) != 0xffffffff) found = true;
             if (!found) {
                 u8 second = car->pic93;
-                P<u8> msg = rt_call(0x00465ce0, 6u);
+                P<u8> msg = crt_new(6u);
                 *P<u16>(msg) = 0x3ed;
                 msg[4] = second;
                 msg[5] = kind;
-                call_this(0x00460d40, G<u32>(0x0048525c), self->sender, msg, 6u, 1u);
-                rt_call(0x00465cd0, msg);
+                Lobby_Send(G<u32>(0x0048525c), self->sender, msg, 6u, 1u);
+                crt_delete(msg);
                 self->requests++;
             }
         }
@@ -441,15 +441,15 @@ static inline void LobbyWorker_Clear(LobbyWorker* w) {
 // 004391a0: (re)starts the network worker: the old one at 0048525C is shut down (0045e5a0) and
 // freed (then the import at 004770C4 with 1); a new one is built (0045e490 with +4 and 0) with
 // its +940h and +944h cleared and +938h set from +8.
-static void Worker_Restart(P<WorkerHost> self) {
+void Worker_Restart(P<WorkerHost> self) {
     P<LobbyWorker> old = G<P<struct LobbyWorker> >(0x0048525c);
     if (old != 0) {
-        call_this(0x0045e5a0, old);
-        rt_call(0x00465cd0, old);
+        NetHolder_Free(old);
+        crt_delete(old);
         G<P<struct LobbyWorker> >(0x0048525c) = 0u;
-        call_import(0x004770c4, 1u);
+        Sleep(1u);
     }
-    G<P<struct LobbyWorker> >(0x0048525c) = new_object(0x160c, 0x0045e490, self->x4, 0u);
+    G<P<struct LobbyWorker> >(0x0048525c) = new_object(0x160c, Forward_0045e4b0, self->x4, 0u);
     LobbyWorker_Clear(G<P<struct LobbyWorker> >(0x0048525c).n());
     G<P<struct LobbyWorker> >(0x0048525c)->owner_x8 = self->x8;
 }

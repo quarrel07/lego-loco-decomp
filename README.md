@@ -15,6 +15,7 @@ Both programs are written in C++ and built with Visual C++ 5.0. The screensaver 
 
 - **No game files.** The repository holds only source code, with no game files and no Microsoft files. The parts of the original files that aren't code, such as the variables' starting values, the tables of virtual functions and the resources, are copied from your own files when you build.
 - **A few small pieces aren't original code.** The original linker threw away some unused code, and that left marks in the files that ordinary code can't reproduce. A few made-up pieces, called stand-ins, take its place. Where the original's source files began and ended is also only partly known. Each stand-in is labeled in the source, and [INFERRED.md](INFERRED.md) lists them with everything else that is inferred rather than proven.
+- **Calls by name.** The source calls functions by name. Before compiling, `tools/call_names.py` turns those names into the addresses the matching build compiles against, so the text the compiler is given isn't exactly the text in the files.
 - **Descriptive names.** The game's files keep none of their own names, only those of Windows and Microsoft's C and C++ runtime libraries. Each function, class and variable is named after what it does, or after its address where that isn't known yet.
 
 ## Installation

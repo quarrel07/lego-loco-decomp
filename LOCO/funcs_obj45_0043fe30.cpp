@@ -1,13 +1,9 @@
 // obj45_0043fe30: object 45 of the game code, functions 0043fe30..00440a80; where it starts: guess (config/files.tsv)
-#include "decomp/decomp.h"
+#include "game/functions.h"
 
 // A position of two 16-bit values, passed by value in one argument slot.
 struct Pos16 {
     s16 x, y;
-#ifdef __clang__
-    Pos16() {}
-    Pos16(u32 v) : x((s16)v), y((s16)(v >> 16)) {}
-#endif
 };
 // One of the nine player entries of the board (4Ch bytes from +518h).
 struct PlayerEntry {
@@ -33,7 +29,7 @@ struct PlayerBoard {
 // already there, only the position changes; an empty slot takes the name, id and position (and
 // becomes current when its id is the current one) and the player's old entry is cleared; with the
 // slot taken, a player not yet listed goes to the first empty entry. Refreshes (00440070) when +7C8h.
-static void Players_Set(P<PlayerBoard> self, s32 id, s32 slot, u32 name, Pos16 pos) {
+void Players_Set(P<PlayerBoard> self, s32 id, s32 slot, u32 name, Pos16 pos) {
     s32 found = -2;
     s32 i;
     if (id != -1) {
@@ -85,7 +81,7 @@ static void Players_Set(P<PlayerBoard> self, s32 id, s32 slot, u32 name, Pos16 p
         self->players[found].pos.y = pos.y;
         self->players[found].f48 = 0;
     }
-    if (self->refresh != 0) call_this(0x00440070, self);
+    if (self->refresh != 0) SlotsGame_PostPlayers(self);
 }
 DECOMP_THISCALL(0x0043fe30, Players_Set);
 
@@ -139,24 +135,24 @@ static inline P<MainWindowObj> MainWindow() { return G<P<struct MainWindowHolder
 // 00440070: sends the nine player entries (+518h, 4Ch each, copied by 004427D0 into 3Ch-byte
 // records) with the game's +8, +0Ch and +10h in a 228h-byte message (kind 3F1h) through the queue
 // at 4FD3A4 (message 6), then redraws the main window when it is visible.
-static void SlotsGame_PostPlayers(P<SlotsGame> self) {
-    P<SlotsBody> body = rt_call(0x00465ce0, 0x228u);
+void SlotsGame_PostPlayers(P<SlotsGame> self) {
+    P<SlotsBody> body = crt_new(0x228u);
     body->kind = 0x3f1;
     body->a = self->a;
     body->b = self->b;
     body->c = self->c;
-    for (u32 i = 0; i < 9; i++) call_this(0x004427d0, P<SlotsEntry>(&body->entries[i]), P<SlotsPlayer>(&self->players[i]));
+    for (u32 i = 0; i < 9; i++) Entry_CopyFrom_c7(P<SlotsEntry>(&body->entries[i]), P<SlotsPlayer>(&self->players[i]));
     P<SlotsMsg> msg = new_object(0x1c, SlotsMsg_Construct);
     msg->type = 6;
     msg->size = 0x228;
     msg->body = body;
     msg->d = 0;
     msg->e = 1;
-    call_this(0x004393d0, G<u32>(0x004fd3a4), msg);
-    if (call_import(0x00477388, MainWindow()->hwnd) != 0) {
-        call_this(0x00409970, MainWindow());
+    Queue_Add(G<u32>(0x004fd3a4), msg);
+    if ((u32)IsWindowVisible(MainWindow()->hwnd) != 0) {
+        Fwd_00409980(MainWindow());
         P<MainWindowObj> w = MainWindow();
-        call_this(0x00426b90, w, w->hwnd, 0u, 0u, 0u);
+        DragWin_Redraw(w, w->hwnd, 0u, 0u, 0u);
     }
 }
 DECOMP_THISCALL(0x00440070, SlotsGame_PostPlayers);
@@ -220,12 +216,12 @@ static inline P<BoardSlot> BoardWin_SlotAt(P<BoardWin> board, s32 index) {
 // at +0 or +2 of the result is one higher) through 00440610. 15h: the block's slot (clear it first
 // when the block says so) gets each entry of the block placed. 17h: the block's entry (+4: slot,
 // +8, +9) goes to 004404C0; for 15h and 17h the block is freed (4770E8, 4770E4) and cleared.
-static void BoardWin_OnMessage(P<BoardWin> self, P<BoardMsg> msg) {
+void BoardWin_OnMessage(P<BoardWin> self, P<BoardMsg> msg) {
     switch (msg->code) {
     case 0x17: {
         P<BoardPick> pick = msg->data;
-        call_this(0x004404c0, self, pick->slot, (u8)pick->a, (u8)pick->b);
-        call_import(0x004770e4, call_import(0x004770e8), 0u, msg->data);
+        Owner_RemoveEntry(self, pick->slot, (u8)pick->a, (u8)pick->b);
+        HeapFree((u32)GetProcessHeap(), 0u, msg->data);
         msg->data = 0;
         return;
     }
@@ -236,14 +232,14 @@ static void BoardWin_OnMessage(P<BoardWin> self, P<BoardMsg> msg) {
             while (slot->head != 0) {
                 P<BoardNode> node = slot->head;
                 slot->head = node->next;
-                rt_call(0x00465cd0, node);
+                crt_delete(node);
             }
         }
         for (s32 n = 0; n < block->count; n++) {
             P<BoardEntry> e = &block->entries[n];
-            call_this(0x00440610, self, e->id, *P<Byte1>(&e->kind), (u8)e->slot, e->a, e->b);
+            ChainBoard_Place(self, e->id, *P<Byte1>(&e->kind), (u8)e->slot, e->a, e->b);
         }
-        call_import(0x004770e4, call_import(0x004770e8), 0u, block);
+        HeapFree((u32)GetProcessHeap(), 0u, block);
         msg->data = 0;
         return;
     }
@@ -253,23 +249,23 @@ static void BoardWin_OnMessage(P<BoardWin> self, P<BoardMsg> msg) {
         pt.y = 0;
         switch (msg->dir) {
         case 0:
-            pt = call_this<Pt16>(0x0041d950, 0x004a9990u);
+            pt = ScreenPoint_C(0x004a9990u);
             pt.x++;
             break;
         case 0x5a:
-            pt = call_this<Pt16>(0x0041d920, 0x004a9990u);
+            pt = ScreenPoint_B(0x004a9990u);
             pt.y++;
             break;
         case 0xb4:
-            pt = call_this<Pt16>(0x0041d980, 0x004a9990u);
+            pt = ScreenPoint_D(0x004a9990u);
             pt.x++;
             break;
         case 0x10e:
-            pt = call_this<Pt16>(0x0041d8f0, 0x004a9990u);
+            pt = ScreenPoint_A(0x004a9990u);
             pt.y++;
             break;
         }
-        call_this(0x00440610, self, msg->id, *P<Byte1>(&msg->kind), (u8)msg->slot, (s32)pt.x, (s32)pt.y);
+        ChainBoard_Place(self, msg->id, *P<Byte1>(&msg->kind), (u8)msg->slot, (s32)pt.x, (s32)pt.y);
         return;
     }
     }
@@ -279,14 +275,14 @@ DECOMP_THISCALL(0x00440150, BoardWin_OnMessage);
 // 00440310: marks the current entry (the one at +7CCh when the state at +7C4h is
 // 2, else address 0) with the flag at +36h and posts a kind 6 message
 // carrying the 2-byte value 3F4h.
-static void Obj_MarkAndPost3F4(P<u8> self) {
+void Obj_MarkAndPost3F4(P<u8> self) {
     P<u8> entry;
     if (*P<u32>(self + 0x7c4) != 2) entry = 0u;
     else entry = *P<u32>(self + 0x7cc);
     entry[0x36] = 1;
-    P<u16> payload = rt_call(0x00465ce0, 4u);
+    P<u16> payload = crt_new(4u);
     payload[0] = 0x3f4;
-    P<u32> m = rt_call(0x00465ce0, 0x1cu);
+    P<u32> m = crt_new(0x1cu);
     if (m != 0) {
         m[2] = 0;
         m[6] = 0;
@@ -298,13 +294,13 @@ static void Obj_MarkAndPost3F4(P<u8> self) {
     m[2] = payload;
     m[3] = 0;
     m[4] = 1;
-    call_this(0x004393d0, G<u32>(0x004fd3a4), m);
+    Queue_Add(G<u32>(0x004fd3a4), m);
 }
 DECOMP_THISCALL(0x00440310, Obj_MarkAndPost3F4);
 
 // 00440390: clears the flag at +36h of the current entry (state 2) and, when the
 // queue exists, posts a kind 6 message carrying the 2-byte value 3F5h.
-static void Obj_ClearAndPost3F5(P<u8> self) {
+void Obj_ClearAndPost3F5(P<u8> self) {
     if (*P<u32>(self + 0x7c4) == 2) {
         P<u8> entry = *P<u32>(self + 0x7cc);
         // STAND-IN: an empty test (no code) makes `entry` an allocator lifetime, so it reuses ECX as in the
@@ -313,9 +309,9 @@ static void Obj_ClearAndPost3F5(P<u8> self) {
         entry[0x36] = 0;
     }
     if (G<u32>(0x004fd3a4) != 0) {
-        P<u16> payload = rt_call(0x00465ce0, 4u);
+        P<u16> payload = crt_new(4u);
         payload[0] = 0x3f5;
-        P<u32> m = rt_call(0x00465ce0, 0x1cu);
+        P<u32> m = crt_new(0x1cu);
         if (m != 0) {
             m[2] = 0;
             m[6] = 0;
@@ -327,7 +323,7 @@ static void Obj_ClearAndPost3F5(P<u8> self) {
         m[2] = payload;
         m[3] = 0;
         m[4] = 1;
-        call_this(0x004393d0, G<u32>(0x004fd3a4), m);
+        Queue_Add(G<u32>(0x004fd3a4), m);
     }
 }
 DECOMP_THISCALL(0x00440390, Obj_ClearAndPost3F5);
@@ -363,10 +359,10 @@ struct ReportObj { u8 pad0[0x7c4]; s32 state; };
 // 00440410: in state 2, when the current entry (+7D0h of the object in 004FD3AC) equals the low
 // byte of `who`, queues (004393D0 on 004FD3A4) a kind 6 message carrying the report 3F7h with `a`,
 // `b` and `who`; then continues with 004404C0.
-static void Obj_ReportAndContinue(P<ReportObj> self, u32 a, u8 b, u8 who) {
+void Obj_ReportAndContinue(P<ReportObj> self, u32 a, u8 b, u8 who) {
     if (self->state == 2) {
         if (P<ReportBoard>(G<u32>(0x004fd3ac))->current == (who & 0xff)) {
-            P<Report3f7> r = rt_call(0x00465ce0, 0xcu);
+            P<Report3f7> r = crt_new(0xcu);
             r->kind = 0x3f7;
             r->a = a;
             r->b = (u8)b;
@@ -377,9 +373,9 @@ static void Obj_ReportAndContinue(P<ReportObj> self, u32 a, u8 b, u8 who) {
             m->data = r;
             m->c = 0;
             m->d = 1;
-            call_this(0x004393d0, G<u32>(0x004fd3a4), m);
+            Queue_Add(G<u32>(0x004fd3a4), m);
         }
-        call_this(0x004404c0, self, a, b, who);
+        Owner_RemoveEntry(self, a, b, who);
     }
 }
 DECOMP_THISCALL(0x00440410, Obj_ReportAndContinue);
@@ -394,9 +390,9 @@ static inline u32 Owner_Slot(u32 self, s32 i) { return i >= 0 ? self + 0x518 + i
 static inline void Slot_Unlink(P<QSlot> slot, P<QNode> prev, P<QNode> node) {
     if (prev != 0) prev->next = node->next;
     else slot->head = node->next;
-    rt_call(0x00465cd0, node);
+    crt_delete(node);
 }
-static void Owner_RemoveEntry(P<QOwner> self, u32 id, u8 kind, u8 from) {
+void Owner_RemoveEntry(P<QOwner> self, u32 id, u8 kind, u8 from) {
     P<QNode> prev;
     P<QNode> node;
     P<QSlot> slot = (P<QSlot>)Owner_Slot((u32)self, from & 0xff);
@@ -470,9 +466,9 @@ static inline P<ChainSlot> ChainBoard_SlotAt(P<ChainBoard> board, s32 index) {
 // its slot differs, is unlinked from the chain of its old slot and put at the head of the new one.
 // The existing node goes through a raw pointer local (`node.n()`): with it the compiler sees the +4/+0/+8 stores and the
 // +0Dh read as separate fields and moves the read and compare up between them, as the original.
-static void ChainBoard_Place(P<ChainBoard> self, s32 id, Byte1 kind, u8 slot, s32 a, s32 b) {
+void ChainBoard_Place(P<ChainBoard> self, s32 id, Byte1 kind, u8 slot, s32 a, s32 b) {
     if (self->mode == 2) {
-        P<SlotNode> node = call_this(0x00440750, self, id, kind.v, slot);
+        P<SlotNode> node = (u32)Obj_FindRecord(self, id, kind.v, slot);
         if (node != 0) {
             SlotNode* n = node.n();
             n->a = a;
@@ -503,7 +499,7 @@ static void ChainBoard_Place(P<ChainBoard> self, s32 id, Byte1 kind, u8 slot, s3
                 now->head = n;
             }
         } else {
-            node = rt_call(0x00465ce0, 0x14u);
+            node = crt_new(0x14u);
             P<ChainSlot> target = ChainBoard_SlotAt(self, (u8)slot);
             if (target != 0) {
                 node->id = id;
@@ -523,7 +519,7 @@ DECOMP_THISCALL(0x00440610, ChainBoard_Place);
 // byte at +0Ch, next at +10h) in the list at +38h of the slot (4Ch bytes each from
 // +518h) of player `c` (low byte), then of player `b`, then of the other slots; returns
 // it, or 0.
-static P<u32> Obj_FindRecord(P<u8> self, s32 a, u8 b, u8 c) {
+P<u32> Obj_FindRecord(P<u8> self, s32 a, u8 b, u8 c) {
     s32 first = (s32)(c & 0xff);
     P<u8> slot;
     if (first >= 0) slot = self + first * 0x4c + 0x518;
@@ -557,7 +553,7 @@ DECOMP_THISCALL(0x00440750, Obj_FindRecord);
 // 00440820: when the mode at +800h changes, tells every item of the list at 004a9994
 // whose record (+40h) has type C5Ch, C5Eh or C60h (virtual slot 1Ch) the new mode: 1, 2
 // or 3 as given, 0 for anything else.
-static void Obj_SetMode(P<u8> self, s32 mode) {
+void Obj_SetMode(P<u8> self, s32 mode) {
     if (*P<s32>(self + 0x800) != mode) {
         u32 i = 0;
         if (G<u32>(0x004a99a0) > 0u) {
@@ -590,31 +586,31 @@ struct PageObj { u8 _0[0x800]; s32 mode; };
 // 0040D750 result, the items of kind 1871h are switched to 1870h (slot 3Ch) and refreshed (slot 20h
 // with the item's +54h), else those of kind 1870h to 1871h; at the end the page mode (+800h) 1 goes
 // to 00440820 with 3, mode 0 with 2, when some name matched.
-static void Group_Sync(P<PageObj> self, P<ItemGroup> group) {
+void Group_Sync(P<PageObj> self, P<ItemGroup> group) {
     u32 i;
     bool matched = false;
     for (i = 1; i <= group->count; i++) {
-        if (call_this(0x0040d750, group->items[i - 1]) != 0) {
+        if (Obj_SubObjectIfSet(group->items[i - 1]) != 0) {
             u32 other = G<u32>(0x004aa4a8) + 6;
-            u32 mine = call_this(0x0040d750, group->items[i - 1]) + 0x10;
+            u32 mine = Obj_SubObjectIfSet(group->items[i - 1]) + 0x10;
             s32 same = str_cmp(mine, other);
             if (same == 0) {
-                call_this(0x00444d00, G<u32>(0x004fd3b0), call_this(0x0040d750, group->items[i - 1]), 1u, same);
+                PostBag_Load(G<u32>(0x004fd3b0), Obj_SubObjectIfSet(group->items[i - 1]), 1u, same);
                 matched = true;
-                call_this(0x0040d770, group->items[i - 1], 0u);
+                Holder_StoreRecord(group->items[i - 1], 0u);
             }
         }
     }
     bool any = false;
     for (i = 1; i <= group->count; i++) {
-        if (call_this(0x0040d750, group->items[i - 1]) != 0) {
+        if (Obj_SubObjectIfSet(group->items[i - 1]) != 0) {
             any = true;
             break;
         }
     }
     if (!any) {
         for (i = 1; i <= group->count; i++) {
-            if (call_this(0x0040e0d0, group->items[i - 1]) == 0x1871) {
+            if (Obj_ValueIfSet(group->items[i - 1]) == 0x1871) {
                 u32 o = group->items[i - 1];
                 u32 v = *P<u32>(o + 0x54);
                 call_virtual(o, 0x3c, 0x1870u, -1);
@@ -623,7 +619,7 @@ static void Group_Sync(P<PageObj> self, P<ItemGroup> group) {
         }
     } else {
         for (i = 1; i <= group->count; i++) {
-            if (call_this(0x0040e0d0, group->items[i - 1]) == 0x1870) {
+            if (Obj_ValueIfSet(group->items[i - 1]) == 0x1870) {
                 u32 o = group->items[i - 1];
                 u32 v = *P<u32>(o + 0x54);
                 call_virtual(o, 0x3c, 0x1871u, -1);
@@ -633,22 +629,22 @@ static void Group_Sync(P<PageObj> self, P<ItemGroup> group) {
     }
     if (matched) {
         if (self->mode == 1) {
-            call_this(0x00440820, self, 3u);
+            Obj_SetMode(self, 3u);
             return;
         }
-        if (self->mode == 0) call_this(0x00440820, self, 2u);
+        if (self->mode == 0) Obj_SetMode(self, 2u);
     }
 }
 DECOMP_THISCALL(0x004408b0, Group_Sync);
 
 // 00440a50: runs 004408b0, then 00440a80 unless the value at +4 of arg is 1;
 // stores arg at +7E4h.
-static void Obj_SetCurrent(P<u8> self, P<u32> arg) {
-    call_this(0x004408b0, self, arg);
-    if (arg[1] != 1) call_this(0x00440a80, self, arg);
+void Obj_SetCurrent_440a50(P<u8> self, P<u32> arg) {
+    Group_Sync(self, arg);
+    if (arg[1] != 1) Items_Replay(self, arg);
     *P<u32>(self + 0x7e4) = arg;
 }
-DECOMP_THISCALL(0x00440a50, Obj_SetCurrent);
+DECOMP_THISCALL(0x00440a50, Obj_SetCurrent_440a50);
 
 struct ItemKindC6 {
     u32 pad0;
@@ -683,11 +679,7 @@ struct ScreenF800C6 {
 static inline s32 KindOfC6(P<ItemObjC6> o) { return o->rec == 0u ? -1 : (s32)o->rec->id; }
 
 static inline s32 KindOfV(P<ItemObjC6> o) {
-#ifdef __clang__
-    u32 r = *P<u32>((u32)o + 0x40);  // the Mac port: the same read from game memory
-#else
     u32 r = *(volatile u32 *)((u32)o + 0x40);  // a volatile read stops the reuse of +40h
-#endif
     return r == 0 ? -1 : (s32)P<ItemKindC6>(r)->id;
 }
 
@@ -697,15 +689,15 @@ static inline s32 KindOfV(P<ItemObjC6> o) {
 // (00442BF0, 0040D770), every item of kind 4 not yet 1871h is set to 1871h (slot 0Fh) and
 // redone (slot 8); when the queue is used up and 00445170 says so, the screen goes to mode 2
 // (when its mode is 3) or 0 (00440820).
-static void Items_Replay(P<ScreenF800C6> self, P<ItemGroupC6> g) {
+void Items_Replay(P<ScreenF800C6> self, P<ItemGroupC6> g) {
     s16 cnt = 0;
     bool found = false;
-    if (call_this<s16>(0x00443670, G<u32>(0x004fd3b0)) != 0) {
+    if (Obj_Kind2Count(G<u32>(0x004fd3b0)) != 0) {
         s16 idx = 1;
         s32 i = idx;
         if (i <= g->n) {
             do {
-                if (call_this<s32>(0x0040d750, g->items[i]) == 0) cnt++;
+                if ((s32)Obj_SubObjectIfSet(g->items[i]) == 0) cnt++;
                 P<ItemObjC6> it = g->items[i];
                 if (KindOfC6(it) == 0x1870 || KindOfV(it) == 0x1871) found = true;
                 idx++;
@@ -714,14 +706,14 @@ static void Items_Replay(P<ScreenF800C6> self, P<ItemGroupC6> g) {
         }
         if (cnt != 0 && found) {
             u32 blk;
-            P<QueueNodeC6> node = call_this(0x004446f0, G<u32>(0x004fd3b0), 2u, 0u);
+            P<QueueNodeC6> node = PostBag_ListCards(G<u32>(0x004fd3b0), 2u, 0u);
             while (node != 0u && cnt > 0) {
-                blk = call_this(0x00444c70, G<u32>(0x004fd3b0), node);
-                call_this(0x00444fb0, G<u32>(0x004fd3b0), node);
+                blk = Record39c_Open(G<u32>(0x004fd3b0), node);
+                Obj_DeleteFileRecount(G<u32>(0x004fd3b0), node);
                 s16 j = 1;  // the first free item (the test written in the loop condition)
-                while (call_this<s32>(0x0040d750, g->items[j]) != 0) j++;
-                call_this(0x00442bf0, blk, 1u, -1);
-                call_this(0x0040d770, g->items[j], blk);
+                while ((s32)Obj_SubObjectIfSet(g->items[j]) != 0) j++;
+                Obj_SetMode_442bf0(blk, 1u, -1);
+                Holder_StoreRecord(g->items[j], blk);
                 if (blk != 0) call_virtual(blk, 0, 1u);
                 u32 k = 0;
                 P<ItemObjC6> *p = &g->items[0];
@@ -738,14 +730,14 @@ static void Items_Replay(P<ScreenF800C6> self, P<ItemGroupC6> g) {
                 cnt--;
                 P<QueueNodeC6> done = node;
                 node = done->next;
-                rt_call(0x00465cd0, done);
+                crt_delete(done);
             }
-            if (call_this<s16>(0x00445170, G<u32>(0x004fd3b0)) == 0) {
+            if (FreeKind2List(G<u32>(0x004fd3b0)) == 0) {
                 if (self->mode == 3) {
-                    call_this(0x00440820, self, 2u);
+                    Obj_SetMode(self, 2u);
                     return;
                 }
-                call_this(0x00440820, self, 0u);
+                Obj_SetMode(self, 0u);
             }
         }
     }

@@ -49,9 +49,9 @@ The exe keeps none of the game's own names, only those of the imports and of Mic
 
 ### Source shapes inside matched functions
 All 1,281 game functions compile to the original's bytes. For many of them the natural C++ didn't give the original's register choices or instruction order, and a shape that has no meaning was added until it did. The exe shows the bytes; the original's wording isn't known.
-- **Marked lines** (`STAND-IN` marks 377 lines in 47 of the files in `LOCO/`, the name counts below included): empty tests such as `if (x == 0) { }`, a value read a second time, a `volatile`, a `goto` into another case, a store written twice.
+- **Marked lines** (`STAND-IN` marks 378 lines in 47 of the files in `LOCO/`, the name counts below included): empty tests such as `if (x == 0) { }`, a value read a second time, a `volatile`, a `goto` into another case, a store written twice.
 - **Rows of empty blocks** (235 lines in 6 files): the compiler orders some operands by how many expressions came before them in the file. The blocks only raise that count.
-- **Name counts** (`// DECOMP_SYMBOLS n` and `// DECOMP_FUNCS n`: 102 lines in `LOCO/`, and 5 file heads in `config/head_symbols.tsv`): the same compiler rule counts the names declared earlier in the file. The original's headers and neighbors declared names we don't have, so a marked line declares that many unused ones. Each line says which values work.
+- **Name counts** (`// DECOMP_SYMBOLS n` and `// DECOMP_FUNCS n`: 103 lines in `LOCO/`, and 5 file heads in `config/head_symbols.tsv`): the same compiler rule counts the names declared earlier in the file. The original's headers and neighbors declared names we don't have, so a marked line declares that many unused ones. Each line says which values work.
 
 ### Classes
 - **The class layouts** are read from the code: field offsets and sizes are evidence, the fields' types and the split into classes are inferred.
@@ -95,7 +95,7 @@ The whole exe needs every byte of the data sections at its original address. The
 - **Seven import slots the source reads by address** (`config/library_data.tsv`) get their import's name at the link step, like `filebuf::openprot` below.
 - **The runs' alignment** is 4 bytes. More would move the start of the read-only data: the linker starts it at the largest alignment found in it, and the original's starts at an address that only fits 8 or less.
 - **The resources come last on the linker's command line.** Only then does the linker list its tools in the Rich header in the original's order. Where the original's makefile had them isn't known beyond that.
-- **Helper names** (`_WinMain@16` for the game's entry, nine names of calls the source makes by address) are written as aliases into the last file's object at the link step. They are name bindings only and go when the source calls those functions by name.
+- **Helper names** (`_WinMain@16` for the game's entry, nine names of calls the build makes by address) are written as aliases into the last file's object at the link step. The source calls every function by name; `tools/call_names.py` writes those calls as calls by address for Visual C++ 5.0, and nine of the callees have no name of their own in the compile. The aliases are name bindings only.
 
 ### Libraries
 - **The Windows import libraries** are the Platform SDK's of December 1997 (every import hint is the original's). **DirectX:** the DirectX 6 SDK's `ddraw.lib`, `dsound.lib` and `dplayx.lib`.

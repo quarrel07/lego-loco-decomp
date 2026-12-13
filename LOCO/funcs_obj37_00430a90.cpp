@@ -1,13 +1,13 @@
 // obj37_00430a90: object 37 of the game code, functions 00430a90..004316f0; where it starts: guess (config/files.tsv)
-#include "decomp/decomp.h"
+#include "game/functions.h"
 #include <stdlib.h>
 
 // 00430a90: constructor of the class with vtable 00477E20: its base (00425870 with the two
 // arguments), then its setup (00430b10).
-static P<u8> Obj477e20_Construct(P<u8> self, u32 a, u32 b) {
-    base_ctor(0x00425870, self, a, b);
+P<u8> Obj477e20_Construct(P<u8> self, u32 a, u32 b) {
+    base_ctor(Window_Construct, self, a, b);
     *P<u32>(self) = 0x00477e20;
-    call_this(0x00430b10, self);
+    Screen_MakeSprites(self);
     return self;
 }
 DECOMP_CONSTRUCTOR(0x00430a90, Obj477e20_Construct);
@@ -15,9 +15,9 @@ DECOMP_CONSTRUCTOR(0x00430a90, Obj477e20_Construct);
 
 // 00430af0: deleting form of the destructor that calls 00430c60.
 // DECOMP_COMPILER_MADE M_00430a90: VC5 makes this deleting destructor itself (with the class's vtable), as the original's compiler did; this text is for compilers that don't make it themselves
-static P<u8> Obj6_DestroyDelete(P<u8> self, u32 flags) {
-    call_this(0x00430c60, self);
-    if (flags & 1) rt_call(0x00465cd0, self);
+P<u8> Obj6_DestroyDelete(P<u8> self, u32 flags) {
+    Win477e20_Destroy(self);
+    if (flags & 1) crt_delete(self);
     return self;
 }
 DECOMP_THISCALL(0x00430af0, Obj6_DestroyDelete);
@@ -42,7 +42,7 @@ struct SpriteScreen {
 };
 #pragma function(abs)
 #pragma pack()
-static void Screen_MakeSprites(P<SpriteScreen> self) {
+void Screen_MakeSprites(P<SpriteScreen> self) {
     self->f_e8 = 0;
     self->f_27e = 0;
     self->f_ec = 0;
@@ -50,10 +50,10 @@ static void Screen_MakeSprites(P<SpriteScreen> self) {
     self->f_278 = 0;
     self->f_284 = 0;
     self->f_280 = 0;
-    self->sprite0 = new_object(0x24, 0x00454b50, 0x3d89u);
-    self->sprite_b = new_object(0x24, 0x00454b50, 0x3d8bu);
+    self->sprite0 = new_object(0x24, Ctor_47851c, 0x3d89u);
+    self->sprite_b = new_object(0x24, Ctor_47851c, 0x3d8bu);
     for (s32 i = 0; i < 9; i++) {
-        self->sprites[i] = new_object(0x24, 0x00454b50, i + 0x3da4);
+        self->sprites[i] = new_object(0x24, Ctor_47851c, i + 0x3da4);
     }
 }
 DECOMP_THISCALL(0x00430b10, Screen_MakeSprites);
@@ -61,9 +61,9 @@ DECOMP_THISCALL(0x00430b10, Screen_MakeSprites);
 
 // 00430c20: once (field at +284h still 0), loads resource 3D8Ah the same way into +284h
 // and the result of its method 4 into +280h.
-static void Window7_LoadResource(P<u8> self) {
+void Window7_LoadResource(P<u8> self) {
     if (*P<u32>(self + 0x284) == 0) {
-        P<u32> r = call_this(0x00446ea0, 0x004855e8, 0x3d8au);
+        P<u32> r = Text_GetByPointer(0x004855e8, 0x3d8au);
         *P<u32>(self + 0x284) = r;
         *P<u32>(self + 0x280) = call_virtual(r, 4, 0u, 0u);
     }
@@ -88,7 +88,7 @@ struct Win477e20 {
 // 00430c60: destructor of the window class with vtable 00477E20: when loaded (+27Eh), releases
 // the objects at +284h, +28Ch and +294h (virtual slot 8) and the images (00454bc0); then deletes
 // each image object (+298h, +2C0h and the nine from +29Ch) and calls the base destructor (00425910).
-static void Win477e20_Destroy(P<Win477e20> self) {
+void Win477e20_Destroy(P<Win477e20> self) {
     *P<u32>(self) = 0x00477e20;
     if (self->obj284 != 0) {
         call_virtual(self->obj284, 8);
@@ -99,12 +99,12 @@ static void Win477e20_Destroy(P<Win477e20> self) {
         self->f288 = 0;
         call_virtual(self->obj294, 8);
         self->f290 = 0;
-        call_this(0x00454bc0, self->imageA);
-        call_this(0x00454bc0, self->imageB);
+        Holder_Release(self->imageA);
+        Holder_Release(self->imageB);
         P<u32> img = P<u32>(&self->images[0]);
         s32 n = 9;
         do {
-            call_this(0x00454bc0, *img);
+            Holder_Release(*img);
             img = img + 1;
         } while (--n != 0);
         self->loaded = 0;
@@ -120,15 +120,15 @@ static void Win477e20_Destroy(P<Win477e20> self) {
         *img = 0;
         img = img + 1;
     } while (--n != 0);
-    base_dtor(0x00425910, self);
+    base_dtor(Obj477c30_Release, self);
 }
 DECOMP_DESTRUCTOR(0x00430c60, Win477e20_Destroy);
-static const u32 ShowWindow = 0x0047735c;
+// DECOMP_NAME ShowWindow = 0x0047735c;
 
-static const u32 SetTimer = 0x00477300;  // import table slots
-static const u32 ShowCursor = 0x004772c8;
+// DECOMP_NAME SetTimer = 0x00477300;  // import table slots
+// DECOMP_NAME ShowCursor = 0x004772c8;
 
-static const u32 SetFocus = 0x00477360;  // import table slots
+// DECOMP_NAME SetFocus = 0x00477360;  // import table slots
 
 struct Screen2Win {
     u32 vtable;       // 00
@@ -145,21 +145,21 @@ struct Screen2Win {
 // (00431270, virtual 1Ch, flag +27Dh cleared, 004259C0, 00440310), shows the window
 // maximized, hides the cursor completely, takes the focus and starts timer 4Dh (120 ms,
 // id stored at +ECh). Otherwise runs 00408130(3).
-static void Screen2Win_Open(P<Screen2Win> self) {
+void Screen2Win_Open(P<Screen2Win> self) {
     if (*P<s32>(G<u32>(0x004fd3ac) + 0x7c4) != 2) {
-        rt_call(0x00408130, 3u);
+        Screen_Switch(3u);
         return;
     }
-    call_this(0x00431270, self);
+    Win15_LoadResources(self);
     call_virtual(self, 0x1c);
     self->flag27d = 0;
-    call_this(0x004259c0, self);
-    call_this(0x00440310, G<u32>(0x004fd3ac));
-    call_import(ShowWindow, self->hwnd, 3u);
-    s32 n = call_import(ShowCursor, 0u);
-    while (n >= 0) n = call_import(ShowCursor, 0u);
-    call_import(SetFocus, self->hwnd);
-    self->timer = call_import(SetTimer, self->hwnd, 0x4du, 0x78u, 0u);
+    Window_BeginModal(self);
+    Obj_MarkAndPost3F4(G<u32>(0x004fd3ac));
+    ShowWindow(self->hwnd, 3u);
+    s32 n = (u32)ShowCursor(0u);
+    while (n >= 0) n = (u32)ShowCursor(0u);
+    SetFocus(self->hwnd);
+    self->timer = (u32)SetTimer(self->hwnd, 0x4du, 0x78u, 0u);
 }
 DECOMP_THISCALL(0x00430d70, Screen2Win_Open);
 
@@ -188,22 +188,22 @@ struct CloseWin {  // the window 00430e00 closes
 // the state at +7C4h of 004FD3AC is 2, focuses the window 004AA4A0, runs 00455840 with
 // the rectangle at 004AAD14, stops the timer (+ECh); when the resources were loaded
 // (+27Eh) releases both objects (slot 8), runs 00454BC0 on the eleven buttons and clears the flag.
-static void CloseWin_Close(P<CloseWin> self) {
+void CloseWin_Close(P<CloseWin> self) {
     self->flag27d = 0;
-    call_this(0x00425990, self);
-    if (*P<s32>(G<u32>(0x004fd3ac) + 0x7c4) == 2) call_this(0x00440390, G<u32>(0x004fd3ac));
-    call_import(0x00477360, *P<u32>(G<u32>(0x004aa4a0) + 8));
-    call_this(0x00455840, 0x004aad08u, G<Rect>(0x004aad14));
-    call_import(0x004772f0, self->hwnd, self->timer);
+    Window_HideAndStopTimer(self);
+    if (*P<s32>(G<u32>(0x004fd3ac) + 0x7c4) == 2) Obj_ClearAndPost3F5(G<u32>(0x004fd3ac));
+    SetFocus(*P<u32>(G<u32>(0x004aa4a0) + 8));
+    ScreenUpdates_MarkRect(0x004aad08u, G<Rect>(0x004aad14));
+    KillTimer(self->hwnd, self->timer);
     self->timer = 0;
     if (self->loaded != 0) {
         call_virtual(self->res28c, 8);
         self->res288 = 0;
         call_virtual(self->res294, 8);
         self->res290 = 0;
-        call_this(0x00454bc0, self->btn298);
-        call_this(0x00454bc0, self->btn2c0);
-        for (u32 i = 0; i < 9; i++) call_this(0x00454bc0, self->btns[i]);
+        Holder_Release(self->btn298);
+        Holder_Release(self->btn2c0);
+        for (u32 i = 0; i < 9; i++) Holder_Release(self->btns[i]);
         self->loaded = 0;
     }
 }
@@ -230,8 +230,8 @@ struct Win16 {
 // +28Ch moved right by its width, then pause 150 ms and run 00408130(3); other keys get the
 // default handling.
 // DECOMP_PLAIN pic
-static u32 Win16_Key(P<Win16> self, u32 hwnd, u32 msg, u32 key, u32 lp) {
-    if (key != 0xd && key != 0x1b) return call_import(0x00477358, hwnd, msg, key, lp);
+u32 Win16_Key(P<Win16> self, u32 hwnd, u32 msg, u32 key, u32 lp) {
+    if (key != 0xd && key != 0x1b) return (u32)DefWindowProcA(hwnd, msg, key, lp);
     P<Bitmap16> pic = self->res28c;
     u32 res = self->res288;
     {
@@ -241,11 +241,11 @@ static u32 Win16_Key(P<Win16> self, u32 hwnd, u32 msg, u32 key, u32 lp) {
         r->left = 0;
         r->top = 0;
         r->bottom = pic->height;
-        call_import(0x00477374, rb.a, r->right, 0u);
-        call_this(0x0042b050, res, *P<Rect>(&self->area), G<u32>(0x004fd3c4), *P<Rect>(rb.a), 0u);
+        OffsetRect(rb.a, r->right, 0u);
+        Image_Draw(res, *P<Rect>(&self->area), G<u32>(0x004fd3c4), *P<Rect>(rb.a), 0u);
     }
-    call_import(0x004770c4, 0x96u);
-    rt_call(0x00408130, 3u);
+    Sleep(0x96u);
+    Screen_Switch(3u);
     return 0;
 }
 DECOMP_THISCALL(0x00430ef0, Win16_Key);
@@ -289,8 +289,8 @@ struct SidePanel {
     u8 pad_29c[0x2c0 - 0x29c];
     P<SidePanelPart> close;  // +2C0h
 };
-static void Panel_LayoutAll(P<SidePanel> self) {
-    call_this(0x00425d30, self);
+void Panel_LayoutAll(P<SidePanel> self) {
+    Win18_UpdateClient(self);
     if (self->shown != 0) {
         Rect box;
         u32 rc = P<Rect>(&self->inner);
@@ -299,14 +299,14 @@ static void Panel_LayoutAll(P<SidePanel> self) {
         self->inner.right = self->back->w;
         self->inner.top = 0;
         self->inner.bottom = self->back->h;
-        rt_call(0x00425a50, rc, PARAM_ADDR(box, 0));
+        Rect_CenterIn(rc, PARAM_ADDR(box, 0));
         *P<Rect>(rc) = box;
         rc = P<Rect>(&self->screen);
         *P<u32>(rc) = 0;
         self->screen.top = 0;
         self->screen.right = 800;
         self->screen.bottom = 600;
-        rt_call(0x00425a50, P<Rect>(&self->frame), rc);
+        Rect_CenterIn(P<Rect>(&self->frame), rc);
         self->area.left = self->screen.left + 0x16;
         self->area.right = self->area.left + 0x242;
         self->area.top = self->screen.top + 0x23;
@@ -382,20 +382,20 @@ struct Win15 {
 // 00431270: once (flag +27Eh clear), loads resources 3D87h and 3D88h from the table
 // 004855E8 (object kept at +28Ch / +294h, the result of its method 4 at +288h / +290h),
 // runs 00454BF0 on the eleven buttons (+298h, +2C0h and the nine from +29Ch) and sets the flag.
-static void Win15_LoadResources(P<Win15> self) {
+void Win15_LoadResources(P<Win15> self) {
     if (self->loaded == 0) {
-        P<u32> r = call_this(0x00446ea0, 0x004855e8, 0x3d87u);
+        P<u32> r = Text_GetByPointer(0x004855e8, 0x3d87u);
         self->res28c = r;
         self->res288 = call_virtual(r, 4, 0u, 0u);
-        r = call_this(0x00446ea0, 0x004855e8, 0x3d88u);
+        r = Text_GetByPointer(0x004855e8, 0x3d88u);
         self->res294 = r;
         self->res290 = call_virtual(r, 4, 0u, 0u);
-        call_this(0x00454bf0, self->btn298);
-        call_this(0x00454bf0, self->btn2c0);
+        Holder_Acquire(self->btn298);
+        Holder_Acquire(self->btn2c0);
         P<u32> p = (u32)self + 0x29c;
         s32 n = 9;
         do {
-            call_this(0x00454bf0, *p);
+            Holder_Acquire(*p);
             p++;
             n--;
         } while (n != 0);
@@ -459,11 +459,11 @@ struct RectBuilt {
 // The piece rectangle is ASSIGNED from a constructed one: the constructor's arguments (both image loads) are
 // evaluated before any of its four stores, so the stores sink among the argument copy as in the original.
 // Written as four field stores, the first two come before the loads (a store, then a load C2 can't tell apart).
-static void Panel_Redraw(P<Panel> self, u32 /*unused*/) {
+void Panel_Redraw_431310(P<Panel> self, u32 /*unused*/) {
     StackVar<PanelRects> L;
     P<PanelRects> r = P<PanelRects>(L.a);
-    call_this(0x0042b050, self->bg, *P<Rect>(&self->bg_dst), G<u32>(0x004fd3c4), *P<Rect>(&self->bg_src), 1u);
-    if (G<P<struct PanelCfg> >(0x004fd3ac)->state == 2) call_this(0x004316f0, self, 0u);
+    Image_Draw(self->bg, *P<Rect>(&self->bg_dst), G<u32>(0x004fd3c4), *P<Rect>(&self->bg_src), 1u);
+    if (G<P<struct PanelCfg> >(0x004fd3ac)->state == 2) Panel_LayOutGrid(self, 0u);
     P<PanelImg> img = self->strip_img;
     r->strip.left = 0;
     r->strip.top = 0;
@@ -471,24 +471,24 @@ static void Panel_Redraw(P<Panel> self, u32 /*unused*/) {
     r->strip.bottom = img->h;
     s32 sel = G<P<struct PanelCfg> >(0x004fd3ac)->sel;
     s32 per = G<P<struct PanelCfg> >(0x004fd3ac)->per_row;
-    call_import(0x00477374, P<Rect>(&r->strip), (sel / per * 3 + sel % per) * img->w, 0u);
-    call_this(0x0042b050, self->strip, *P<Rect>(&self->strip_dst), G<u32>(0x004fd3c4), *P<Rect>(&r->strip), 0u);
+    OffsetRect(P<Rect>(&r->strip), (sel / per * 3 + sel % per) * img->w, 0u);
+    Image_Draw(self->strip, *P<Rect>(&self->strip_dst), G<u32>(0x004fd3c4), *P<Rect>(&r->strip), 0u);
     *P<RectBuilt>(&r->piece) = RectBuilt(0, 0, self->piece_img->w, self->piece_img->h);
-    call_this(0x0042b050, self->piece, *P<Rect>(&self->piece_dst), G<u32>(0x004fd3c4), *P<Rect>(&r->piece), 0u);
-    call_this(0x00454c30, self->marks, 0u, 0u);
-    call_this(0x00431560, self, *P<Rect>(&self->slots[0]), G<P<struct PanelCfg> >(0x004fd3ac)->sel, 0u);
+    Image_Draw(self->piece, *P<Rect>(&self->piece_dst), G<u32>(0x004fd3c4), *P<Rect>(&r->piece), 0u);
+    Strip_DrawFrame(self->marks, 0u, 0u);
+    RowButton_Draw(self, *P<Rect>(&self->slots[0]), G<P<struct PanelCfg> >(0x004fd3ac)->sel, 0u);
     s32 cur = G<P<struct PanelCfg> >(0x004fd3ac)->sel;
     u32 k = 1;
     for (s32 i = 0; i < 9; i++) {
         if (cur != i) {
-            call_this(0x00431560, self, *P<Rect>(&self->slots[k]), i, 0u);
+            RowButton_Draw(self, *P<Rect>(&self->slots[k]), i, 0u);
             k++;
         }
     }
     if (self->drawn == 0) self->drawn = 1;
-    call_this(0x00426b90, self, self->win, 0u, 0u, 0u);
+    DragWin_Redraw(self, self->win, 0u, 0u, 0u);
 }
-DECOMP_THISCALL(0x00431310, Panel_Redraw);
+DECOMP_THISCALL(0x00431310, Panel_Redraw_431310);
 // The functions from 00431560 on.
 
 // 00431560: the rectangle is a Rect BY VALUE (as the callers in another source file pass it): area.top
@@ -519,37 +519,37 @@ struct RowPanel {
 // last player, else 1 when it is the selected row), writes the player's name (DrawTextA 124h, black,
 // transparent, font 004855F0) inside the area less 12 by 5, draws the row's mark (00431ed0) at its right
 // and redraws the window (00426b90).
-static void RowButton_Draw(P<RowPanel> self, Rect area, s32 index, u32 unused) {
+void RowButton_Draw(P<RowPanel> self, Rect area, s32 index, u32 unused) {
     P<RowPlayer> player;
     if (index >= 0) player = &P<RowGame>(G<u32>(0x004fd3ac))->players[index];
     else player = 0u;
     self->box->area = area;
     if (index >= P<RowGame>(G<u32>(0x004fd3ac))->count) {
-        call_this(0x00454c30, self->box, 2u, 0u);
+        Strip_DrawFrame(self->box, 2u, 0u);
         return;
     }
-    if (index == self->selected) call_this(0x00454c30, self->box, 1u, 0u);
-    else call_this(0x00454c30, self->box, 0u, 0u);
-    u32 dc = call_this(0x00426b00, self, self->hwnd);
-    u32 oldColor = call_import(0x00477060, dc, 0u);
-    u32 oldMode = call_import(0x00477064, dc, 1u);
-    u32 oldFont = call_import(0x0047703c, dc, G<u32>(0x004855f0));
+    if (index == self->selected) Strip_DrawFrame(self->box, 1u, 0u);
+    else Strip_DrawFrame(self->box, 0u, 0u);
+    u32 dc = Wait_Surface(self, self->hwnd);
+    u32 oldColor = (u32)SetTextColor(dc, 0u);
+    u32 oldMode = (u32)SetBkMode(dc, 1u);
+    u32 oldFont = (u32)SelectObject(dc, G<u32>(0x004855f0));
     u32 name = (u32)P<char>(player->name);
     s32 len = str_len(name);
     if (len > 0) {
         StackBuf rc(16);
         *P<Rect>(rc.a) = area;
-        call_import(0x00477290, rc.a, -12, -5);
-        call_import(0x00477348, dc, name, len, rc.a, 0x124u);
+        InflateRect(rc.a, -12, -5);
+        DrawTextA(dc, name, len, rc.a, 0x124u);
     }
-    call_import(0x0047703c, dc, oldFont);
-    call_import(0x00477060, dc, oldColor);
-    call_import(0x00477064, dc, oldMode);
+    SelectObject(dc, oldFont);
+    SetTextColor(dc, oldColor);
+    SetBkMode(dc, oldMode);
     s32 mark_x = area.right - 0x10;
     s32 mark_y = (area.bottom - area.top) / 2 - 2 + area.top;
     if (mark_y == 0) { } // STAND-IN: a second use so mark_y is the allocator's (EBP, shared with area.top)
-    call_this(0x00431ed0, self, dc, mark_x, mark_y, index);
-    call_this(0x00426b90, self, self->hwnd, dc, 1u, 0u);
+    Panel_DrawMarker(self, dc, mark_x, mark_y, index);
+    DragWin_Redraw(self, self->hwnd, dc, 1u, 0u);
 }
 DECOMP_THISCALL(0x00431560, RowButton_Draw);
 
@@ -582,7 +582,7 @@ struct GridPanel {
 // buttons out row by row in C1h x 91h cells starting at the area's corner: each gets its cell, and
 // each of the first `count` ones its player's state (2 taken, 1 free) and its labels (00431a10,
 // 00431b30).
-static void Panel_LayOutGrid(P<GridPanel> self, u32 unused) {
+void Panel_LayOutGrid(P<GridPanel> self, u32 unused) {
     StackVar<s32> n;
     Rect home = self->area;
     StackBuf a(16);
@@ -594,45 +594,45 @@ static void Panel_LayOutGrid(P<GridPanel> self, u32 unused) {
     c->bottom = home.top + 0x90;
     s32 right0 = home.left + 0xc0;
     c->right = right0;
-    call_import(0x00477354, a.a, P<Rect>(&self->area));
+    CopyRect(a.a, P<Rect>(&self->area));
     P<Rect> r = a.a;
     r->left -= 10;
     r->top -= 10;
     r->right += 10;
     r->bottom = r->top + 20;
-    call_import(0x00477354, b.a, a.a);
-    call_import(0x00477374, b.a, self->offX, self->offY);
+    CopyRect(b.a, a.a);
+    OffsetRect(b.a, self->offX, self->offY);
     for (s32 i = 0; i <= P<GridSetup>(G<u32>(0x004fd3ac))->rows; i++) {
-        call_this(0x0042b050, self->surface, *P<Rect>(a.a), G<u32>(0x004fd3c4), *P<Rect>(b.a), 1u);
-        call_import(0x00477374, b.a, 0u, 0x90u);
-        call_import(0x00477374, a.a, 0u, 0x90u);
+        Image_Draw(self->surface, *P<Rect>(a.a), G<u32>(0x004fd3c4), *P<Rect>(b.a), 1u);
+        OffsetRect(b.a, 0u, 0x90u);
+        OffsetRect(a.a, 0u, 0x90u);
     }
-    call_import(0x00477354, a.a, P<Rect>(&self->area));
+    CopyRect(a.a, P<Rect>(&self->area));
     r->left -= 10;
     r->top -= 10;
     r->right = r->left + 20;
     r->bottom += 10;
-    call_import(0x00477354, b.a, a.a);
-    call_import(0x00477374, b.a, self->offX, self->offY);
+    CopyRect(b.a, a.a);
+    OffsetRect(b.a, self->offX, self->offY);
     for (s32 j = 0; j <= P<GridSetup>(G<u32>(0x004fd3ac))->rows; j++) {
-        call_this(0x0042b050, self->surface, *P<Rect>(a.a), G<u32>(0x004fd3c4), *P<Rect>(b.a), 1u);
-        call_import(0x00477374, b.a, 0xc0u, 0u);
-        call_import(0x00477374, a.a, 0xc0u, 0u);
+        Image_Draw(self->surface, *P<Rect>(a.a), G<u32>(0x004fd3c4), *P<Rect>(b.a), 1u);
+        OffsetRect(b.a, 0xc0u, 0u);
+        OffsetRect(a.a, 0xc0u, 0u);
     }
     *P<s32>(n.a) = 0;
     for (s32 row = 0; row < P<GridSetup>(G<u32>(0x004fd3ac))->rows; row++) {
         for (s32 col = 0; col < P<GridSetup>(G<u32>(0x004fd3ac))->cols; col++) {
             *P<Rect>(self->slots[row][col] + 4) = *c;
             if (*P<s32>(n.a) < P<GridSetup>(G<u32>(0x004fd3ac))->count) {
-                if (P<GridSetup>(G<u32>(0x004fd3ac))->entries[*P<s32>(n.a)].used != 0) call_this(0x00454c30, self->slots[row][col], 2u, 0u);
-                else call_this(0x00454c30, self->slots[row][col], 1u, 0u);
-                call_this(0x00431a10, self, cell.a, n.a);
-                call_this(0x00431b30, self, cell.a, n.a);
+                if (P<GridSetup>(G<u32>(0x004fd3ac))->entries[*P<s32>(n.a)].used != 0) Strip_DrawFrame(self->slots[row][col], 2u, 0u);
+                else Strip_DrawFrame(self->slots[row][col], 1u, 0u);
+                SlotPicture_Draw(self, cell.a, n.a);
+                Panel_DrawMarkers(self, cell.a, n.a);
                 *P<s32>(n.a) += 1;
             }
-            call_import(0x00477374, cell.a, 0xc1u, 0u);
+            OffsetRect(cell.a, 0xc1u, 0u);
         }
-        call_import(0x00477374, cell.a, 0u, 0x91u);
+        OffsetRect(cell.a, 0u, 0x91u);
         c->left = home.left;
         c->right = right0;
     }

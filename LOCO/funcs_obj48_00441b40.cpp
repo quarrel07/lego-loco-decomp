@@ -1,39 +1,39 @@
 // obj48_00441b40: object 48 of the game code, functions 00441b40..004421d0; where it starts: stand-in (config/files.tsv)
-#include "decomp/decomp.h"
+#include "game/functions.h"
 
 // 00441b40: updates the controls of the dialog by the kind at +28h (or +1Ch when the flag at +8
 // is set) of the global 004FD3A8: shows or hides the text window at +1D8h and enables the
 // buttons at +1B8h, +1BCh and +1C0h that the flags at +1E0h and +1E1h call for.
-static void Dialog_UpdateControls(P<u8> self) {
-    call_this(0x00454c30, *P<u32>(self + 0x1c8), 0u, 0u);
+void Dialog_UpdateControls(P<u8> self) {
+    Strip_DrawFrame(*P<u32>(self + 0x1c8), 0u, 0u);
     if (*P<u8>(G<u32>(0x004fd3a8) + 8) != 0) {
-        call_import(0x0047735c, *P<u32>(self + 0x1d8), 0u);
+        ShowWindow(*P<u32>(self + 0x1d8), 0u);
         if (*P<u8>(self + 0x1e0) != 0) {
-            if (*P<u32>(G<u32>(0x004fd3a8) + 0x1c) == 4) call_this(0x00454c30, *P<u32>(self + 0x1b8), 1u, 0u);
-            else call_this(0x00454c30, *P<u32>(self + 0x1b8), 0u, 0u);
+            if (*P<u32>(G<u32>(0x004fd3a8) + 0x1c) == 4) Strip_DrawFrame(*P<u32>(self + 0x1b8), 1u, 0u);
+            else Strip_DrawFrame(*P<u32>(self + 0x1b8), 0u, 0u);
         }
         if (*P<u8>(self + 0x1e1) == 0) return;
-        if (*P<u32>(G<u32>(0x004fd3a8) + 0x1c) == 2) call_this(0x00454c30, *P<u32>(self + 0x1bc), 1u, 0u);
-        else call_this(0x00454c30, *P<u32>(self + 0x1bc), 0u, 0u);
+        if (*P<u32>(G<u32>(0x004fd3a8) + 0x1c) == 2) Strip_DrawFrame(*P<u32>(self + 0x1bc), 1u, 0u);
+        else Strip_DrawFrame(*P<u32>(self + 0x1bc), 0u, 0u);
     } else {
         if (*P<u8>(self + 0x1e0) != 0) {
             if (*P<u32>(G<u32>(0x004fd3a8) + 0x28) == 4) {
-                call_this(0x00454c30, *P<u32>(self + 0x1b8), 1u, 0u);
-                call_import(0x0047735c, *P<u32>(self + 0x1d8), 0u);
+                Strip_DrawFrame(*P<u32>(self + 0x1b8), 1u, 0u);
+                ShowWindow(*P<u32>(self + 0x1d8), 0u);
             } else {
-                call_this(0x00454c30, *P<u32>(self + 0x1b8), 0u, 0u);
+                Strip_DrawFrame(*P<u32>(self + 0x1b8), 0u, 0u);
             }
         }
         if (*P<u8>(self + 0x1e1) == 0) return;
         if (*P<u32>(G<u32>(0x004fd3a8) + 0x28) == 2) {
-            call_this(0x00454c30, *P<u32>(self + 0x1c0), 0u, 0u);
-            call_this(0x00454c30, *P<u32>(self + 0x1bc), 1u, 0u);
-            call_import(0x0047735c, *P<u32>(self + 0x1d8), 5u);
-            call_import(0x00477360, *P<u32>(self + 0x1d8));
+            Strip_DrawFrame(*P<u32>(self + 0x1c0), 0u, 0u);
+            Strip_DrawFrame(*P<u32>(self + 0x1bc), 1u, 0u);
+            ShowWindow(*P<u32>(self + 0x1d8), 5u);
+            SetFocus(*P<u32>(self + 0x1d8));
             return;
         }
-        call_import(0x0047735c, *P<u32>(self + 0x1d8), 0u);
-        call_this(0x00454c30, *P<u32>(self + 0x1bc), 0u, 0u);
+        ShowWindow(*P<u32>(self + 0x1d8), 0u);
+        Strip_DrawFrame(*P<u32>(self + 0x1bc), 0u, 0u);
     }
 }
 DECOMP_THISCALL(0x00441b40, Dialog_UpdateControls);
@@ -42,51 +42,51 @@ DECOMP_THISCALL(0x00441b40, Dialog_UpdateControls);
 // arrows: pressing button 1B0h stores the typed name and posts state 3, button 1B4h
 // posts state 7, the arrows (1B8h, 1BCh, when enabled) set the selection to 4 or 2
 // and redraw, and the area at 19Ch plays a sound chosen from a random number.
-static u32 NameDialog_OnClick(P<u8> self, u32 hwnd, u32 msg, u32 wparam, u32 lparam) {
+u32 NameDialog_OnClick(P<u8> self, u32 hwnd, u32 msg, u32 wparam, u32 lparam) {
     u32 x = lparam & 0xffff;
     u32 y = lparam >> 16;
     if (self[0x148] != 0) {
-        if (call_import(0x0047734c, *P<u32>(self + 0x1b0) + 4, x, y)) {
-            call_this(0x00454c30, *P<u32>(self + 0x1b0), 1u, 0u);
-            call_this(0x00447930, 0x004855e8u, 0x5015u);
-            call_this(0x00426b70, self, *P<Rect>(*P<u32>(self + 0x1b0) + 4));
-            call_import(0x004770c4, 0x96u);
+        if ((u32)PtInRect(*P<u32>(self + 0x1b0) + 4, x, y)) {
+            Strip_DrawFrame(*P<u32>(self + 0x1b0), 1u, 0u);
+            Handle_Notify(0x004855e8u, 0x5015u);
+            Window_ForwardRect(self, *P<Rect>(*P<u32>(self + 0x1b0) + 4));
+            Sleep(0x96u);
             call_virtual(self, 0x10, 0u, 0u, 0u, 0u, 1u);
-            call_import(0x004772c0, *P<u32>(self + 0x1d8), G<u32>(0x004fd3a8) + 0x6c, 0x40u);
+            GetWindowTextA(*P<u32>(self + 0x1d8), G<u32>(0x004fd3a8) + 0x6c, 0x40u);
             if (*P<u8>(G<u32>(0x004fd3a8) + 8) != 0) *P<u8>(G<u32>(0x004fd3a8) + 0x18) = 1;
             else *P<u8>(G<u32>(0x004fd3a8) + 0x24) = 1;
-            call_this(0x00440ea0, G<u32>(0x004fd3a8));
-            call_this(0x004208f0, G<u32>(0x004fd378), 3u);
+            NetSettings_Save(G<u32>(0x004fd3a8));
+            Screen_SetMode(G<u32>(0x004fd378), 3u);
             return 0;
         }
-        if (call_import(0x0047734c, *P<u32>(self + 0x1b4) + 4, x, y)) {
-            call_this(0x00454c30, *P<u32>(self + 0x1b4), 1u, 0u);
-            call_this(0x00447930, 0x004855e8u, 0x5015u);
-            call_this(0x00426b70, self, *P<Rect>(*P<u32>(self + 0x1b4) + 4));
-            call_import(0x004770c4, 0x96u);
+        if ((u32)PtInRect(*P<u32>(self + 0x1b4) + 4, x, y)) {
+            Strip_DrawFrame(*P<u32>(self + 0x1b4), 1u, 0u);
+            Handle_Notify(0x004855e8u, 0x5015u);
+            Window_ForwardRect(self, *P<Rect>(*P<u32>(self + 0x1b4) + 4));
+            Sleep(0x96u);
             call_virtual(self, 0x10, 0u, 0u, 0u, 0u, 1u);
-            call_this(0x004208f0, G<u32>(0x004fd378), 7u);
+            Screen_SetMode(G<u32>(0x004fd378), 7u);
             return 0;
         }
-        if (call_import(0x0047734c, *P<u32>(self + 0x1b8) + 4, x, y) && self[0x1e0] != 0) {
+        if ((u32)PtInRect(*P<u32>(self + 0x1b8) + 4, x, y) && self[0x1e0] != 0) {
             if (*P<u8>(G<u32>(0x004fd3a8) + 8) != 0) *P<u32>(G<u32>(0x004fd3a8) + 0x1c) = 4;
             else *P<u32>(G<u32>(0x004fd3a8) + 0x28) = 4;
-            call_this(0x00441b40, self);
-            call_this(0x00447930, 0x004855e8u, 0x5015u);
-            call_this(0x00426b90, self, *P<u32>(self + 8), 0u, 0u, 0u);
+            Dialog_UpdateControls(self);
+            Handle_Notify(0x004855e8u, 0x5015u);
+            DragWin_Redraw(self, *P<u32>(self + 8), 0u, 0u, 0u);
             return 0;
         }
-        if (call_import(0x0047734c, *P<u32>(self + 0x1bc) + 4, x, y) && self[0x1e1] != 0) {
+        if ((u32)PtInRect(*P<u32>(self + 0x1bc) + 4, x, y) && self[0x1e1] != 0) {
             if (*P<u8>(G<u32>(0x004fd3a8) + 8) != 0) *P<u32>(G<u32>(0x004fd3a8) + 0x1c) = 2;
             else *P<u32>(G<u32>(0x004fd3a8) + 0x28) = 2;
-            call_this(0x00441b40, self);
-            call_this(0x00447930, 0x004855e8u, 0x5015u);
-            call_this(0x00426b90, self, *P<u32>(self + 8), 0u, 0u, 0u);
+            Dialog_UpdateControls(self);
+            Handle_Notify(0x004855e8u, 0x5015u);
+            DragWin_Redraw(self, *P<u32>(self + 8), 0u, 0u, 0u);
             return 0;
         }
-        if (call_import(0x0047734c, self.a + 0x19c, x, y)) {
-            s32 r = (s32)rt_call(0x00466150) / 0x1fff + 0x500f;
-            call_this(0x004479d0, 0x004855e8u, r, x, y, 4u);
+        if ((u32)PtInRect(self.a + 0x19c, x, y)) {
+            s32 r = (s32)(crt_rand()) / 0x1fff + 0x500f;
+            Sounds_Play(0x004855e8u, r, x, y, 4u);
         }
     }
     return 0;
@@ -99,39 +99,39 @@ inline bool Mode_Is(u32 m) { return G<u32>(0x004851f4) == m; }
 // 00441f20: when 004aa4a0 is set and the display mode is not 10, calls virtual slot
 // 10h (0,0,0,0,1) and 004208f0 with 7 on the object in 004fd378, returning 0;
 // otherwise hands its four arguments on to 00426a90.
-static u32 Obj_CloseOrDefault(P<u32> self, u32 a, u32 b, u32 c, u32 d) {
+u32 Obj_CloseOrDefault(P<u32> self, u32 a, u32 b, u32 c, u32 d) {
     if (G<u32>(0x004aa4a0) != 0 && !Mode_Is(10)) {
         call_virtual(self, 0x10, 0u, 0u, 0u, 0u, 1u);
-        call_this(0x004208f0, G<u32>(0x004fd378), 7u);
+        Screen_SetMode(G<u32>(0x004fd378), 7u);
         return 0;
     }
-    return call_this(0x00426a90, self, a, b, c, d);
+    return Handler_Close(self, a, b, c, d);
 }
 DECOMP_THISCALL(0x00441f20, Obj_CloseOrDefault);
 
 // 00441f80: key press in the name dialog (when the flag at +148h is set): Enter (0Dh) acts
 // as button 1B0h (stores the typed name and posts state 3), Escape (1Bh) as button 1B4h
 // (posts state 7); other keys go to DefWindowProcA.
-static u32 NameDialog_OnKey(P<u8> self, u32 hwnd, u32 msg, u32 wparam, u32 lparam) {
+u32 NameDialog_OnKey(P<u8> self, u32 hwnd, u32 msg, u32 wparam, u32 lparam) {
     if (*P<u8>(self + 0x148) != 0) {
         if (wparam != 0x0d) {
-            if (wparam != 0x1b) return call_import(0x00477358, hwnd, msg, wparam, lparam);
-            call_this(0x00454c30, *P<u32>(self + 0x1b4), 1u, 0u);
-            call_this(0x00426b90, self, *P<u32>(self + 8), 0u, 0u, 0u);
-            call_import(0x004770c4, 0x96u);
+            if (wparam != 0x1b) return (u32)DefWindowProcA(hwnd, msg, wparam, lparam);
+            Strip_DrawFrame(*P<u32>(self + 0x1b4), 1u, 0u);
+            DragWin_Redraw(self, *P<u32>(self + 8), 0u, 0u, 0u);
+            Sleep(0x96u);
             call_virtual(self, 0x10, 0u, 0u, 0u, 0u, 1u);
-            call_this(0x004208f0, G<u32>(0x004fd378), 7u);
+            Screen_SetMode(G<u32>(0x004fd378), 7u);
             return 0;
         }
-        call_this(0x00454c30, *P<u32>(self + 0x1b0), 1u, 0u);
-        call_this(0x00426b90, self, *P<u32>(self + 8), 0u, 0u, 0u);
-        call_import(0x004770c4, 0x96u);
+        Strip_DrawFrame(*P<u32>(self + 0x1b0), 1u, 0u);
+        DragWin_Redraw(self, *P<u32>(self + 8), 0u, 0u, 0u);
+        Sleep(0x96u);
         call_virtual(self, 0x10, 0u, 0u, 0u, 0u, 1u);
-        call_import(0x004772c0, *P<u32>(self + 0x1d8), G<u32>(0x004fd3a8) + 0x6c, 0x40u);
+        GetWindowTextA(*P<u32>(self + 0x1d8), G<u32>(0x004fd3a8) + 0x6c, 0x40u);
         if (*P<u8>(G<u32>(0x004fd3a8) + 8) != 0) *P<u8>(G<u32>(0x004fd3a8) + 0x18) = 1;
         else *P<u8>(G<u32>(0x004fd3a8) + 0x24) = 1;
-        call_this(0x00440ea0, G<u32>(0x004fd3a8));
-        call_this(0x004208f0, G<u32>(0x004fd378), 3u);
+        NetSettings_Save(G<u32>(0x004fd3a8));
+        Screen_SetMode(G<u32>(0x004fd378), 3u);
     }
     return 0;
 }
@@ -141,13 +141,13 @@ DECOMP_THISCALL(0x00441f80, NameDialog_OnKey);
 // button rectangles (+1B0h..+1BCh, rectangle at +4; the last two only when their
 // flags +1E0h / +1E1h are set) moves to the (+68h, +6Ch) position, otherwise to (+60h,
 // +64h), through virtual slot 0Ch. Returns 0.
-static u32 Window_UpdateHover(P<u8> self, u32 a, u32 b, u32 c, u32 lparam) {
+u32 Window_UpdateHover(P<u8> self, u32 a, u32 b, u32 c, u32 lparam) {
     u32 x = lparam & 0xffff;
     u32 y = lparam >> 16;
-    if (call_import(0x0047734c, *P<u32>(self + 0x1b0) + 4, x, y) == 0) {
-        if (call_import(0x0047734c, *P<u32>(self + 0x1b4) + 4, x, y) == 0) {
-            if (call_import(0x0047734c, *P<u32>(self + 0x1b8) + 4, x, y) == 0 || *P<u8>(self + 0x1e0) == 0) {
-                if (call_import(0x0047734c, *P<u32>(self + 0x1bc) + 4, x, y) == 0 || *P<u8>(self + 0x1e1) == 0) {
+    if ((u32)PtInRect(*P<u32>(self + 0x1b0) + 4, x, y) == 0) {
+        if ((u32)PtInRect(*P<u32>(self + 0x1b4) + 4, x, y) == 0) {
+            if ((u32)PtInRect(*P<u32>(self + 0x1b8) + 4, x, y) == 0 || *P<u8>(self + 0x1e0) == 0) {
+                if ((u32)PtInRect(*P<u32>(self + 0x1bc) + 4, x, y) == 0 || *P<u8>(self + 0x1e1) == 0) {
                     call_virtual(self, 0x0c, *P<u32>(self + 0x60), *P<u32>(self + 0x64), 0u, 1u);
                     return 0;
                 }
@@ -163,19 +163,19 @@ DECOMP_THISCALL(0x00442090, Window_UpdateHover);
 // saver" command (F140h) runs 00463670; a static control's color request (133h) for
 // the control at +1D8h gets text color FF5C00h, transparent background and the brush
 // at +1D4h; everything else goes to DefWindowProc.
-static u32 Window_HandleMessage2(P<u8> self, u32 wnd, u32 msg, u32 wparam, u32 lparam) {
+u32 Window_HandleMessage2(P<u8> self, u32 wnd, u32 msg, u32 wparam, u32 lparam) {
     switch (msg) {
     case 0x133:
         if (lparam == *P<u32>(self + 0x1d8)) {
-            call_import(0x00477060, wparam, 0xff5c00u);
-            call_import(0x00477064, wparam, 1u);
+            SetTextColor(wparam, 0xff5c00u);
+            SetBkMode(wparam, 1u);
             return *P<u32>(self + 0x1d4);
         }
         break;
     case 0x112:
-        if ((wparam & 0xfff0) == 0xf140) rt_call(0x00463670);
+        if ((wparam & 0xfff0) == 0xf140) Windows_MinimizeAll();
     }
-    return call_import(0x00477358, wnd, msg, wparam, lparam);
+    return (u32)DefWindowProcA(wnd, msg, wparam, lparam);
 }
 DECOMP_THISCALL(0x00442150, Window_HandleMessage2);
 
@@ -204,39 +204,39 @@ struct Label {  // a text label's fields used when its text is laid out
 
 // 004421d0: lays out a label's text: copies the background under it if asked, measures the text
 // with DrawText into text_rect, then aligns text_rect inside the bounds (left, right, bottom, top).
-static void Label_Layout(P<Label> self) {
+void Label_Layout(P<Label> self) {
     self->dirty = 1;
     StackBuf area(16);
     StackBuf src(16);
     StackBuf dst(16);
     *P<Rect>(area.a) = self->bounds;
     if (self->copy_back != 0) {
-        call_import(0x00477354, dst.a, area.a);
-        call_import(0x00477354, src.a, area.a);
-        call_import(0x00477374, dst.a, self->origin_x, self->origin_y);
-        call_import(0x00477374, src.a, self->screen_x, self->screen_y);
-        call_this(0x0042b050, self->surface, *P<Rect>(dst.a), G<u32>(0x004fd3c4), *P<Rect>(src.a), 1u);
+        CopyRect(dst.a, area.a);
+        CopyRect(src.a, area.a);
+        OffsetRect(dst.a, self->origin_x, self->origin_y);
+        OffsetRect(src.a, self->screen_x, self->screen_y);
+        Image_Draw(self->surface, *P<Rect>(dst.a), G<u32>(0x004fd3c4), *P<Rect>(src.a), 1u);
     }
-    u32 dc = call_this(0x00426b00, self, self->hwnd);
-    u32 old = call_import(0x0047703c, dc, G<u32>(0x004855fc));
+    u32 dc = Wait_Surface(self, self->hwnd);
+    u32 old = (u32)SelectObject(dc, G<u32>(0x004855fc));
     self->text_rect = self->bounds;
-    s32 height = call_import(0x00477348, dc, (u32)self + 0xf0, -1, P<Rect>(&self->text_rect), 0x420u);
-    call_import(0x0047703c, dc, old);
-    call_this(0x00426b90, self, self->hwnd, dc, (u8)1, 0u);
+    s32 height = (u32)DrawTextA(dc, (u32)self + 0xf0, -1, P<Rect>(&self->text_rect), 0x420u);
+    SelectObject(dc, old);
+    DragWin_Redraw(self, self->hwnd, dc, (u8)1, 0u);
     self->text_rect.bottom = height - 4 + self->text_rect.top;
-    rt_call(0x00425a50, P<Rect>(&self->bounds), P<Rect>(&self->text_rect));
+    Rect_CenterIn(P<Rect>(&self->bounds), P<Rect>(&self->text_rect));
     switch (self->align) {
     case 0:
-        call_import(0x00477374, P<Rect>(&self->text_rect), self->bounds.right - self->text_rect.left, 0);
+        OffsetRect(P<Rect>(&self->text_rect), self->bounds.right - self->text_rect.left, 0);
         return;
     case 1:
-        call_import(0x00477374, P<Rect>(&self->text_rect), self->bounds.left - self->text_rect.right, 0);
+        OffsetRect(P<Rect>(&self->text_rect), self->bounds.left - self->text_rect.right, 0);
         return;
     case 2:
-        call_import(0x00477374, P<Rect>(&self->text_rect), 0, self->bounds.bottom - self->text_rect.top);
+        OffsetRect(P<Rect>(&self->text_rect), 0, self->bounds.bottom - self->text_rect.top);
         return;
     default:
-        call_import(0x00477374, P<Rect>(&self->text_rect), 0, self->bounds.top - self->text_rect.bottom);
+        OffsetRect(P<Rect>(&self->text_rect), 0, self->bounds.top - self->text_rect.bottom);
         return;
     }
 }

@@ -1,17 +1,17 @@
 // obj18_00412af0: object 18 of the game code, functions 00412af0..00412ee0; where it starts: guess (config/files.tsv)
-#include "decomp/decomp.h"
+#include "game/functions.h"
 
 
 // 00412af0: appends an item at the end of the singly linked list (node: item at +0, next at +4) whose head is
 // at +124h.
-static void ItemList_Append(P<u8> self, u32 item) {
+void ItemList_Append(P<u8> self, u32 item) {
     u32 last = 0;
     u32 n = *P<u32>(self + 0x124);
     while (n) {
         last = n;
         n = *P<u32>(n + 4);
     }
-    u32 node = rt_call(0x00465ce0, 8);
+    u32 node = crt_new(8);
     if (last)
         *P<u32>(last + 4) = node;
     else
@@ -38,7 +38,7 @@ struct ItemListOwner {
 
 // 00412b50: removes the first list item (list head at +124h) whose word at +7A equals id and whose byte at +78
 // equals kind; frees the node. True when one was removed.
-static bool ItemList_Remove(P<ItemListOwner> self, u32 id, u8 kind) {
+bool ItemList_Remove(P<ItemListOwner> self, u32 id, u8 kind) {
     P<ItemNode> prev = 0u;
     bool ok = false;
     for (P<ItemNode> n = self->head; n != 0; n = n->next) {
@@ -47,10 +47,10 @@ static bool ItemList_Remove(P<ItemListOwner> self, u32 id, u8 kind) {
             P<ItemNode> next = n->next;
             if (prev != 0) {
                 prev->next = next;
-                rt_call(0x00465cd0, n);
+                crt_delete(n);
             } else {
                 self->head = next;
-                rt_call(0x00465cd0, n);
+                crt_delete(n);
             }
             ok = true;
             break;
@@ -78,7 +78,7 @@ struct Obj477894 {
 
 // 00412bd0: clears the fields of the object with vtable 00477894 (+94, +B4, +98, +9C, +A8, +AC, +84..+90) and
 // the 24 words at +24.
-static P<Obj477894> Obj477894_Init(P<Obj477894> self) {
+P<Obj477894> Obj477894_Init(P<Obj477894> self) {
     *P<u32>(self) = 0x00477894;
     self->f94 = 0;
     self->fb4 = 0;
@@ -93,10 +93,10 @@ static P<Obj477894> Obj477894_Init(P<Obj477894> self) {
 DECOMP_THISCALL(0x00412bd0, Obj477894_Init);
 
 // 00412c20: sets vtable 00477894, runs 00412ee0(0); frees when bit 0 of flags is set.
-static u32 Obj477894_Delete(P<u8> self, u32 flags) {
+u32 Obj477894_Delete(P<u8> self, u32 flags) {
     *P<u32>(self) = 0x00477894;
-    call_this(0x00412ee0, self, 0);
-    if (flags & 1) rt_call(0x00465cd0, self);
+    Holder_Free(self, 0);
+    if (flags & 1) crt_delete(self);
     return self;
 }
 DECOMP_THISCALL(0x00412c20, Obj477894_Delete);
@@ -150,15 +150,15 @@ struct WaveFormat {
 // capabilities report some and the device isn't emulated; each voice reset (0040ec70) and given
 // the ranges (0040f040). False when DirectSound fails.
 // DECOMP_PLAIN
-static bool Mixer_Open(P<SoundMixer> self, u32 count, u32 hwnd) {
+bool Mixer_Open(P<SoundMixer> self, u32 count, u32 hwnd) {
     u8 best = 1;
-    call_this(0x00412ee0, self, *P<u32>(G<u32>(0x004aa4a0) + 8));
-    if (G<u32>(0x004a9eec) != 0) best = call_this<u8>(0x00452d60, G<u32>(0x004a9eec), 0x0047e2c0u, 0x0047e428u, 1u);
+    Holder_Free(self, *P<u32>(G<u32>(0x004aa4a0) + 8));
+    if (G<u32>(0x004a9eec) != 0) best = (u8)IniFile_GetInt(G<u32>(0x004a9eec), 0x0047e2c0u, 0x0047e428u, 1u);
     if (best != 0) {
-        rt_call(0x004637e4, 0x00412fb0u, self);
-        if (rt_call(0x004637de, P<u8>(&self->guid[0]), P<u32>(&self->dsound), 0u) != 0) return false;
+        DirectSoundEnumerateA(fn_ptr(Sound_EnumCallback), self);
+        if ((u32)DirectSoundCreate(P<u8>(&self->guid[0]), P<u32>(&self->dsound), 0u) != 0) return false;
     } else {
-        if (rt_call(0x004637de, 0u, P<u32>(&self->dsound), 0u) != 0) return false;
+        if ((u32)DirectSoundCreate(0u, P<u32>(&self->dsound), 0u) != 0) return false;
         mem_set(P<u32>(&self->caps[0]), 0, 0x60);
         self->caps[0] = 0x60;
         call_iface(self->dsound, 0x10, P<u32>(&self->caps[0]));
@@ -191,8 +191,8 @@ static bool Mixer_Open(P<SoundMixer> self, u32 count, u32 hwnd) {
     } else {
         self->count = count;
     }
-    self->voices = new_array(0x3c, self->count, 0x0040ec30u, 0x0040eca0u);
-    self->slots = rt_call(0x00465ce0, self->count << 2);
+    self->voices = new_array(0x3c, self->count, Rec_Init_A, Player_Release);
+    self->slots = crt_new(self->count << 2);
     self->range8 = 100;
     self->range4 = 100;
     self->range18 = 100;
@@ -206,8 +206,8 @@ static bool Mixer_Open(P<SoundMixer> self, u32 count, u32 hwnd) {
         u32 off = 0;
         do {
             P<u32>(self->slots)[i] = 0;
-            call_this(0x0040ec70, off + self->voices.a);
-            call_this(0x0040f040, off + self->voices.a, self->range10, self->rangeC, self->range8, self->range4);
+            Rec_Init_B(off + self->voices.a);
+            Obj_SetRectReapply(off + self->voices.a, self->range10, self->rangeC, self->range8, self->range4);
             i++;
             off += 0x3c;
         } while (i < self->count);
@@ -222,11 +222,7 @@ DECOMP_THISCALL(0x00412c50, Mixer_Open);
 struct Elem3c {
     u8 data[0x3c];
 };
-#ifdef __clang__
-typedef P<Elem3c> Elem3cRef;
-#else
 typedef Elem3c* Elem3cRef;
-#endif
 struct Holder {
     u8 pad0[0x94];
     u32 count;        // 94
@@ -240,15 +236,15 @@ struct Holder {
 // 00412ee0: frees what the object holds: the 3Ch-byte entries at +98h (count +94h; each
 // cleaned up with 0040eca0, then the array deleted), the block at +9Ch, and the interfaces
 // at +ACh (Release) and +A8h (method 18h with `arg` and 1, then Release).
-static void Holder_Free(P<Holder> self, u32 arg) {
+void Holder_Free(P<Holder> self, u32 arg) {
     if (self->items != 0) {
         for (u32 i = 0; i < self->count; i++)
-            call_this(0x0040eca0, self->items + i);
-        delete_array(self->items, 0x3c, 0x0040eca0);
+            Player_Release(self->items + i);
+        delete_array(self->items, 0x3c, Player_Release);
         self->items = 0;
     }
     if (self->block != 0) {
-        rt_call(0x00465cd0, self->block);
+        crt_delete(self->block);
         self->block = 0;
     }
     if (self->objAC != 0) {

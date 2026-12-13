@@ -1,12 +1,12 @@
 // obj53_00443550: object 53 of the game code, functions 00443550..00445f20; where it starts: guess (config/files.tsv)
-#include "decomp/decomp.h"
+#include "game/functions.h"
 
 // (00443550 sits first in this file: its place changes the code of 00435a10/004360b0 otherwise.)
 // 00443550: deletes every file the find pattern matches: the pattern text is copied, then
 // a 0 byte is stored at the copy's length minus 3 (the original indexes a buffer that
 // starts 4 bytes below the copy at length + 1), and for each find result whose name does not start
 // with '.', "<copy>\<name>" has its attributes reset to normal and is deleted.
-static void Folder_DeleteFiles(u32 pattern) {
+void Folder_DeleteFiles(u32 self, u32 pattern) {
     StackBuf find(0x118);
     StackBuf dir(0x504);
     StackBuf file(0x504);
@@ -16,33 +16,33 @@ static void Folder_DeleteFiles(u32 pattern) {
     mem_set(file.a + 1, 0, 0x503);
     str_copy(dir.a, pattern);
     *P<u8>(dir.a - 4 + str_len(dir.a) + 1) = 0;
-    u32 h = rt_call(0x00467a20, pattern, find.a);
+    u32 h = (u32)crt_findfirst(pattern, find.a);
     if (h != 0xffffffff) {
         do {
             if (*P<u8>(find.a + 0x14) != '.') {
-                call_import(0x00477370, file.a, 0x0047e8a0u, dir.a, find.a + 0x14);
-                call_import(0x004770f0, file.a, 0x80u);
-                call_import(0x004770b8, file.a);
+                wsprintfA(file.a, 0x0047e8a0u, dir.a, find.a + 0x14);
+                SetFileAttributesA(file.a, 0x80u);
+                DeleteFileA(file.a);
             }
-        } while (rt_call(0x00467b50, h, find.a) == 0);
-        rt_call(0x00467c70, h);
+        } while (crt_findnext(h, find.a) == 0);
+        crt_findclose(h);
     }
 }
-DECOMP_STDCALL(0x00443550, Folder_DeleteFiles);
+DECOMP_THISCALL(0x00443550, Folder_DeleteFiles);
 
 // 00443670: the cached count at +0B10h; when negative, recounts (and frees) the kind 2 list and caches it.
 static inline s16 CountFreeKind2(P<u8> self) {
     s16 n = 0;
-    P<u8> p = call_this(0x004446f0, self, 2u, 0u);
+    P<u8> p = PostBag_ListCards(self, 2u, 0u);
     while (p.a != 0) {
         P<u8> cur = p;
         p = *P<u32>(cur + 0x504);
         n++;
-        rt_call(0x00465cd0, cur);
+        crt_delete(cur);
     }
     return n;
 }
-static s16 Obj_Kind2Count(P<u8> self) {
+s16 Obj_Kind2Count(P<u8> self) {
     s16 n = *P<s16>(self + 0xb10);
     if (n < 0) {
         s16 c = CountFreeKind2(self);
@@ -67,11 +67,11 @@ struct Panel4436 {
 // 004436c0: draws the panel on a surface (iface): makes its picture once (004855E8 id 3CBD,
 // virtual 4), bumps the stamp (resetting the marks when it runs out), draws the last used
 // entry of the table (004440a0), then frames the rectangle with the stock brush 4.
-static void Panel4436_Draw(P<Panel4436> self, P<EntryTable> table, P<u32> iface, Rect r, u32 extra) {
+void Panel4436_Draw(P<Panel4436> self, P<EntryTable> table, P<u32> iface, Rect r, u32 extra) {
     StackBuf dc(4);
     *P<u32>(dc.a) = 0;
     if (self->iconId == 0) {
-        P<u32> pic = call_this(0x00446ea0, 0x004855e8u, 0x3cbdu);
+        P<u32> pic = Text_GetByPointer(0x004855e8u, 0x3cbdu);
         self->icon = pic;
         self->iconId = call_virtual(pic, 4, 0u, 0u);
     }
@@ -84,12 +84,12 @@ static void Panel4436_Draw(P<Panel4436> self, P<EntryTable> table, P<u32> iface,
     P<u8> flag = (P<u8>)((u32)table + 0x391);
     for (; i >= 0; i--, flag = flag - 6) {
         if (*flag != 0) {
-            call_this(0x004440a0, self, iface, r, (u32)table + (i + 0x19) * 6, extra);
+            Icon_DrawClipped(self, iface, r, (u32)table + (i + 0x19) * 6, extra);
             break;
         }
     }
     call_iface(iface, 0x44, dc.a);
-    call_import(0x00477270, *P<u32>(dc.a), PARAM_ADDR(r, 8), call_import(0x00477074, 4u));
+    FrameRect(*P<u32>(dc.a), PARAM_ADDR(r, 8), (u32)GetStockObject(4u));
     call_iface(iface, 0x68, *P<u32>(dc.a));
 }
 DECOMP_THISCALL(0x004436c0, Panel4436_Draw);
@@ -99,7 +99,7 @@ DECOMP_THISCALL(0x004436c0, Panel4436_Draw);
 // one is cleared (stock brush 0), framed with clip when given, and gets its name (+43h), a divider,
 // three lines with the title (+10h, or 0047EC70), strings 64h and 65h and the text at +25h, and its
 // corner images (00443ff0, 00443f00). Then the picture (+B0Ch) when +3Ah is set, and a black frame.
-static void Panel4436_DrawCard(P<Panel4436> self, u8 big, P<u8> info, P<u32> surface, Rect box, u32 hwnd, u32 clip) {
+void Panel4436_DrawCard(P<Panel4436> self, u8 big, P<u8> info, P<u32> surface, Rect box, u32 hwnd, u32 clip) {
     StackVar<u32> dc;
     *P<u32>(dc.a) = 0;
     StackBuf caption(16);
@@ -112,28 +112,28 @@ static void Panel4436_DrawCard(P<Panel4436> self, u8 big, P<u8> info, P<u32> sur
     *P<u16>(label.a + 4) = G<u16>(0x0047ec78);
     mem_set(label.a + 6, 0, 10);
     u32 oldFont;
-    u32 brush = call_import(0x00477070, 0xe6e6e6u);
+    u32 brush = (u32)CreateSolidBrush(0xe6e6e6u);
     if (self->iconId == 0) {
-        P<u32> pic = call_this(0x00446ea0, 0x004855e8u, 0x3cbdu);
+        P<u32> pic = Text_GetByPointer(0x004855e8u, 0x3cbdu);
         self->icon = pic;
         self->iconId = call_virtual(pic, 4, 0u, 0u);
     }
-    call_this(0x00447330, 0x004855e8u, 100u, caption.a, 0x10u);
-    call_this(0x00447330, 0x004855e8u, 0x65u, label.a, 0x10u);
+    Obj_LoadString(0x004855e8u, 100u, caption.a, 0x10u);
+    Obj_LoadString(0x004855e8u, 0x65u, label.a, 0x10u);
     if (++self->stamp > 0xefffffffu) {
         self->stamp = 1;
         for (u32 i = 0; i < 0x100; i++) self->marks[i] = 1;
     }
     call_iface(surface, 0x44, dc.a);
     if (big != 0) {
-        u32 fill = call_import(0x00477070, call_this(0x004441c0, self, (u8)info[0x40], (u8)info[0x41], (u8)info[0x42]));
-        call_import(0x004772e8, *P<u32>(dc.a), PARAM_ADDR(box, 12), fill);
-        call_import(0x00477048, fill);
+        u32 fill = (u32)CreateSolidBrush(Color_Mix(self, (u8)info[0x40], (u8)info[0x41], (u8)info[0x42]));
+        FillRect(*P<u32>(dc.a), PARAM_ADDR(box, 12), fill);
+        DeleteObject(fill);
     } else {
-        call_import(0x004772e8, *P<u32>(dc.a), PARAM_ADDR(box, 12), call_import(0x00477074, 0u));
+        FillRect(*P<u32>(dc.a), PARAM_ADDR(box, 12), (u32)GetStockObject(0u));
         if (clip != 0) {
-            call_import(0x004772e8, *P<u32>(dc.a), clip, brush);
-            call_import(0x00477254, *P<u32>(dc.a), clip, 5u, 0xfu);
+            FillRect(*P<u32>(dc.a), clip, brush);
+            DrawEdge(*P<u32>(dc.a), clip, 5u, 0xfu);
         }
         P<Rect>(r.a)->left = box.left + 10;
         P<Rect>(r.a)->right = (box.right - box.left) / 2 + P<Rect>(r.a)->left - 0x14;
@@ -141,76 +141,76 @@ static void Panel4436_DrawCard(P<Panel4436> self, u8 big, P<u8> info, P<u32> sur
         P<Rect>(r.a)->bottom = box.bottom - 10;
         if (clip != 0) {
             *P<Rect>(frame.a) = *P<Rect>(r.a);
-            call_import(0x00477290, frame.a, 2u, 2u);
-            call_import(0x004772e8, *P<u32>(dc.a), frame.a, brush);
-            call_import(0x00477254, *P<u32>(dc.a), frame.a, 0xau, 0xfu);
+            InflateRect(frame.a, 2u, 2u);
+            FillRect(*P<u32>(dc.a), frame.a, brush);
+            DrawEdge(*P<u32>(dc.a), frame.a, 0xau, 0xfu);
         }
         P<u8> name = info + 0x43;
         if ((s32)str_len(name) > 0) {
-            u32 oldColor = call_import(0x00477060, *P<u32>(dc.a), 0xff5c00u);
-            u32 oldMode = call_import(0x00477064, *P<u32>(dc.a), 1u);
-            oldFont = call_import(0x0047703c, *P<u32>(dc.a), G<u32>(0x004855f4));
-            call_import(0x00477348, *P<u32>(dc.a), name, -1, r.a, 0x2810u);
-            call_import(0x0047703c, *P<u32>(dc.a), oldFont);
-            call_import(0x00477060, *P<u32>(dc.a), oldColor);
-            call_import(0x00477064, *P<u32>(dc.a), oldMode);
+            u32 oldColor = (u32)SetTextColor(*P<u32>(dc.a), 0xff5c00u);
+            u32 oldMode = (u32)SetBkMode(*P<u32>(dc.a), 1u);
+            oldFont = (u32)SelectObject(*P<u32>(dc.a), G<u32>(0x004855f4));
+            DrawTextA(*P<u32>(dc.a), name, -1, r.a, 0x2810u);
+            SelectObject(*P<u32>(dc.a), oldFont);
+            SetTextColor(*P<u32>(dc.a), oldColor);
+            SetBkMode(*P<u32>(dc.a), oldMode);
         }
-        u32 pen = call_import(0x00477058, 0u, 2u, 0x808080u);
-        u32 oldPen = call_import(0x0047703c, *P<u32>(dc.a), pen);
+        u32 pen = (u32)CreatePen(0u, 2u, 0x808080u);
+        u32 oldPen = (u32)SelectObject(*P<u32>(dc.a), pen);
         s32 x = (box.right - box.left) / 2 + box.left;
-        call_import(0x0047707c, *P<u32>(dc.a), x, box.top + 10, 0u);
-        call_import(0x00477080, *P<u32>(dc.a), x, box.bottom - 10);
+        MoveToEx(*P<u32>(dc.a), x, box.top + 10, 0u);
+        LineTo(*P<u32>(dc.a), x, box.bottom - 10);
         x += 10;
         s32 y = (box.bottom - box.top) / 2 + box.top;
         if (clip == 0) {
-            call_import(0x0047707c, *P<u32>(dc.a), x, y, 0u);
-            call_import(0x00477080, *P<u32>(dc.a), box.right - 0x14, y);
+            MoveToEx(*P<u32>(dc.a), x, y, 0u);
+            LineTo(*P<u32>(dc.a), box.right - 0x14, y);
         }
         if (clip != 0) P<Rect>(r.a)->left = x + 4;
         else P<Rect>(r.a)->left = x;
         P<Rect>(r.a)->top = y - 0x14;
         P<Rect>(r.a)->bottom = y;
         P<Rect>(r.a)->right = box.right - 0x14;
-        oldFont = call_import(0x0047703c, *P<u32>(dc.a), G<u32>(0x004855f0));
-        u32 oldColor = call_import(0x00477060, *P<u32>(dc.a), 0xff5c00u);
-        u32 oldMode = call_import(0x00477064, *P<u32>(dc.a), 1u);
+        oldFont = (u32)SelectObject(*P<u32>(dc.a), G<u32>(0x004855f0));
+        u32 oldColor = (u32)SetTextColor(*P<u32>(dc.a), 0xff5c00u);
+        u32 oldMode = (u32)SetBkMode(*P<u32>(dc.a), 1u);
         P<u8> title = info + 0x10;
-        if (str_len(title) != 0) call_import(0x00477348, *P<u32>(dc.a), title, -1, r.a, 0u);
-        else call_import(0x00477348, *P<u32>(dc.a), 0x0047ec70u, -1, r.a, 0u);
+        if (str_len(title) != 0) DrawTextA(*P<u32>(dc.a), title, -1, r.a, 0u);
+        else DrawTextA(*P<u32>(dc.a), 0x0047ec70u, -1, r.a, 0u);
         y -= 0x1e;
         if (clip == 0) {
-            call_import(0x0047707c, *P<u32>(dc.a), x, y, 0u);
-            call_import(0x00477080, *P<u32>(dc.a), box.right - 0x14, y);
+            MoveToEx(*P<u32>(dc.a), x, y, 0u);
+            LineTo(*P<u32>(dc.a), box.right - 0x14, y);
         }
         P<Rect>(r.a)->top = y - 0x14;
         P<Rect>(r.a)->left = x;
         P<Rect>(r.a)->bottom = y;
         P<Rect>(r.a)->right = box.right - 0x14;
-        call_import(0x0047703c, *P<u32>(dc.a), G<u32>(0x004855f0));
-        call_import(0x00477348, *P<u32>(dc.a), caption.a, -1, r.a, 0u);
+        SelectObject(*P<u32>(dc.a), G<u32>(0x004855f0));
+        DrawTextA(*P<u32>(dc.a), caption.a, -1, r.a, 0u);
         y += 0x3c;
-        call_import(0x0047707c, *P<u32>(dc.a), x, y, 0u);
-        call_import(0x00477080, *P<u32>(dc.a), box.right - 0x14, y);
+        MoveToEx(*P<u32>(dc.a), x, y, 0u);
+        LineTo(*P<u32>(dc.a), box.right - 0x14, y);
         P<Rect>(r.a)->top = y - 0x14;
         P<Rect>(r.a)->right = box.right - 0x14;
         P<Rect>(r.a)->left = x;
         P<Rect>(r.a)->bottom = y;
-        call_import(0x00477348, *P<u32>(dc.a), label.a, -1, r.a, 0u);
-        call_import(0x0047703c, *P<u32>(dc.a), oldFont);
+        DrawTextA(*P<u32>(dc.a), label.a, -1, r.a, 0u);
+        SelectObject(*P<u32>(dc.a), oldFont);
         y += 0x1e;
-        call_import(0x0047707c, *P<u32>(dc.a), x, y, 0u);
-        call_import(0x00477080, *P<u32>(dc.a), box.right - 0x14, y);
-        call_import(0x0047703c, *P<u32>(dc.a), G<u32>(0x004855f0));
+        MoveToEx(*P<u32>(dc.a), x, y, 0u);
+        LineTo(*P<u32>(dc.a), box.right - 0x14, y);
+        SelectObject(*P<u32>(dc.a), G<u32>(0x004855f0));
         P<Rect>(r.a)->left = x;
         P<Rect>(r.a)->top = y - 0x14;
         P<Rect>(r.a)->bottom = y;
         P<Rect>(r.a)->right = box.right - 0x14;
-        call_import(0x00477348, *P<u32>(dc.a), info + 0x25, -1, r.a, 0u);
-        call_import(0x0047703c, *P<u32>(dc.a), oldFont);
-        call_import(0x0047703c, *P<u32>(dc.a), oldPen);
-        call_import(0x00477060, *P<u32>(dc.a), oldColor);
-        call_import(0x00477064, *P<u32>(dc.a), oldMode);
-        call_import(0x00477048, pen);
+        DrawTextA(*P<u32>(dc.a), info + 0x25, -1, r.a, 0u);
+        SelectObject(*P<u32>(dc.a), oldFont);
+        SelectObject(*P<u32>(dc.a), oldPen);
+        SetTextColor(*P<u32>(dc.a), oldColor);
+        SetBkMode(*P<u32>(dc.a), oldMode);
+        DeleteObject(pen);
     }
     call_iface(surface, 0x68, *P<u32>(dc.a));
     if (big != 0) {
@@ -218,11 +218,11 @@ static void Panel4436_DrawCard(P<Panel4436> self, u8 big, P<u8> info, P<u32> sur
         P<u8> e = info + 0x96;
         for (; i < 0x80; i++, e = e + 6) {
             if (e[1] == 0) break;
-            call_this(0x004440a0, self, surface, box, e, hwnd);
+            Icon_DrawClipped(self, surface, box, e, hwnd);
         }
     } else {
-        call_this(0x00443ff0, self, surface, box, (u8)info[0x93], hwnd);
-        call_this(0x00443f00, self, surface, box, (u8)info[0x94], (u8)info[0x95], hwnd);
+        Obj_DrawCornerImage(self, surface, box, (u8)info[0x93], hwnd);
+        Obj_DrawCornerImage1e(self, surface, box, (u8)info[0x94], (u8)info[0x95], hwnd);
     }
     if (*P<s16>(info + 0x3a) != 0) {
         P<Rect>(r.a)->top = box.top - 0xb;
@@ -230,12 +230,12 @@ static void Panel4436_DrawCard(P<Panel4436> self, u8 big, P<u8> info, P<u32> sur
         P<Rect>(r.a)->left = box.left + 0x14;
         P<Rect>(r.a)->right = P<Rect>(r.a)->left + pic[2];
         P<Rect>(r.a)->bottom = P<Rect>(r.a)->top + pic[3];
-        call_this(0x0042b050, pic, *P<Rect>(r.a), surface, Rect(0, 0, pic[2], pic[3]), 0u);
+        Image_Draw(pic, *P<Rect>(r.a), surface, Rect(0, 0, pic[2], pic[3]), 0u);
     }
     call_iface(surface, 0x44, dc.a);
-    call_import(0x00477270, *P<u32>(dc.a), PARAM_ADDR(box, 12), call_import(0x00477074, 4u));
+    FrameRect(*P<u32>(dc.a), PARAM_ADDR(box, 12), (u32)GetStockObject(4u));
     call_iface(surface, 0x68, *P<u32>(dc.a));
-    call_import(0x00477048, brush);
+    DeleteObject(brush);
 }
 DECOMP_THISCALL(0x004437c0, Panel4436_DrawCard);
 
@@ -250,7 +250,7 @@ struct ImageObj {
 // (004442b0), puts a copy of the rectangle as wide and as tall as the image (its right edge
 // kept), moved 10 left and 10 down, and draws the image there (0042b050) from its own full
 // size. The image is then deleted (virtual slot 0).
-static void Obj_DrawCornerImage1e(P<u8> self, u32 target, Rect area, u8 flag, u8 variant, u32 unused) {
+void Obj_DrawCornerImage1e(P<u8> self, u32 target, Rect area, u8 flag, u8 variant, u32 unused) {
     if (++*P<u32>(self + 0x404) > 0xefffffff) {
         *P<u32>(self + 0x404) = 1;
         P<u32> p = self + 0x408;
@@ -260,13 +260,13 @@ static void Obj_DrawCornerImage1e(P<u8> self, u32 target, Rect area, u8 flag, u8
         }
     }
     Rect box;  // declared outside the if: inside it the box.left store moves after the OffsetRect pushes
-    P<ImageObj> img = call_this(0x004442b0, self, 0x1eu, variant, flag, 0u);
+    P<ImageObj> img = PicCache_Get(self, 0x1eu, variant, flag, 0u);
     if (img.a != 0) {
-        call_import(0x00477354, PARAM_ADDR(box, 0), PARAM_ADDR(area, 4));
+        CopyRect(PARAM_ADDR(box, 0), PARAM_ADDR(area, 4));
         box.left = box.right - img->width;
         box.bottom = box.top + img->height;
-        call_import(0x00477374, PARAM_ADDR(box, 0), 0xfffffff6u, 10u);
-        call_this(0x0042b050, img, box, target, Rect(0, 0, img->width, img->height), 0u);
+        OffsetRect(PARAM_ADDR(box, 0), 0xfffffff6u, 10u);
+        Image_Draw(img, box, target, Rect(0, 0, img->width, img->height), 0u);
         call_virtual(img, 0, 1u);
     }
 }
@@ -275,7 +275,7 @@ DECOMP_THISCALL(0x00443f00, Obj_DrawCornerImage1e);
 // 00443ff0: bumps the counter at +404h (when it passes EFFFFFFFh it restarts at 1 and the 256
 // values at +408h are set to 1), fetches image 1Fh (004442b0), draws it with its top right
 // corner at (area.right - 1, area.top + 1) through 0042b050 and deletes it.
-static void Obj_DrawCornerImage(P<u8> self, u32 target, Rect area, u8 variant, u32 /*unused*/) {
+void Obj_DrawCornerImage(P<u8> self, u32 target, Rect area, u8 variant, u32 /*unused*/) {
     if (++*P<u32>(self + 0x404) > 0xefffffff) {
         *P<u32>(self + 0x404) = 1;
         P<u32> p = self + 0x408;
@@ -284,13 +284,13 @@ static void Obj_DrawCornerImage(P<u8> self, u32 target, Rect area, u8 variant, u
             p = p + 1;
         }
     }
-    P<u32> img = call_this(0x004442b0, self, 0x1fu, 1u, variant, 0u);
+    P<u32> img = PicCache_Get(self, 0x1fu, 1u, variant, 0u);
     if (img.a != 0) {
         area.right -= 1;
         area.left = area.right - img[2];
         area.top += 1;
         area.bottom = area.top + img[3];
-        call_this(0x0042b050, img, area, target, Rect(0, 0, img[2], img[3]), 0u);
+        Image_Draw(img, area, target, Rect(0, 0, img[2], img[3]), 0u);
         call_virtual(img, 0, 1u);
     }
 }
@@ -306,8 +306,8 @@ struct IconImage {  // a picture from 004442b0
 // 004440a0: draws one icon from a 5-byte record (kind in bits 3 up, variant in bits 0-2, key
 // byte 1, half-unit offsets at 2 and 4) centered on the offsets, clipped to the rectangle
 // (left, top, right, bottom), into the surface (0042b050), then deletes it.
-static void Icon_DrawClipped(P<u8> self, u32 surf, Rect clip, P<u8> rec, u32 unused) {
-    P<IconImage> icon = call_this(0x004442b0, self, (u8)(rec[0] >> 3), (u8)((rec[0] & 7) + 1), (u8)rec[1], (u8)0);
+void Icon_DrawClipped(P<u8> self, u32 surf, Rect clip, P<u8> rec, u32 unused) {
+    P<IconImage> icon = PicCache_Get(self, (u8)(rec[0] >> 3), (u8)((rec[0] & 7) + 1), (u8)rec[1], (u8)0);
     if (icon != 0) {
         Rect src;
         Rect dst;
@@ -335,7 +335,7 @@ static void Icon_DrawClipped(P<u8> self, u32 surf, Rect clip, P<u8> rec, u32 unu
             src.bottom += clip.bottom - dst.bottom;
             dst.bottom = clip.bottom;
         }
-        call_this(0x0042b050, icon, dst, surf, src, 0u);
+        Image_Draw(icon, dst, surf, src, 0u);
         call_virtual(icon, 0, 1u);
     }
 }
@@ -345,7 +345,7 @@ DECOMP_THISCALL(0x004440a0, Icon_DrawClipped);
 // channel, each amount lowers two channels and raises the third (b: -b, +b/4, +b/2;
 // c: -c, -c/2, +c/3; a: -a, -a, +a/3), each channel is clamped to 0..255 and packed as
 // 0x0000GGRR-style bytes (r in bits 0-7, then the two others at 8 and 16).
-static u32 Color_Mix(u8 a, u8 b, u8 c) {
+u32 Color_Mix(u32 self, u8 a, u8 b, u8 c) {
     s32 chan2 = 0xff;
     s32 chan1 = 0xff;
     s32 chan0 = 0xff;
@@ -372,7 +372,7 @@ static u32 Color_Mix(u8 a, u8 b, u8 c) {
     if (chan2 > 0xff) chan2 = 0xff;
     return (((u32)(((u8)chan2 << 8) | (u8)chan1)) << 8) | (chan0 & 0xff);
 }
-DECOMP_STDCALL(0x004441c0, Color_Mix);
+DECOMP_THISCALL(0x004441c0, Color_Mix);
 
 // The three bytes that name a picture: set, kind, number.
 struct PicKey {
@@ -392,7 +392,7 @@ struct PicCache {
 // when it holds it (marking it used), else loads it from "<data>Clipart\<name>" (0042a110,
 // 0042ab10; 0 when it has no size) and keeps a copy in a free slot or, unless `keep` is set, in
 // place of the least recently used one.
-static u32 PicCache_Get(P<PicCache> self, u8 set, u8 kind, u8 number, u8 keep) {
+u32 PicCache_Get(P<PicCache> self, u8 set, u8 kind, u8 number, u8 keep) {
     StackBuf path(0x504);
     *P<u8>(path.a) = G<u8>(0x004851d0);
     mem_set(path.a + 1, 0, 0x503);
@@ -403,34 +403,34 @@ static u32 PicCache_Get(P<PicCache> self, u8 set, u8 kind, u8 number, u8 keep) {
     for (i = 0; i < 0x100; i++) {
         if (self->pics[i] != 0 && self->keys[i].set == set && self->keys[i].kind == kind && self->keys[i].number == number) {
             self->used[i] = self->clock;
-            return new_object(0x20, 0x0042a1c0, self->pics[i]);
+            return new_object(0x20, Bitmap42a_Copy, self->pics[i]);
         }
     }
     switch (set) {
     case 0x1f:
-        call_import(0x00477370, name.a, 0x0047ecd0u, (u32)number);
+        wsprintfA(name.a, 0x0047ecd0u, (u32)number);
         break;
     case 0x1e:
-        call_import(0x00477370, name.a, 0x0047ecc0u, kind - 1, (u32)number);
+        wsprintfA(name.a, 0x0047ecc0u, kind - 1, (u32)number);
         break;
     case 0x10: case 0x11: case 0x12: case 0x13: case 0x14:
     case 0x15: case 0x16: case 0x17: case 0x18: case 0x19:
-        call_import(0x00477370, name.a, 0x0047ecb0u, (u32)(u8)(set + 0x58), kind - 1, (u32)number);
+        wsprintfA(name.a, 0x0047ecb0u, (u32)(u8)(set + 0x58), kind - 1, (u32)number);
         break;
     case 0x1a: case 0x1b: case 0x1c: case 0x1d:
-        call_import(0x00477370, name.a, 0x0047ecb0u, (u32)(u8)(set + 0x5a), kind - 1, (u32)number);
+        wsprintfA(name.a, 0x0047ecb0u, (u32)(u8)(set + 0x5a), kind - 1, (u32)number);
         break;
     case 0: case 1: case 2: case 3: case 4: case 5: case 6: case 7:
     case 8: case 9: case 10: case 11: case 12: case 13: case 14: case 15:
-        call_import(0x00477370, name.a, 0x0047ec9cu, (u32)set, kind - 1, (u32)number);
+        wsprintfA(name.a, 0x0047ec9cu, (u32)set, kind - 1, (u32)number);
         break;
     default:
-        call_import(0x00477370, name.a, 0x0047ec8cu, kind - 1, (u32)number);
+        wsprintfA(name.a, 0x0047ec8cu, kind - 1, (u32)number);
         break;
     }
-    call_import(0x00477370, path.a, 0x0047ec7cu, 0x004a99c8u, name.a);
-    u32 pic = new_object(0x20, 0x0042a110);
-    call_this(0x0042ab10, pic, path.a, 0u, 0u, 0u);
+    wsprintfA(path.a, 0x0047ec7cu, 0x004a99c8u, name.a);
+    u32 pic = new_object(0x20, Ctor_477d28);
+    Picture_Load(pic, path.a, 0u, 0u, 0u);
     if (*P<u32>(pic + 0x18) == 0 && *P<u32>(pic + 0x1c) == 0) {
         if (pic != 0) call_virtual(pic, 0, 1u);
         return 0;
@@ -441,7 +441,7 @@ static u32 PicCache_Get(P<PicCache> self, u8 set, u8 kind, u8 number, u8 keep) {
             self->keys[i].kind = kind;
             self->keys[i].number = number;
             self->used[i] = self->clock;
-            self->pics[i] = new_object(0x20, 0x0042a1c0, pic);
+            self->pics[i] = new_object(0x20, Bitmap42a_Copy, pic);
             return pic;
         }
     }
@@ -460,16 +460,16 @@ static u32 PicCache_Get(P<PicCache> self, u8 set, u8 kind, u8 number, u8 keep) {
     self->keys[slot].kind = kind;
     self->keys[slot].number = number;
     self->used[slot] = self->clock;
-    self->pics[slot] = new_object(0x20, 0x0042a1c0, pic);
+    self->pics[slot] = new_object(0x20, Bitmap42a_Copy, pic);
     return pic;
 }
 DECOMP_THISCALL(0x004442b0, PicCache_Get);
 
 // DECOMP_VARARGS 0x00477370: wsprintfA, declared once as varargs (the original keeps it in a register)
-static const u32 wsprintfA = 0x00477370;
-static const u32 CreateFileA = 0x004770b4;
-static const u32 ReadFile = 0x004770bc;
-static const u32 CloseHandle = 0x004770a0;
+// DECOMP_NAME wsprintfA = 0x00477370;
+// DECOMP_NAME CreateFileA = 0x004770b4;
+// DECOMP_NAME ReadFile = 0x004770bc;
+// DECOMP_NAME CloseHandle = 0x004770a0;
 
 // The PostBag folder name of a card kind (0..7; kind 6 by the language at 4A97A0h), 0 for others.
 static inline u32 PostBag_Folder(u32 kind) {
@@ -508,7 +508,7 @@ struct CardRec {
 // 004446f0: lists the saved cards of a kind (and of player `number` when not 0) in the PostBag folder:
 // every file of the folder's "*.crd" pattern for the current user (4AA4A8h +18h) whose first word is 66h
 // gets a 508h-byte record (its path, the next record at +504h); returns the chain, newest first.
-static u32 PostBag_ListCards(u32 kind, u32 number) {
+u32 PostBag_ListCards(u32 self, u32 kind, u32 number) {
     StackBuf read(4);
     StackBuf handle(4);
     StackBuf list(4);
@@ -525,54 +525,54 @@ static u32 PostBag_ListCards(u32 kind, u32 number) {
     *P<u32>(list.a) = 0;
     if (number != 0) {
         user = *P<u32>(G<u32>(0x004aa4a8) + 0x18);
-        call_import(wsprintfA, pattern.a, 0x0047ed04u, 0x004a99c8u, 0x0047e0c4u, PostBag_Folder(kind), number, user);
-        call_import(wsprintfA, dir.a, 0x0047ecf8u, 0x004a99c8u, 0x0047e0c4u, PostBag_Folder(kind), number);
+        wsprintfA(pattern.a, 0x0047ed04u, 0x004a99c8u, 0x0047e0c4u, PostBag_Folder(kind), number, user);
+        wsprintfA(dir.a, 0x0047ecf8u, 0x004a99c8u, 0x0047e0c4u, PostBag_Folder(kind), number);
     } else {
         user = *P<u32>(G<u32>(0x004aa4a8) + 0x18);
-        call_import(wsprintfA, pattern.a, 0x0047ece4u, 0x004a99c8u, 0x0047e0c4u, PostBag_Folder(kind), user);
-        call_import(wsprintfA, dir.a, 0x0047ecdcu, 0x004a99c8u, 0x0047e0c4u, PostBag_Folder(kind));
+        wsprintfA(pattern.a, 0x0047ece4u, 0x004a99c8u, 0x0047e0c4u, PostBag_Folder(kind), user);
+        wsprintfA(dir.a, 0x0047ecdcu, 0x004a99c8u, 0x0047e0c4u, PostBag_Folder(kind));
     }
-    *P<u32>(handle.a) = rt_call(0x00467a20, pattern.a, found.a);
+    *P<u32>(handle.a) = (u32)crt_findfirst(pattern.a, found.a);
     if (*P<u32>(handle.a) != 0xffffffff) {
         do {
             if (*P<u8>(found.a + 0x14) != '.') {
-                P<CardRec> rec = rt_call(0x00465ce0, 0x508u);
+                P<CardRec> rec = crt_new(0x508u);
                 rec->path[0] = 0;
                 rec->next = 0;
-                call_import(wsprintfA, P<char>(rec->path), 0x0047e8a0u, dir.a, found.a + 0x14);
-                u32 h = call_import(CreateFileA, P<char>(rec->path), 0x80000000u, 1u, 0u, 3u, 0x8000000u, 0u);
-                if (h == 0xffffffff || call_import(ReadFile, h, header.a, 2u, read.a, 0u) == 0) *P<u32>(header.a) = 0;
+                wsprintfA(P<char>(rec->path), 0x0047e8a0u, dir.a, found.a + 0x14);
+                u32 h = (u32)CreateFileA(P<char>(rec->path), 0x80000000u, 1u, 0u, 3u, 0x8000000u, 0u);
+                if (h == 0xffffffff || (u32)ReadFile(h, header.a, 2u, read.a, 0u) == 0) *P<u32>(header.a) = 0;
                 if (*P<u32>(read.a) != 2) *P<u32>(header.a) = 0;
-                call_import(CloseHandle, h);
+                CloseHandle(h);
                 if (*P<s16>(header.a) == 0x66) {
                     rec->next = *P<u32>(list.a);
                     *P<u32>(list.a) = rec;
                 } else {
-                    rt_call(0x00465cd0, rec);
+                    crt_delete(rec);
                 }
             }
-        } while (rt_call(0x00467b50, *P<u32>(handle.a), found.a) == 0);
-        rt_call(0x00467c70, *P<u32>(handle.a));
+        } while (crt_findnext(*P<u32>(handle.a), found.a) == 0);
+        crt_findclose(*P<u32>(handle.a));
     }
     return *P<u32>(list.a);
 }
-DECOMP_STDCALL(0x004446f0, PostBag_ListCards);
+DECOMP_THISCALL(0x004446f0, PostBag_ListCards);
 
 // 00444c70: makes a 39Ch-byte object (constructor 00442850) and has it open `name` (00442b50);
 // the object when that works, otherwise it is deleted (virtual destructor, slot 0) and 0 returned.
-static u32 Record39c_Open(u32 name) {
-    u32 obj = new_object(0x39c, 0x00442850);
-    if (call_this<bool>(0x00442b50, obj, name)) return obj;
+u32 Record39c_Open(u32 self, u32 name) {
+    u32 obj = new_object(0x39c, Ctor_478264);
+    if (Record_Load(obj, name)) return obj;
     if (obj != 0) call_virtual(obj, 0, 1u);
     return 0;
 }
-DECOMP_STDCALL(0x00444c70, Record39c_Open);
+DECOMP_THISCALL(0x00444c70, Record39c_Open);
 
 // 00444d00: builds the post bag file name for a kind 0..7 (and the number, when given),
 // asks 00442a70 to read it, then counts and frees the entries 004446f0 lists for kind 2,
 // stores the count at +0B10h and, for kind 0, hands the reader to 00401850. Returns whether
 // the file could be read.
-static bool PostBag_Load(P<u8> self, P<u8> reader, u32 kind, u32 number) {
+bool PostBag_Load(P<u8> self, P<u8> reader, u32 kind, u32 number) {
     StackBuf name(1284);
     u32 folder;
     if (number != 0) {
@@ -600,7 +600,7 @@ static bool PostBag_Load(P<u8> self, P<u8> reader, u32 kind, u32 number) {
         case 5: folder = 0x0047eb9c; break;
         case 7: folder = 0x0047ed18;
         }
-        call_import(0x00477370, name.a, 0x0047ed20u, 0x004a99c8u, 0x0047e0c4u, folder, number);
+        wsprintfA(name.a, 0x0047ed20u, 0x004a99c8u, 0x0047e0c4u, folder, number);
     } else {
         folder = 0;
         switch (kind) {
@@ -626,19 +626,19 @@ static bool PostBag_Load(P<u8> self, P<u8> reader, u32 kind, u32 number) {
         case 5: folder = 0x0047eb9c; break;
         case 7: folder = 0x0047ed18;
         }
-        call_import(0x00477370, name.a, 0x0047e3d0u, 0x004a99c8u, 0x0047e0c4u, folder);
+        wsprintfA(name.a, 0x0047e3d0u, 0x004a99c8u, 0x0047e0c4u, folder);
     }
-    if (call_this<bool>(0x00442a70, reader, name.a)) {
+    if (Record_Save(reader, name.a)) {
         s16 count = 0;
-        P<u8> node = call_this(0x004446f0, self, 2u, 0u);
+        P<u8> node = PostBag_ListCards(self, 2u, 0u);
         while (node.a != 0) {
             P<u8> cur = node;
             node = *P<u32>(cur + 0x504);
             count++;
-            rt_call(0x00465cd0, cur);
+            crt_delete(cur);
         }
         *P<s16>(self + 0xb10) = count;
-        if (kind == 0) call_this(0x00401850, G<u32>(0x004fd3b4), reader);
+        if (kind == 0) NameRecList_Add(G<u32>(0x004fd3b4), reader);
         return true;
     }
     return false;
@@ -646,15 +646,15 @@ static bool PostBag_Load(P<u8> self, P<u8> reader, u32 kind, u32 number) {
 DECOMP_THISCALL(0x00444d00, PostBag_Load);
 
 // 00444fb0: deletes a file, and when that worked recounts (and frees) the kind 2 list.
-static void Obj_DeleteFileRecount(P<u8> self, u32 name) {
-    if (call_import(0x004770b8, name)) {
+void Obj_DeleteFileRecount(P<u8> self, u32 name) {
+    if ((u32)DeleteFileA(name)) {
         s16 n = 0;
-        P<u8> p = call_this(0x004446f0, self, 2u, 0u);
+        P<u8> p = PostBag_ListCards(self, 2u, 0u);
         while (p.a != 0) {
             P<u8> cur = p;
             p = *P<u32>(cur + 0x504);
             n++;
-            rt_call(0x00465cd0, cur);
+            crt_delete(cur);
         }
         *P<s16>(self + 0xb10) = n;
     }
@@ -664,7 +664,7 @@ DECOMP_THISCALL(0x00444fb0, Obj_DeleteFileRecount);
 // 00445000: deletes the post bag file "<dir>PostBag<folder>%07d.crd" of the record for the
 // kind 0..7 (the folder names as in 00444D00; kind 6 by the language 004A97A0); when it was
 // deleted, counts and frees the entries 004446F0 lists for kind 2 and stores the count at +0B10h.
-static void PostBag_Delete(P<u8> self, P<u8> record, u32 kind) {
+void PostBag_Delete(P<u8> self, P<u8> record, u32 kind) {
     StackBuf name(1284);
     u32 folder = 0;
     switch (kind) {
@@ -690,15 +690,15 @@ static void PostBag_Delete(P<u8> self, P<u8> record, u32 kind) {
     case 5: folder = 0x0047eb9c; break;
     case 7: folder = 0x0047ed18;
     }
-    call_import(0x00477370, name.a, 0x0047ed2cu, 0x004a99c8u, 0x0047e0c4u, folder, *P<u32>(record + 0xc));
-    if (call_import(0x004770b8, name.a)) {
+    wsprintfA(name.a, 0x0047ed2cu, 0x004a99c8u, 0x0047e0c4u, folder, *P<u32>(record + 0xc));
+    if ((u32)DeleteFileA(name.a)) {
         s16 n = 0;
-        u32 e = call_this(0x004446f0, self, 2u, 0u);
+        u32 e = PostBag_ListCards(self, 2u, 0u);
         while (e != 0) {
             u32 old = e;
             e = *P<u32>(e + 0x504);
             n++;
-            rt_call(0x00465cd0, old);
+            crt_delete(old);
         }
         *P<s16>(self + 0xb10) = n;
     }
@@ -707,14 +707,14 @@ DECOMP_THISCALL(0x00445000, PostBag_Delete);
 
 // 00445170: frees every entry of the list 004446f0 builds for kind 2 (each entry
 // links to the next at +504h) and returns how many there were.
-static s16 FreeKind2List(P<u8> self) {
+s16 FreeKind2List(P<u8> self) {
     s16 n = 0;
-    P<u8> p = call_this(0x004446f0, self, 2u, 0u);
+    P<u8> p = PostBag_ListCards(self, 2u, 0u);
     while (p.a != 0) {
         P<u8> cur = p;
         p = *P<u32>(cur + 0x504);
         n++;
-        rt_call(0x00465cd0, cur);
+        crt_delete(cur);
     }
     return n;
 }
@@ -749,20 +749,20 @@ static inline u32 PostBag_FolderName(u32 kind) {
     }
     return folder;
 }
-static void PostBag_DeleteCard(u32 kind, u16 number) {
+void PostBag_DeleteCard(u32 self, u32 kind, u16 number) {
     StackBuf name(0x504);
     *P<u8>(name.a) = G<u8>(0x004851d0);
     mem_set(name.a + 1, 0, 0x503);
-    call_import(0x00477370, name.a, 0x0047ed4cu, 0x004a99c8u, 0x0047e0c4u, PostBag_FolderName(kind), number & 0xffff);
-    call_import(0x004770b8, name.a);
-    call_import(0x00477370, name.a, 0x0047ed3cu, 0x004a99c8u, 0x0047e0c4u, PostBag_FolderName(kind), number & 0xffff);
-    call_import(0x004770b8, name.a);
+    wsprintfA(name.a, 0x0047ed4cu, 0x004a99c8u, 0x0047e0c4u, PostBag_FolderName(kind), number & 0xffff);
+    DeleteFileA(name.a);
+    wsprintfA(name.a, 0x0047ed3cu, 0x004a99c8u, 0x0047e0c4u, PostBag_FolderName(kind), number & 0xffff);
+    DeleteFileA(name.a);
 }
-DECOMP_STDCALL(0x004451a0, PostBag_DeleteCard);
+DECOMP_THISCALL(0x004451a0, PostBag_DeleteCard);
 
 // 00445400: builds the file name "<dir><PostBag><folder>%08d.att" into the buffer; the folder
 // name depends on the kind 0..7 (kind 6 depends on the language at 004A97A0).
-static void PostBag_AttName(u16 number, u32 kind, u32 buffer) {
+void PostBag_AttName(u32 self, u16 number, u32 kind, u32 buffer) {
     u32 folder = 0;
     switch (kind) {
     case 0: folder = 0x0047eba4; break;
@@ -787,13 +787,13 @@ static void PostBag_AttName(u16 number, u32 kind, u32 buffer) {
     case 5: folder = 0x0047eb9c; break;
     case 7: folder = 0x0047ed18;
     }
-    call_import(0x00477370, buffer, 0x0047ed4cu, 0x004a99c8u, 0x0047e0c4u, folder, number & 0xffff);
+    wsprintfA(buffer, 0x0047ed4cu, 0x004a99c8u, 0x0047e0c4u, folder, number & 0xffff);
 }
-DECOMP_STDCALL(0x00445400, PostBag_AttName);
+DECOMP_THISCALL(0x00445400, PostBag_AttName);
 
 // 00445510: builds the file name "<dir><PostBag><folder>%08d.dat" into the buffer; the folder
 // name depends on the kind 0..7 (kind 6 depends on the language at 004A97A0).
-static void PostBag_DatName(u16 number, u32 kind, u32 buffer) {
+void PostBag_DatName(u32 self, u16 number, u32 kind, u32 buffer) {
     u32 folder = 0;
     switch (kind) {
     case 0: folder = 0x0047eba4; break;
@@ -818,14 +818,14 @@ static void PostBag_DatName(u16 number, u32 kind, u32 buffer) {
     case 5: folder = 0x0047eb9c; break;
     case 7: folder = 0x0047ed18;
     }
-    call_import(0x00477370, buffer, 0x0047ed3cu, 0x004a99c8u, 0x0047e0c4u, folder, number & 0xffff);
+    wsprintfA(buffer, 0x0047ed3cu, 0x004a99c8u, 0x0047e0c4u, folder, number & 0xffff);
 }
-DECOMP_STDCALL(0x00445510, PostBag_DatName);
+DECOMP_THISCALL(0x00445510, PostBag_DatName);
 
 // 00445620: builds "<dir><PostBag><language folder>..." into `out`: copies a short name
 // (0047EB4C, or 0047ED68 when `flag` is 0), picks the language folder by 004A97A0 and
 // formats it all with the format 0047ED5C and `number`.
-static void PostBag_MailName(u32 number, s8 flag, u32 out) {
+void PostBag_MailName(u32 self, u32 number, s8 flag, u32 out) {
     StackBuf name(8);
     if (flag != 0) str_copy(name.a, 0x0047eb4cu);
     else str_copy(name.a, 0x0047ed68u);
@@ -842,14 +842,14 @@ static void PostBag_MailName(u32 number, s8 flag, u32 out) {
     case 9: folder = 0x0047ec04; break;
     default: folder = 0x0047ebf8;
     }
-    call_import(0x00477370, out, 0x0047ed5cu, 0x004a99c8u, 0x0047e0c4u, folder, number, name.a);
+    wsprintfA(out, 0x0047ed5cu, 0x004a99c8u, 0x0047e0c4u, folder, number, name.a);
 }
-DECOMP_STDCALL(0x00445620, PostBag_MailName);
+DECOMP_THISCALL(0x00445620, PostBag_MailName);
 
 // 00445700: builds the clip-art file name of picture `id` (bank id >> 3, frame (id & 7) + 1)
 // and number `number` into `out` as "<data>Clipart\<name>", creating the Clipart folder if
 // it is missing (GetFileAttributesA, CreateDirectoryA).
-static void Clipart_FileName(u8 id, u8 number, P<u8> out) {
+void Clipart_FileName(u32 self, u8 id, u8 number, P<u8> out) {
     StackBuf name(0x40);
     *P<u8>(name.a) = G<u8>(0x004851d0);
     mem_set(name.a + 1, 0, 0x3f);
@@ -858,47 +858,47 @@ static void Clipart_FileName(u8 id, u8 number, P<u8> out) {
     u8 frame = (id & 7) + 1;
     switch (bank) {
     case 0x1f:
-        call_import(0x00477370, name.a, 0x0047ecd0u, (u32)number);
+        wsprintfA(name.a, 0x0047ecd0u, (u32)number);
         break;
     case 0x1e:
-        call_import(0x00477370, name.a, 0x0047ecc0u, frame - 1, (u32)number);
+        wsprintfA(name.a, 0x0047ecc0u, frame - 1, (u32)number);
         break;
     case 0x10: case 0x11: case 0x12: case 0x13: case 0x14:
     case 0x15: case 0x16: case 0x17: case 0x18: case 0x19:
-        call_import(0x00477370, name.a, 0x0047ecb0u, (u32)(u8)(bank + 0x58), frame - 1, (u32)number);
+        wsprintfA(name.a, 0x0047ecb0u, (u32)(u8)(bank + 0x58), frame - 1, (u32)number);
         break;
     case 0x1a: case 0x1b: case 0x1c: case 0x1d:
-        call_import(0x00477370, name.a, 0x0047ecb0u, (u32)(u8)(bank + 0x5a), frame - 1, (u32)number);
+        wsprintfA(name.a, 0x0047ecb0u, (u32)(u8)(bank + 0x5a), frame - 1, (u32)number);
         break;
     case 0: case 1: case 2: case 3: case 4: case 5: case 6: case 7:
     case 8: case 9: case 10: case 11: case 12: case 13: case 14: case 15:
-        call_import(0x00477370, name.a, 0x0047ec9cu, (u32)bank, frame - 1, (u32)number);
+        wsprintfA(name.a, 0x0047ec9cu, (u32)bank, frame - 1, (u32)number);
         break;
     default:
-        call_import(0x00477370, name.a, 0x0047ec8cu, frame - 1, (u32)number);
+        wsprintfA(name.a, 0x0047ec8cu, frame - 1, (u32)number);
         break;
     }
-    call_import(0x00477370, dir.a, 0x0047ed70u, 0x004a99c8u);
-    if (call_import(0x0047709c, dir.a) == 0xffffffff) call_import(0x004770dc, dir.a, 0u);
-    call_import(0x00477370, out, 0x0047ec7cu, 0x004a99c8u, name.a);
+    wsprintfA(dir.a, 0x0047ed70u, 0x004a99c8u);
+    if ((u32)GetFileAttributesA(dir.a) == 0xffffffff) CreateDirectoryA(dir.a, 0u);
+    wsprintfA(out, 0x0047ec7cu, 0x004a99c8u, name.a);
 }
-DECOMP_STDCALL(0x00445700, Clipart_FileName);
+DECOMP_THISCALL(0x00445700, Clipart_FileName);
 
 // 00445910: packs a 5-bit value and a 1-based 3-bit value into one byte.
 // DECOMP_SYMBOLS 3: STAND-IN, register choices of 00445910 with the picture class 00477D28 declared once with both constructors (3-7 of 0-10 match)
 // DECOMP_SYMBOLS 2: STAND-IN, register choices of 00445910 in this file
-static u8 PackHiLo(u8 hi, u8 lo) {
+u8 PackHiLo(u32 self, u8 hi, u8 lo) {
     u8 a = lo - 1;
     u8 b = hi << 3;
     a |= b;
     return a;
 }
-DECOMP_STDCALL(0x00445910, PackHiLo);
+DECOMP_THISCALL(0x00445910, PackHiLo);
 
 
 // 00445930: builds the file name "<dir><PostBag><folder>%07d.crd" into the buffer; the folder
 // name depends on the kind 0..7 (kind 6 depends on the language at 004A97A0).
-static void PostBag_CrdName(u32 number, u32 kind, u32 buffer) {
+void PostBag_CrdName(u32 self, u32 number, u32 kind, u32 buffer) {
     u32 folder = 0;
     switch (kind) {
     case 0: folder = 0x0047eba4; break;
@@ -923,13 +923,13 @@ static void PostBag_CrdName(u32 number, u32 kind, u32 buffer) {
     case 5: folder = 0x0047eb9c; break;
     case 7: folder = 0x0047ed18;
     }
-    call_import(0x00477370, buffer, 0x0047ed2cu, 0x004a99c8u, 0x0047e0c4u, folder, number);
+    wsprintfA(buffer, 0x0047ed2cu, 0x004a99c8u, 0x0047e0c4u, folder, number);
 }
-DECOMP_STDCALL(0x00445930, PostBag_CrdName);
+DECOMP_THISCALL(0x00445930, PostBag_CrdName);
 
 // 00445a40: reads 400h bytes of the saved bag file "<dir>\PostBag\<kind name>_<id:08d>.dat" into
 // the buffer: the kind (0 to 7) picks the name text, kind 6 by the language at 004A97A0.
-static void Bag_Load(u16 id, u32 kind, u32 buf) {
+void Bag_Load(u32 self, u16 id, u32 kind, u32 buf) {
     StackBuf path(0x504);
     StackBuf got(4);
     *P<u8>(path.a) = G<u8>(0x004851d0);
@@ -994,21 +994,21 @@ static void Bag_Load(u16 id, u32 kind, u32 buf) {
     case 7:
         name = 0x0047ed18;
     }
-    call_import(0x00477370, path.a, 0x0047ed3cu, 0x004a99c8u, 0x0047e0c4u, name, id & 0xffff);
-    u32 h = call_import(0x004770b4, path.a, 0x80000000u, 1u, 0u, 3u, 0x8000000u, 0u);
+    wsprintfA(path.a, 0x0047ed3cu, 0x004a99c8u, 0x0047e0c4u, name, id & 0xffff);
+    u32 h = (u32)CreateFileA(path.a, 0x80000000u, 1u, 0u, 3u, 0x8000000u, 0u);
     if (h != 0xffffffff) {
-        if (call_import(0x004770bc, h, buf, 0x400u, got.a, 0u) != 0) call_import(0x004770a0, h);
-        else call_import(0x004770a0, h);
+        if ((u32)ReadFile(h, buf, 0x400u, got.a, 0u) != 0) CloseHandle(h);
+        else CloseHandle(h);
     }
 }
-DECOMP_STDCALL(0x00445a40, Bag_Load);
-static const u32 CopyFileA = 0x004770e0;
-static const u32 WriteFile = 0x004770a4;
+DECOMP_THISCALL(0x00445a40, Bag_Load);
+// DECOMP_NAME CopyFileA = 0x004770e0;
+// DECOMP_NAME WriteFile = 0x004770a4;
 
 // 00445bd0: adds the file `path` as attachment number NextAttId ([POSTCARD] in the ini 4A9EECh, 1 after 7FFCh)
 // to post bag folder `kind` (0..7; 6 by the language at 4A97A0h): writes the path into "<dir><PostBag><folder>
 // %08d.dat" and copies the file to the matching .att. Returns the number, or 0 when the .dat can't be written.
-static u16 PostBag_AddAttachment(u32 /*self*/, u32 kind, u32 path) {
+u16 PostBag_AddAttachment(u32 /*self*/, u32 kind, u32 path) {
     StackBuf written(4);
     StackBuf name(0x504);
     StackBuf text(0x400);
@@ -1018,10 +1018,10 @@ static u16 PostBag_AddAttachment(u32 /*self*/, u32 kind, u32 path) {
     mem_set(text.a + 1, 0, 0x3ff);
     str_copy(text.a, path);
     *P<u32>(written.a) = 0;
-    u16 number = call_this(0x00452d60, G<u32>(0x004a9eec), 0x0047ed7cu, 0x0047ed88u, 1u);
+    u16 number = IniFile_GetInt(G<u32>(0x004a9eec), 0x0047ed7cu, 0x0047ed88u, 1u);
     if (number > 0x7ffc) number = 1;
     u32 id = number;
-    call_this(0x00452db0, G<u32>(0x004a9eec), 0x0047ed7cu, 0x0047ed88u, number + 1);
+    IniFile_WriteInt(G<u32>(0x004a9eec), 0x0047ed7cu, 0x0047ed88u, number + 1);
     u16 result = number;
     u32 folder = 0;
     switch (kind) {
@@ -1047,14 +1047,14 @@ static u16 PostBag_AddAttachment(u32 /*self*/, u32 kind, u32 path) {
     case 5: folder = 0x0047eb9c; break;
     case 7: folder = 0x0047ed18;
     }
-    call_import(wsprintfA, name.a, 0x0047ed3cu, 0x004a99c8u, 0x0047e0c4u, folder, id);
-    u32 file = call_import(CreateFileA, name.a, 0x40000000u, 1u, 0u, 4u, 0x8000000u, 0u);
+    wsprintfA(name.a, 0x0047ed3cu, 0x004a99c8u, 0x0047e0c4u, folder, id);
+    u32 file = (u32)CreateFileA(name.a, 0x40000000u, 1u, 0u, 4u, 0x8000000u, 0u);
     if (file != 0xffffffff) {
-        if (!call_import(WriteFile, file, text.a, 0x400u, written.a, 0u)) {
-            call_import(CloseHandle, file);
+        if (!(u32)WriteFile(file, text.a, 0x400u, written.a, 0u)) {
+            CloseHandle(file);
             return 0;
         }
-        call_import(CloseHandle, file);
+        CloseHandle(file);
         folder = 0;
         switch (kind) {
         case 0: folder = 0x0047eba4; break;
@@ -1079,8 +1079,8 @@ static u16 PostBag_AddAttachment(u32 /*self*/, u32 kind, u32 path) {
         case 5: folder = 0x0047eb9c; break;
         case 7: folder = 0x0047ed18;
         }
-        call_import(wsprintfA, name.a, 0x0047ed4cu, 0x004a99c8u, 0x0047e0c4u, folder, id);
-        call_import(CopyFileA, path, name.a, 0u);
+        wsprintfA(name.a, 0x0047ed4cu, 0x004a99c8u, 0x0047e0c4u, folder, id);
+        CopyFileA(path, name.a, 0u);
     } else {
         result = 0;
     }
@@ -1089,10 +1089,10 @@ static u16 PostBag_AddAttachment(u32 /*self*/, u32 kind, u32 path) {
 DECOMP_THISCALL(0x00445bd0, PostBag_AddAttachment);
 
 // 00445f20: next attachment id from the POSTCARD / NextAttId setting (1..7FFD, wraps to 1); stores id + 1 back.
-static u16 NextAttachmentId() {
-    u16 id = (u16)call_this(0x00452d60, G<u32>(0x004a9eec), 0x0047ed7cu, 0x0047ed88u, 1u);
+u16 NextAttachmentId(u32 self) {
+    u16 id = (u16)(IniFile_GetInt(G<u32>(0x004a9eec), 0x0047ed7cu, 0x0047ed88u, 1u));
     if (id > 0x7ffc) id = 1;
-    call_this(0x00452db0, G<u32>(0x004a9eec), 0x0047ed7cu, 0x0047ed88u, (u32)id + 1);
+    IniFile_WriteInt(G<u32>(0x004a9eec), 0x0047ed7cu, 0x0047ed88u, (u32)id + 1);
     return id;
 }
-DECOMP_CDECL(0x00445f20, NextAttachmentId);
+DECOMP_THISCALL(0x00445f20, NextAttachmentId);

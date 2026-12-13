@@ -1,28 +1,28 @@
 // obj60_00449410: object 60 of the game code, functions 00449410..0044adf0; where it starts: guess (config/files.tsv)
-#include "decomp/decomp.h"
+#include "game/functions.h"
 
 // 00449410: enters the critical section at +4; always true.
-static bool Lock_Enter(P<u32> self) {
-    call_import(0x00477114, self + 1);
+bool Lock_Enter_449410(P<u32> self) {
+    EnterCriticalSection(self + 1);
     return true;
 }
-DECOMP_THISCALL(0x00449410, Lock_Enter);
+DECOMP_THISCALL(0x00449410, Lock_Enter_449410);
 
 // 00449420: leaves the critical section at +4; always true.
-static bool Lock_Leave(P<u32> self) {
-    call_import(0x00477118, self + 1);
+bool Lock_Leave_449420(P<u32> self) {
+    LeaveCriticalSection(self + 1);
     return true;
 }
-DECOMP_THISCALL(0x00449420, Lock_Leave);
+DECOMP_THISCALL(0x00449420, Lock_Leave_449420);
 
 // 00449430: constructor of the window class with vtable 004782A8: its base (004544e0), the
 // members at +E0h (00405790 with -1, -1, 0, 0), +178h (0044e8d0) and +260h (00427370), kind 10
 // at +4 and the fields +744h and +748h cleared.
-static P<u8> Win4782a8_Construct(P<u8> self) {
-    base_ctor(0x004544e0, self);
-    member_ctor(0x00405790, self + 0xe0, 0xffffffffu, 0xffffffffu, 0u, 0u);
-    member_ctor(0x0044e8d0, self + 0x178);
-    member_ctor(0x00427370, self + 0x260);
+P<u8> Win4782a8_Construct(P<u8> self) {
+    base_ctor(Win4784c8_Construct, self);
+    member_ctor(Obj477488_Construct, self + 0xe0, 0xffffffffu, 0xffffffffu, 0u, 0u);
+    member_ctor(Panel_Init, self + 0x178);
+    member_ctor(Owner_Construct, self + 0x260);
     *P<u32>(self) = 0x004782a8;
     *P<u32>(self + 4) = 10;
     *P<u32>(self + 0x744) = 0;
@@ -33,9 +33,9 @@ DECOMP_CONSTRUCTOR(0x00449430, Win4782a8_Construct);
 
 // 004494c0: scalar-deleting destructor: runs 004494e0, then frees the object when bit 0 of the flags is set.
 // DECOMP_COMPILER_MADE M_00449430: VC5 makes this deleting destructor itself (with the class's vtable), as the original's compiler did; this text is for compilers that don't make it themselves
-static P<u32> Obj_004494c0_Destroy(P<u32> self, u8 flags) {
-    call_this(0x004494e0, self);
-    if (flags & 1) rt_call(0x00465cd0, self);
+P<u32> Obj_004494c0_Destroy(P<u32> self, u8 flags) {
+    Win4782a8_Destroy(self);
+    if (flags & 1) crt_delete(self);
     return self;
 }
 DECOMP_THISCALL(0x004494c0, Obj_004494c0_Destroy);
@@ -44,28 +44,28 @@ DECOMP_THISCALL(0x004494c0, Obj_004494c0_Destroy);
 // the window itself (slot 18h with 0, -1, 0), asks the members at +178h and +260h to clear
 // (slot 3Ch), runs 00454630, then destroys the members (00427460 at +260h, 0044e930 at +178h,
 // 00405870 at +E0h) and its base (004545a0).
-static void Win4782a8_Destroy(P<u8> self) {
+void Win4782a8_Destroy(P<u8> self) {
     *P<u32>(self) = 0x004782a8;
     call_virtual(self + 0xe0, 0x18, 0u, 0xffffffffu, 0u);
     call_virtual(self, 0x18, 0u, 0xffffffffu, 0u);
     call_virtual(self + 0x178, 0x3c);
     call_virtual(self + 0x260, 0x3c);
-    call_this(0x00454630, self);
-    member_dtor(0x00427460, self + 0x260);
-    member_dtor(0x0044e930, self + 0x178);
-    member_dtor(0x00405870, self + 0xe0);
-    base_dtor(0x004545a0, self);
+    Window_ReleaseParts(self);
+    member_dtor(Win477cc8_Destroy, self + 0x260);
+    member_dtor(Panel_Free, self + 0x178);
+    member_dtor(Holder_Destroy, self + 0xe0);
+    base_dtor(Win4784c8_Destroy, self);
 }
 DECOMP_DESTRUCTOR(0x004494e0, Win4782a8_Destroy);
 
 // 004495b0: shuts the window object down: tells its sub-objects at +E0h and itself (slot 18h)
 // with (0, -1, 0), closes the sub-objects at +178h and +260h (slot 3Ch), then 00454630.
-static void Win_Shutdown(P<u8> self) {
+void Win_Shutdown(P<u8> self) {
     call_virtual(self + 0xe0, 0x18, 0u, -1, 0u);
     call_virtual(self, 0x18, 0u, -1, 0u);
     call_virtual(self + 0x178, 0x3c);
     call_virtual(self + 0x260, 0x3c);
-    call_this(0x00454630, self);
+    Window_ReleaseParts(self);
 }
 DECOMP_THISCALL(0x004495b0, Win_Shutdown);
 
@@ -99,26 +99,26 @@ struct Dialog {
     u32 f748;  // +748h
 };
 // DECOMP_PLAIN
-static u8 Dialog_Open(P<Dialog> self) {
+u8 Dialog_Open_449600(P<Dialog> self) {
     bool ok;
     u8 first = call_virtual<u8>(self, 0x18, 0x2400u, -1, 0u);
     if (self->rec != 0) self->rec->flag = 1;
     if (first == 0) goto fail;
     if (call_virtual<u8>((u32)self + 0xe0, 0x18, 0x2402u, -1, 0u) == 0) goto fail;
     {
-        u8 ready = call_this<u8>(0x00427580, (u32)self + 0x260);
+        u8 ready = (u8)Screen_CreateChildren((u32)self + 0x260);
         if (ready == 0) return ready;
     }
     {
         s32 left = 0x14;
         u32 id = 0x2400;
         do {
-            P<DlgEntry> entry = call_this(0x00446ea0, 0x004855e8u, id);
-            if (entry != 0 && call_this<u8>(0x004255f0, entry) != 0) {
+            P<DlgEntry> entry = Text_GetByPointer(0x004855e8u, id);
+            if (entry != 0 && (u8)ItemSlot_Usable(entry) != 0) {
                 switch (entry->kind) {
-                case 0x2406: self->f744 = call_this(0x004546d0, self, entry, 0u, 0u); break;
-                case 0x240c: self->f748 = call_this(0x004546d0, self, entry, 0u, 0u); break;
-                default: call_this(0x004546d0, self, entry, 0u, 0u);
+                case 0x2406: self->f744 = List_AppendEntry(self, entry, 0u, 0u); break;
+                case 0x240c: self->f748 = List_AppendEntry(self, entry, 0u, 0u); break;
+                default: List_AppendEntry(self, entry, 0u, 0u);
                 }
             }
             id++;
@@ -127,9 +127,9 @@ static u8 Dialog_Open(P<Dialog> self) {
     }
     {
         ok = call_virtual<u8>(self, 0x18, 0x2401u, -1, 0u) != 0 ? true : false;
-        if (G<u32>(0x004a9918) == 1) call_this(0x004061b0, 0x004aa5b8u, 0u);
-        if (self->caption != 0) call_this(0x00423d20, 0x004fd220u, self->caption);
-        if (self->shown != 0) self->caption = call_this(0x00423c50, 0x004fd220u, 0x3887u, 1u, self->x + 0x32, self->y + 0x32);
+        if (G<u32>(0x004a9918) == 1) Obj_SetShown(0x004aa5b8u, 0u);
+        if (self->caption != 0) List_RemoveItem(0x004fd220u, self->caption);
+        if (self->shown != 0) self->caption = (u32)Spawner_Make(0x004fd220u, 0x3887u, 1u, self->x + 0x32, self->y + 0x32);
         if (!ok) {
         fail:
             return 0;
@@ -145,7 +145,7 @@ static u8 Dialog_Open(P<Dialog> self) {
         return ok;
     }
 }
-DECOMP_THISCALL(0x00449600, Dialog_Open);
+DECOMP_THISCALL(0x00449600, Dialog_Open_449600);
 
 // __ftol (00466d30): x87 value to integer, rounding toward zero; the low 32 bits.
 static u32 ftol(double v) { return (u32)(s64)v; }
@@ -169,11 +169,11 @@ static u32 ftol(double v) { return (u32)(s64)v; }
 // (+E0h) highlight, entries (method 50h) and panels (+178h, +260h, method 28h).
 // The result is what the original leaves in EAX. The network test is read through a `game` local
 // and tested as `0 != not_net` (keeps the original's setne al / test al,al).
-static void Toolbox_Step(P<u32> self) {
+void Toolbox_Step(P<u32> self) {
     P<u8> b(self.a);
     if (*P<u16>(self.a + 0x740) == 1) {
-        if (G<u8>(0x00485328)) call_this(0x0042d040, 0x004852a0u, 0u);
-        if (G<u8>(0x004a9f78)) call_this(0x00459180, 0x004a9ef0u, 0u);
+        if (G<u8>(0x00485328)) Tool42d_Start(0x004852a0u, 0u);
+        if (G<u8>(0x004a9f78)) InfoPanel_Show(0x004a9ef0u, 0u);
         u32 frames = *P<u32>(self[0x40 / 4] + 0x20);
         double ratio = (double)(u64)self[0x54 / 4] / (double)(s32)(u32)*P<u16>(frames + 0x1a);
         s32 x = (s32)self[2];
@@ -184,33 +184,30 @@ static void Toolbox_Step(P<u32> self) {
         }
         s32 y = (s32)self[3];
         if (y < 0) call_virtual(self, 0xc, self[2], (u32)y - ftol((double)y * ratio) - 1);
-        leave_eax(G<u32>(0x004aad10));
         if ((s32)self[3] > (s32)(G<u32>(0x004aad10) - self[0x3c / 4])) {
             u32 v = ftol((double)(s32)(G<u32>(0x004aad10) - self[5]) * ratio);
             call_virtual(self, 0xc, self[2], v + self[3] - 1);
         }
     }
     u16 state = *P<u16>(self.a + 0x740);
-    leave_eax((incoming_eax() & 0xffff0000u) | state);
     if (state == 1 || state == 2) {
-        call_this(0x00405c40, self);
+        Sprite_AnimateStep(self);
         if (self[0xa0 / 4]) call_virtual(self[0xa0 / 4], 0x28);
         call_virtual(self, 4);
         u32 frames = *P<u32>(self[0x40 / 4] + 0x20);
-        leave_eax(frames);
         if (self[0x54 / 4] == *P<u16>(frames + 0x32)) {  // closed
             call_virtual(self, 0x18, 0x2401u, 0xffffffffu, 0u);
             call_virtual(self, 0xc, self[2] + 0x31, self[3] + 0x2f);
             u32 highlight = self[0xa0 / 4];
             *P<u16>(self.a + 0x740) = 0;
-            if (highlight) call_this(0x00423d20, 0x004fd220u, highlight);
-            if (b[0x24]) self[0xa0 / 4] = call_this(0x00423c50, 0x004fd220u, 0x3887u, 0u, self[2] + 0x32, self[3] + 0x32);
+            if (highlight) List_RemoveItem(0x004fd220u, highlight);
+            if (b[0x24]) self[0xa0 / 4] = (u32)Spawner_Make(0x004fd220u, 0x3887u, 0u, self[2] + 0x32, self[3] + 0x32);
             G<u32>(0x004fd3e0) = 0;
-            rt_call(0x00408130, 3u);
+            Screen_Switch(3u);
             u32 handle = self + 0x168 / 4;
-            call_import(0x00477384u, handle, self[2] + 0x18, self[3] + 3, self[2] + 0x2c, self[3] + 0xd);  // SetRect
+            SetRect(handle, self[2] + 0x18, self[3] + 3, self[2] + 0x2c, self[3] + 0xd);  // SetRect
             P<u32> h(handle);
-            call_this(0x00455840, 0x004aad08u, *P<Rect>(h.a));
+            ScreenUpdates_MarkRect(0x004aad08u, *P<Rect>(h.a));
         } else if (self[0x54 / 4] == *P<u16>(frames + 0x1a)) {  // open
             b[0x88] = 1;
             call_virtual(self, 4);
@@ -218,12 +215,11 @@ static void Toolbox_Step(P<u32> self) {
             G<u32>(0x004fd3e0) = self;
             P<u32> r(self.a + 0xe8), keep(self.a + 0x168);
             *P<Rect>(keep.a) = *P<Rect>(r.a);
-            call_this(0x00455840, 0x004aad08u, *P<Rect>(r.a));
+            ScreenUpdates_MarkRect(0x004aad08u, *P<Rect>(r.a));
             for (u32 e = self[0xd0 / 4]; e; e = *P<u32>(e + 0x28)) call_virtual(e, 0x20);
             u32 game = G<u32>(0x004fd3ac);
             bool not_net = *P<u32>(game + 0x7c4) != 2 ? true : false;
-            leave_eax((game & ~0xffu) | (u32)not_net);
-            if (0 != not_net) call_this(0x0044f560, G<u32>(0x004fd38c), 6u, 0u);
+            if (0 != not_net) Tutorial_Start(G<u32>(0x004fd38c), 6u, 0u);
         }
     }
     if (b[0x90] == 1) {
@@ -233,7 +229,7 @@ static void Toolbox_Step(P<u32> self) {
     if (*P<u16>(self.a + 0x740) == 0) {
         if (!call_virtual<bool>(self, 0x54, G<u32>(0x00485564), G<u32>(0x00485568)) && b[0x90] != 1) {
             if (self[0x28 / 4] == 1) call_virtual(self, 0x1c, 0u);
-            else call_this(0x00405c40, self);
+            else Sprite_AnimateStep(self);
         } else if (self[0x28 / 4] != 1) {
             call_virtual(self, 0x1c, 1u);
         }
@@ -242,22 +238,18 @@ static void Toolbox_Step(P<u32> self) {
         bool hit = call_virtual<bool>(self, 0x54, G<u32>(0x00485564), G<u32>(0x00485568));
         if (!hit && !b[0x90]) {
             u32 v = self[0x108 / 4];
-            leave_eax(v);
             if (v) {
                 call_virtual(self.a + 0xe0, 0x1c, 0u);
-                call_this(0x00455840, 0x004aad08u, *P<Rect>(self.a + 0x168));
+                ScreenUpdates_MarkRect(0x004aad08u, *P<Rect>(self.a + 0x168));
             }
         } else {
-            if (!hit) leave_eax((incoming_eax() & ~0xffu) | b[0x90]);
             if (self[0x108 / 4] != 1) {
                 call_virtual(self.a + 0xe0, 0x1c, 1u);
-                call_this(0x00455840, 0x004aad08u, *P<Rect>(self.a + 0x168));
+                ScreenUpdates_MarkRect(0x004aad08u, *P<Rect>(self.a + 0x168));
             }
         }
         for (u32 e = self[0xd0 / 4]; e; e = *P<u32>(e + 0x28)) call_virtual(self, 0x50, e);
-        leave_eax((incoming_eax() & ~0xffu) | b[0x200]);
         if (b[0x200]) call_virtual(self + 0x178 / 4, 0x28);
-        leave_eax((incoming_eax() & ~0xffu) | b[0x2e8]);
         if (b[0x2e8]) call_virtual(self + 0x260 / 4, 0x28);
     }
 }
@@ -267,8 +259,8 @@ DECOMP_THISCALL(0x004497a0, Toolbox_Step);
 // at +E0h (when the 16-bit +740h is 3), and the panels at +178h and +260h
 // (when +200h / +2E8h are 1), each through its method 2Ch. No caller reads
 // the result.
-static void Toolbox_Draw(P<u8> self, Rect r, u32 extra) {
-    call_this(0x00405e60, self, r, extra, 0u);
+void Toolbox_Draw(P<u8> self, Rect r, u32 extra) {
+    Sprite_RedrawIn(self, r, extra, 0u);
     if (*P<u16>(self + 0x740) == 3) call_virtual(self + 0xe0, 0x2c, r, extra, 0u);
     if (self[0x200] == 1) call_virtual(self + 0x178, 0x2c, r, extra, 0u);
     if (self[0x2e8] == 1) call_virtual(self + 0x260, 0x2c, r, extra, 0u);
@@ -284,7 +276,7 @@ struct ObjRect {
 };
 
 // 00449ce0: the same test, through another class's method.
-static bool Obj_ContainsPoint2(P<ObjRect> self, s32 x, s32 y) { return call_this<bool>(0x00436a10, self, x, y); }
+bool Obj_ContainsPoint2(P<ObjRect> self, s32 x, s32 y) { return Obj_ContainsPoint(self, x, y); }
 DECOMP_THISCALL(0x00449ce0, Obj_ContainsPoint2);
 
 struct PointHandler {
@@ -299,7 +291,7 @@ struct PointHandler {
 };
 // 00449d00: does any of three handlers take (x, y)? Own method 8, own method 54h, then the
 // sub-objects at +178h (when +200h is set) and +260h (when +2E8h is set), each method 8.
-static bool Obj_HandlesPoint(P<PointHandler> self, s32 x, s32 y) {
+bool Obj_HandlesPoint(P<PointHandler> self, s32 x, s32 y) {
     // STAND-IN: a one-pass loop on a variable (`while (0)` gives the same code only first in a file): the true
     // value of the || gets its block at the end, jumping back to the test, as in the original
     s32 once = 0;
@@ -312,7 +304,7 @@ static bool Obj_HandlesPoint(P<PointHandler> self, s32 x, s32 y) {
 DECOMP_THISCALL(0x00449d00, Obj_HandlesPoint);
 
 // 00449d80: is (x, y) inside the rectangle at offset 168h?
-static bool Obj_ContainsPointAt168(P<u8> self, s32 x, s32 y) {
+bool Obj_ContainsPointAt168(P<u8> self, s32 x, s32 y) {
     P<s32> r = self + 0x168;
     if (x >= r[0] && x < r[2] && y >= r[1] && y < r[3]) return true;
     return false;
@@ -374,7 +366,7 @@ struct CursorObj {
 // parts at +E0h, +178h and +260h, recomputes the hit rectangle at +168h, and, when
 // the mouse follows (+90h) and the position changed, moves the real cursor too.
 // DECOMP_SYMBOLS 128: STAND-IN, names in front of 00449dc0 in this object (50..255 match)
-static void Cursor_MoveTo(P<CursorObj> self, s32 x, s32 y) {
+void Cursor_MoveTo_449dc0(P<CursorObj> self, s32 x, s32 y) {
     s32 nx = x, ny = y;
     if (self->mode != 1) {
         if (self->docked == 1) {
@@ -391,7 +383,7 @@ static void Cursor_MoveTo(P<CursorObj> self, s32 x, s32 y) {
         if (y < 0) ny = 0;
         else if (y > G<s32>(0x004aad10) - self->height) ny = G<s32>(0x004aad10) - self->height;
     }
-    call_this(0x00454820, self, nx, ny);
+    Obj_SetEdgeRects(self, nx, ny);
     P<CursorAnchor> a = self->anchor;
     call_virtual(self.a + 0xe0, 0xc, a->dx + nx, a->dy + ny);
     if (self->docked != 0) {
@@ -402,7 +394,7 @@ static void Cursor_MoveTo(P<CursorObj> self, s32 x, s32 y) {
         if (self->side2 != 0) call_virtual(self.a + 0x260, 0xc, nx - self->side2_w, ny + 0xe);
     }
     if (self->mode == 0) {
-        call_import(0x00477384, P<Rect>(&self->hit), self->left + 0x18, self->top + 3, self->left + 0x2c, self->top + 0xd);
+        SetRect(P<Rect>(&self->hit), self->left + 0x18, self->top + 3, self->left + 0x2c, self->top + 0xd);
     } else {
         self->hit = self->frame;
     }
@@ -411,8 +403,8 @@ static void Cursor_MoveTo(P<CursorObj> self, s32 x, s32 y) {
         s32 vx = G<s32>(0x004aad24);
         P<Point>(pt.a)->x = nx - vx + self->off_x;
         P<Point>(pt.a)->y = ny - G<s32>(0x004aad28) + self->off_y;
-        call_import(0x00477378, *P<u32>(G<u32>(0x004aa4a0) + 8), pt.a);
-        call_import(0x00477250, P<Point>(pt.a)->x, P<Point>(pt.a)->y);
+        ClientToScreen(*P<u32>(G<u32>(0x004aa4a0) + 8), pt.a);
+        SetCursorPos(P<Point>(pt.a)->x, P<Point>(pt.a)->y);
         ny = (u32)(u16)((s16)(ny - G<s32>(0x004aad28)) + (s16)self->off_y) << 16;
         if (ny == 0) { }  // STAND-IN: a second use keeps the y half its own statement (no code)
         nx -= G<s32>(0x004aad24);
@@ -420,11 +412,11 @@ static void Cursor_MoveTo(P<CursorObj> self, s32 x, s32 y) {
         if (nx == 0) { }  // STAND-IN: the same for the x half (both halves lifetimes: `or ebx,edi`)
         G<u32>(0x00485558) = ny | nx;
         u32 mouse = 0x004854c8u;
-        call_this(0x00410a20, mouse);
+        Obj_FinishIfReady(mouse);
     }
     if (self->attached != 0) call_virtual(self->attached, 0xc, self->left + 0x32, self->top + 0x32);
 }
-DECOMP_THISCALL(0x00449dc0, Cursor_MoveTo);
+DECOMP_THISCALL(0x00449dc0, Cursor_MoveTo_449dc0);
 
 // The control of 0044a0c0: x/y at +8/+0Ch, a drag flag at +90h with the grab offset at +94h/+98h, a
 // dirty flag at +0ADh, sub-objects at +178h and +260h (shown when +200h / +2E8h), mode word at +740h.
@@ -458,7 +450,7 @@ struct Control {
 // press in mode 0 or 3 a drag starts (the grab offset of the mouse 00485574/00485578 from the
 // position), and in any other mode (not 0) the shown sub-objects (+178h, +260h) are offered the press
 // (slots 8 then 10h), then 004549E0. In mode 0, with 004855AC clear, slot 8 may take it (0044A9D0).
-static bool Control_OnPress(P<Control> self, s32 x, s32 y) {
+bool Control_OnPress(P<Control> self, s32 x, s32 y) {
     s16 mode = self->mode;
     if (mode != 1 && mode != 2 && (mode != 3 || *P<u8>(G<u32>(0x00485258) + 0x1bc) == 0)) {
         if (self->dragging != 0) {
@@ -473,7 +465,7 @@ static bool Control_OnPress(P<Control> self, s32 x, s32 y) {
         }
         if (self->mode == 0) {
             if (G<u8>(0x004855ac) == 0 && call_virtual<bool>(self, 8, x, y)) {
-                call_this(0x0044a9d0, self, 1u);
+                Window44a_SetOpen(self, 1u);
                 return true;
             }
             return false;
@@ -494,7 +486,7 @@ static bool Control_OnPress(P<Control> self, s32 x, s32 y) {
                 return taken;
             }
         }
-        return call_this<bool>(0x004549e0, self, x, y);
+        return Container_OfferToChildren(self, x, y);
     }
     return false;
 }
@@ -505,13 +497,13 @@ DECOMP_THISCALL(0x0044a0c0, Control_OnPress);
     { \
         u32 list = *P<u32>(self + 0xd0); \
         if (self[0x200]) call_virtual(self + 0x178, 0x54, list, 0u); \
-        if (self[0x2e8]) call_this(0x004277d0, self + 0x260, list, 0u); \
+        if (self[0x2e8]) FileDialog_SetPage(self + 0x260, list, 0u); \
         self[0xad] = 0; \
-        rt_call(0x004089d0, 0u); \
+        SetGameMode(0u); \
         for (; list != 0; list = *P<u32>(list + 0x28)) { \
             switch (*P<u32>(*P<u32>(list + 0x44) + 4)) { \
             case 0x2403: case 0x2404: case 0x2405: case 0x2406: case 0x2409: case 0x240a: \
-                call_this(0x0040d170, list, 1u); \
+                Button_SetState(list, 1u); \
                 break; \
             } \
         } \
@@ -525,26 +517,26 @@ DECOMP_THISCALL(0x0044a0c0, Control_OnPress);
 // or 5, 240Bh toggles 004FD3DC, 240Ch 00407d00 and the toolbox's method 50h,
 // 240Eh toggles the object at 004FD3BC (its +0B4h, 00413530). Returns whether
 // the button took the click.
-#ifndef __clang__  // context only (VC5): STAND-IN, 340 empty blocks set 0044a250's operand-order keys (276..402 work)
+// context only (VC5): STAND-IN, 340 empty blocks set 0044a250's operand-order keys (276..402 work)
 static void Context_0044a250() { { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } }
-#endif
-static bool Toolbox_Click(P<u8> self, u32 button, u32 x, u32 y) {
+// end of context only
+bool Toolbox_Click(P<u8> self, u32 button, u32 x, u32 y) {
     if (button != 0 && *P<u8>(button + 0x56) != 0 && call_virtual<bool>(button, 0x08, x, y)) {
     switch (*P<u32>(*P<u32>(button + 0x44) + 4)) {
     case 0x2406:
         if (*P<s16>(button + 0x48) == 1) {
-            call_this(0x0044f560, G<u32>(0x004fd38c), 7u, 0x2406u);
-            call_this(0x0040d170, button, 2u);
-            rt_call(0x004089d0, 1u);
+            Tutorial_Start(G<u32>(0x004fd38c), 7u, 0x2406u);
+            Button_SetState(button, 2u);
+            SetGameMode(1u);
             return true;
         }
-        call_this(0x0040d170, button, 1u);
-        rt_call(0x004089d0, 0u);
+        Button_SetState(button, 1u);
+        SetGameMode(0u);
         return true;
     case 0x2405:
         if (*P<s16>(button + 0x48) == 1) {
             TOOLBOX_RELEASE_BUTTONS(self)
-            call_this(0x0040d170, button, 2u);
+            Button_SetState(button, 2u);
             call_virtual(self + 0x178, 0x54, button, 4u);
             s32 room = G<s32>(0x004aad0c) - *P<s32>(self + 0x1b0) - (s32)*P<u16>(*P<u32>(self + 0x40) + 0x14);
             s32 left = *P<s32>(self + 8);
@@ -552,23 +544,23 @@ static bool Toolbox_Click(P<u8> self, u32 button, u32 x, u32 y) {
                 self[0xad] = 0;
                 call_virtual(self, 0x0c, left, *P<u32>(self + 0x0c));
                 call_virtual(self + 0x178, 0x04);
-                call_this(0x0044f560, G<u32>(0x004fd38c), 8u, 0u);
+                Tutorial_Start(G<u32>(0x004fd38c), 8u, 0u);
                 return true;
             }
             self[0xad] = 1;
             call_virtual(self, 0x0c, left, *P<u32>(self + 0x0c));
             call_virtual(self + 0x178, 0x04);
-            call_this(0x0044f560, G<u32>(0x004fd38c), 8u, 0u);
+            Tutorial_Start(G<u32>(0x004fd38c), 8u, 0u);
             return true;
         }
-        call_this(0x0040d170, button, 1u);
+        Button_SetState(button, 1u);
         self[0xad] = 0;
         call_virtual(self.n() + 0x178, 0x54, button, 0u);
         return true;
     case 0x2404:
         if (*P<s16>(button + 0x48) == 1) {
             TOOLBOX_RELEASE_BUTTONS(self)
-            call_this(0x0040d170, button, 2u);
+            Button_SetState(button, 2u);
             call_virtual(self + 0x178, 0x54, button, 2u);
             s32 room = G<s32>(0x004aad0c) - *P<s32>(self + 0x1b0) - (s32)*P<u16>(*P<u32>(self + 0x40) + 0x14);
             s32 left = *P<s32>(self + 8);
@@ -576,23 +568,23 @@ static bool Toolbox_Click(P<u8> self, u32 button, u32 x, u32 y) {
                 self[0xad] = 0;
                 call_virtual(self, 0x0c, left, *P<u32>(self + 0x0c));
                 call_virtual(self + 0x178, 0x04);
-                call_this(0x0044f560, G<u32>(0x004fd38c), 8u, 0u);
+                Tutorial_Start(G<u32>(0x004fd38c), 8u, 0u);
                 return true;
             }
             self[0xad] = 1;
             call_virtual(self, 0x0c, left, *P<u32>(self + 0x0c));
             call_virtual(self + 0x178, 0x04);
-            call_this(0x0044f560, G<u32>(0x004fd38c), 8u, 0u);
+            Tutorial_Start(G<u32>(0x004fd38c), 8u, 0u);
             return true;
         }
-        call_this(0x0040d170, button, 1u);
+        Button_SetState(button, 1u);
         self[0xad] = 0;
         call_virtual(self.n() + 0x178, 0x54, button, 0u);
         return true;
     case 0x2403:
         if (*P<s16>(button + 0x48) == 1) {
             TOOLBOX_RELEASE_BUTTONS(self)
-            call_this(0x0040d170, button, 2u);
+            Button_SetState(button, 2u);
             call_virtual(self + 0x178, 0x54, button, 3u);
             s32 room = G<s32>(0x004aad0c) - *P<s32>(self + 0x1b0) - (s32)*P<u16>(*P<u32>(self + 0x40) + 0x14);
             s32 left = *P<s32>(self + 8);
@@ -600,81 +592,81 @@ static bool Toolbox_Click(P<u8> self, u32 button, u32 x, u32 y) {
                 self[0xad] = 0;
                 call_virtual(self, 0x0c, left, *P<u32>(self + 0x0c));
                 call_virtual(self + 0x178, 0x04);
-                call_this(0x0044f560, G<u32>(0x004fd38c), 8u, 0u);
+                Tutorial_Start(G<u32>(0x004fd38c), 8u, 0u);
                 return true;
             }
             self[0xad] = 1;
             call_virtual(self, 0x0c, left, *P<u32>(self + 0x0c));
             call_virtual(self + 0x178, 0x04);
-            call_this(0x0044f560, G<u32>(0x004fd38c), 8u, 0u);
+            Tutorial_Start(G<u32>(0x004fd38c), 8u, 0u);
             return true;
         }
-        call_this(0x0040d170, button, 1u);
+        Button_SetState(button, 1u);
         self[0xad] = 0;
         call_virtual(self.n() + 0x178, 0x54, button, 0u);
         return true;
     case 0x2409:
         if (*P<s16>(button + 0x48) == 1) {
             TOOLBOX_RELEASE_BUTTONS(self)
-            call_this(0x0040d170, button, 2u);
+            Button_SetState(button, 2u);
             s32 room = G<s32>(0x004aad0c) - (s32)*P<u16>(*P<u32>(self + 0x40) + 0x14) - *P<s32>(self + 0x298);
             *P<bool>(self + 0xad) = *P<s32>(self + 8) <= room ? true : false;
-            call_this(0x004277d0, self + 0x260, button, 1u);
+            FileDialog_SetPage(self + 0x260, button, 1u);
             call_virtual(self, 0x0c, *P<u32>(self + 8), *P<u32>(self + 0x0c));
             call_virtual(self + 0x260, 0x04);
-            call_this(0x0044f560, G<u32>(0x004fd38c), 7u, 0x2409u);
+            Tutorial_Start(G<u32>(0x004fd38c), 7u, 0x2409u);
             return true;
         }
-        call_this(0x0040d170, button, 1u);
+        Button_SetState(button, 1u);
         self[0xad] = 0;
-        call_this(0x004277d0, self + 0x260, button, 0u);
+        FileDialog_SetPage(self + 0x260, button, 0u);
         return true;
     case 0x240a:
         if (*P<s16>(button + 0x48) == 1) {
             TOOLBOX_RELEASE_BUTTONS(self)
-            call_this(0x0040d170, button, 2u);
+            Button_SetState(button, 2u);
             s32 room = G<s32>(0x004aad0c) - (s32)*P<u16>(*P<u32>(self + 0x40) + 0x14) - *P<s32>(self + 0x298);
             *P<bool>(self + 0xad) = *P<s32>(self + 8) <= room ? true : false;
-            call_this(0x004277d0, self + 0x260, button, 5u);
+            FileDialog_SetPage(self + 0x260, button, 5u);
             call_virtual(self, 0x0c, *P<u32>(self + 8), *P<u32>(self + 0x0c));
             call_virtual(self + 0x260, 0x04);
-            call_this(0x0044f560, G<u32>(0x004fd38c), 7u, 0x240au);
+            Tutorial_Start(G<u32>(0x004fd38c), 7u, 0x240au);
             return true;
         }
-        call_this(0x0040d170, button, 1u);
-        call_this(0x004277d0, self + 0x260, button, 0u);
+        Button_SetState(button, 1u);
+        FileDialog_SetPage(self + 0x260, button, 0u);
         TOOLBOX_RELEASE_BUTTONS(self)
         return true;
     case 0x240b:
         if (*P<s16>(button + 0x48) == 1) {
-            call_this(0x0040d170, button, 2u);
+            Button_SetState(button, 2u);
             G<u8>(0x004fd3dc) = 1;
         } else {
-            call_this(0x0040d170, button, 1u);
+            Button_SetState(button, 1u);
             G<u8>(0x004fd3dc) = 0;
         }
-        call_this(0x0044f560, G<u32>(0x004fd38c), 7u, 0x240bu);
+        Tutorial_Start(G<u32>(0x004fd38c), 7u, 0x240bu);
         return true;
     case 0x240e: {
         u32 obj = G<u32>(0x004fd3bc);
         if (obj != 0) {
             if (*P<u8>(obj + 0xb4) != 0)
-                call_this(0x00413530, obj, 0u);
+                ElemArray_SetFlagAndApply(obj, 0u);
             else
-                call_this(0x00413530, obj, 1u);
-            call_this(0x0044f560, G<u32>(0x004fd38c), 7u, 0x240eu);
+                ElemArray_SetFlagAndApply(obj, 1u);
+            Tutorial_Start(G<u32>(0x004fd38c), 7u, 0x240eu);
             return true;
         }
         break;
     }
     case 0x240c:
-        call_this(0x0044f560, G<u32>(0x004fd38c), 7u, 0x240cu);
-        rt_call(0x00407d00);
+        Tutorial_Start(G<u32>(0x004fd38c), 7u, 0x240cu);
+        Game_ApplyFlag();
         call_virtual(self, 0x50, button);
         return true;
     default:
         if (*P<s16>(button + 0x48) == 1) {
-            call_this(0x0040d170, button, 2u);
+            Button_SetState(button, 2u);
             *P<u16>(button + 0x54) = 6;
         }
         break;
@@ -720,16 +712,16 @@ struct Window44a {
 // 0044a9d0: opens (flag set) or closes the window. Opening: message 2400h (1), state 1, moves it
 // (virtual 0Ch) to x - 31h, y - 2Fh, makes the badge (00423c50 id 3879h) when +24h is set. Closing:
 // virtual 4, releases what each item holds (0040d170 for kinds 2403h..2406h, 2409h, 240Ah), state 2.
-static void Window44a_SetOpen(P<Window44a> self, u8 open) {
+void Window44a_SetOpen(P<Window44a> self, u8 open) {
     if (open != 0) {
         if (self->open == 0) {
             call_virtual(self, 0x18, 0x2400u, 1u, 0u);
             self->state = 1;
             call_virtual(self, 0xc, self->x - 0x31, self->y - 0x2f);
-            rt_call(0x00408130, 4u);
-            if (self->badge != 0) call_this(0x00423d20, 0x004fd220u, self->badge);
-            if (self->f24 != 0) self->badge = (P<u32>)call_this(0x00423c50, 0x004fd220u, 0x3879u, 1u, self->x + 0x32, self->y + 0x32);
-            if (G<u32>(0x004fd3bc) != 0) call_this(0x004135b0, G<u32>(0x004fd3bc), 1u);
+            Screen_Switch(4u);
+            if (self->badge != 0) List_RemoveItem(0x004fd220u, self->badge);
+            if (self->f24 != 0) self->badge = (P<u32>)(u32)Spawner_Make(0x004fd220u, 0x3879u, 1u, self->x + 0x32, self->y + 0x32);
+            if (G<u32>(0x004fd3bc) != 0) ElemArray_UpdateAndApply(G<u32>(0x004fd3bc), 1u);
         }
     } else {
         if (self->open != 0) {
@@ -737,9 +729,9 @@ static void Window44a_SetOpen(P<Window44a> self, u8 open) {
             P<ItemNode44a> item = self->items;
             self->open = 0;
             if (self->has178 != 0) call_virtual((u32)self + 0x178, 0x54, item, 0u);
-            if (self->has260 != 0) call_this(0x004277d0, (u32)self + 0x260, item, 0u);
+            if (self->has260 != 0) FileDialog_SetPage((u32)self + 0x260, item, 0u);
             self->fad = 0;
-            rt_call(0x004089d0, 0u);
+            SetGameMode(0u);
             for (; item != 0; item = item->next) {
                 switch (item->info[1]) {
                 case 0x2403:
@@ -748,15 +740,15 @@ static void Window44a_SetOpen(P<Window44a> self, u8 open) {
                 case 0x2406:
                 case 0x2409:
                 case 0x240a:
-                    call_this(0x0040d170, item, 1u);
+                    Button_SetState(item, 1u);
                 }
             }
-            if (G<u8>(0x004fd199) != 0) call_this(0x0041d9b0, 0x004a9990u, 0x0047e2a0u);
+            if (G<u8>(0x004fd199) != 0) Game_Save(0x004a9990u, 0x0047e2a0u);
             call_virtual(self, 0x18, 0x2400u, 2u, 0u);
             P<u32> badge = self->badge;
             self->state = 2;
             if (badge != 0) call_virtual(badge, 0x1c, 2u);
-            if (G<u32>(0x004fd3bc) != 0) call_this(0x004135b0, G<u32>(0x004fd3bc), 0u);
+            if (G<u32>(0x004fd3bc) != 0) ElemArray_UpdateAndApply(G<u32>(0x004fd3bc), 0u);
         }
     }
 }
@@ -765,12 +757,12 @@ DECOMP_THISCALL(0x0044a9d0, Window44a_SetOpen);
 // 0044ab80: closes the pending input: tells the sub-objects at +178h (when +200h is set) and
 // +260h (when +2E8h is set) about the list head at +0D0h, clears +0AD, runs 004089D0(0), and
 // runs 0040D170(1) on every list entry (next at +28h) whose type (+44h -> +4) is 2403h-2406h, 2409h or 240Ah.
-static void Obj_ResetList(P<u8> self) {
+void Obj_ResetList(P<u8> self) {
     P<u8> node = *P<u32>(self + 0xd0);
     if (*P<u8>(self + 0x200) != 0) call_virtual(self + 0x178, 0x54, node, 0u);
-    if (*P<u8>(self + 0x2e8) != 0) call_this(0x004277d0, self + 0x260, node, 0u);
+    if (*P<u8>(self + 0x2e8) != 0) FileDialog_SetPage(self + 0x260, node, 0u);
     *P<u8>(self + 0xad) = 0;
-    rt_call(0x004089d0, 0u);
+    SetGameMode(0u);
     for (; node.a != 0; node = *P<u32>(node + 0x28)) {
         switch (*P<u32>(*P<u32>(node + 0x44) + 4)) {
         case 0x2403:
@@ -779,7 +771,7 @@ static void Obj_ResetList(P<u8> self) {
         case 0x2406:
         case 0x2409:
         case 0x240a:
-            call_this(0x0040d170, node, 1u);
+            Button_SetState(node, 1u);
         }
     }
 }
@@ -796,29 +788,29 @@ DECOMP_THISCALL(0x0044ab80, Obj_ResetList);
 // 00485210 with 004AAD0C against 004851D8; the network session's +7C4h, which
 // when it isn't 2 also triggers 0044f560(0, 0) after a press; 004FD3BC and its
 // +B4h). Always answers false.
-static bool Toolbar_ButtonTick(P<u8> self, u32 button) {
+bool Toolbar_ButtonTick(P<u8> self, u32 button) {
     if (!button) return false;
     P<s16> countdown(button + 0x54);
     if (*countdown >= 0) *countdown -= 1;
-    if (*countdown == 0 && *P<s16>(button + 0x48) == 2) call_this(0x0040d170, button, 1u);
+    if (*countdown == 0 && *P<s16>(button + 0x48) == 2) Button_SetState(button, 1u);
     switch (*P<u32>(*P<u32>(button + 0x44) + 4)) {
         case 0x2407:
-            if (*countdown == 0 && !call_this<u8>(0x0044f560, G<u32>(0x004fd38c), 7u, 0x2407u)) call_this(0x0041e120, 0x004a9990u);
+            if (*countdown == 0 && !Tutorial_Start(G<u32>(0x004fd38c), 7u, 0x2407u)) Obj_RunQueue(0x004a9990u);
             break;
         case 0x2408:
             if (*countdown == 0) {
-                call_this<u8>(0x0044f560, G<u32>(0x004fd38c), 7u, 0x2408u);
-                call_this(0x0041d320, 0x004a9990u, 0x0047e2a0u);
+                (u8)Tutorial_Start(G<u32>(0x004fd38c), 7u, 0x2408u);
+                Layout_Load(0x004a9990u, 0x0047e2a0u);
             }
             break;
         case 0x240b:
-            if (G<u8>(0x004fd3dc) == 1) call_this(0x0040d170, button, 2u);
-            else call_this(0x0040d170, button, 1u);
+            if (G<u8>(0x004fd3dc) == 1) Button_SetState(button, 2u);
+            else Button_SetState(button, 1u);
             break;
         case 0x240e: {
             u32 e = G<u32>(0x004fd3bc);
-            if (e && !*P<u8>(e + 0xb4)) call_this(0x0040d170, button, 1u);
-            else call_this(0x0040d170, button, 2u);
+            if (e && !*P<u8>(e + 0xb4)) Button_SetState(button, 1u);
+            else Button_SetState(button, 2u);
             break;
         }
         case 0x240d: {
@@ -826,24 +818,24 @@ static bool Toolbar_ButtonTick(P<u8> self, u32 button) {
             if (*P<u32>(G<u32>(0x004fd3ac) + 0x7c4) != 2) offline = true; else offline = false;
             if (offline) {
                 if (*countdown == 0) {
-                    call_this(0x0040d170, button, 2u);
-                    call_this<u8>(0x0044f560, G<u32>(0x004fd38c), 0u, 0u);
+                    Button_SetState(button, 2u);
+                    (u8)Tutorial_Start(G<u32>(0x004fd38c), 0u, 0u);
                 } else {
-                    call_this(0x0040d170, button, 1u);
+                    Button_SetState(button, 1u);
                 }
             } else {
-                call_this(0x0040d170, button, 3u);
+                Button_SetState(button, 3u);
             }
             break;
         }
         case 0x240c:
-            if (G<u8>(0x00485210) && G<s32>(0x004aad0c) <= G<s32>(0x004851d8)) call_this(0x0040d170, button, 2u);
-            else call_this(0x0040d170, button, 1u);
+            if (G<u8>(0x00485210) && G<s32>(0x004aad0c) <= G<s32>(0x004851d8)) Button_SetState(button, 2u);
+            else Button_SetState(button, 1u);
             break;
         case 0x240f:
             if (*countdown == 0) {
-                call_this<u8>(0x0044f560, G<u32>(0x004fd38c), 7u, 0x240fu);
-                call_this(0x0044a9d0, self, 0u);
+                (u8)Tutorial_Start(G<u32>(0x004fd38c), 7u, 0x240fu);
+                Window44a_SetOpen(self, 0u);
             }
             break;
     }
@@ -864,24 +856,24 @@ struct KeyScreen744 {
 static inline bool ModeIs4() { return G<u32>(0x004851f4) == 4; }
 // 0044adf0: key handler: in state 3 (+740h), Escape (1Bh) runs 0044A9D0; Backspace (8) or Delete
 // (2Eh), when the mode at 004851F4 is 4, flips the object at +744h between its two sides.
-static bool KeyScreen744_OnKey(P<KeyScreen744> self, u32 key) {
+bool KeyScreen744_OnKey(P<KeyScreen744> self, u32 key) {
     bool handled = false;
     if (self->state == 3) {
         switch (key) {
         case 0x1b:
-            call_this(0x0044a9d0, self, 0u);
+            Window44a_SetOpen(self, 0u);
             return true;
         case 8:
         case 0x2e:
             if (ModeIs4()) {
                 if (self->pair->side == 1) {
-                    rt_call(0x004089d0, 1u);
-                    call_this(0x0040d170, self->pair, 2u);
+                    SetGameMode(1u);
+                    Button_SetState(self->pair, 2u);
                 } else {
-                    rt_call(0x004089d0, 0u);
-                    call_this(0x0040d170, self->pair, 1u);
+                    SetGameMode(0u);
+                    Button_SetState(self->pair, 1u);
                 }
-                call_this(0x00411760, 0x004854c8u);
+                Pointer_ApplyMode(0x004854c8u);
                 handled = true;
             }
             break;

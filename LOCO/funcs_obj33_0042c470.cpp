@@ -1,5 +1,5 @@
 // obj33_0042c470: object 33 of the game code, functions 0042c470..0042cc60; where it starts: guess (config/files.tsv)
-#include "decomp/decomp.h"
+#include "game/functions.h"
 #include <stdlib.h>
 
 struct Shade565c {  // the pixel-shading object of 0042c220: width at +8, scratch pair at +14h, source bytes at +18h
@@ -13,7 +13,7 @@ struct Shade565c {  // the pixel-shading object of 0042c220: width at +8, scratc
 // 0042c470: like 0042c220 for every other pixel (a checkerboard starting from the parity of row
 // r.top, kept running across rows): each chosen pixel goes with its halved and masked (00485280)
 // value into the pair at +14h and becomes the pair entry chosen by the object's byte data. Always true.
-static bool Shade_Checkered(P<Shade565c> self, Rect pos, u32 bits, u32 pitch,
+bool Shade_Checkered(P<Shade565c> self, Rect pos, u32 bits, u32 pitch,
                             Rect r) {
     u32 half = pitch >> 1;
     bool on = r.top % 2 != 0 ? true : false;
@@ -52,19 +52,19 @@ static bool Shade_Checkered(P<Shade565c> self, Rect pos, u32 bits, u32 pitch,
 }
 DECOMP_THISCALL(0x0042c470, Shade_Checkered);
 
-static const u32 SetRect = 0x00477384;
-static const u32 IntersectRect = 0x0047726c;
-static const u32 IsRectEmpty = 0x00477268;
+// DECOMP_NAME SetRect = 0x00477384;
+// DECOMP_NAME IntersectRect = 0x0047726c;
+// DECOMP_NAME IsRectEmpty = 0x00477268;
 
 // SetRect from a corner and a size (inline, as the original's helper was).
-static inline void Rect_SetSize(u32 r, u32 x, u32 y, u32 w, u32 h) { call_import(SetRect, r, x, y, x + w, y + h); }
+static inline void Rect_SetSize(u32 r, u32 x, u32 y, u32 w, u32 h) { SetRect(r, x, y, x + w, y + h); }
 
 // 0042c590: a near copy of 0042c700 (an earlier source file), written the way that one matched, with two
 // differences kept from the original: the source rectangle src is intersected with itself instead of with
 // the image's rectangle (which is still set up, unused), and the answer is always false. Clips src (out:
 // the clipped source) to the point dst (out: the clipped destination rectangle) on a DirectDraw surface
 // (its size from GetSurfaceDesc, vtable 58h). (The fourth argument is unused.)
-static bool Image_ClipCopyRects2(P<u32> self, u32 dst, u32 surface, u32 src, u32) {
+bool Image_ClipCopyRects2(P<u32> self, u32 dst, u32 surface, u32 src, u32) {
     StackBuf bS(16);
     StackBuf bT(16);
     StackBuf bD(16);
@@ -80,19 +80,19 @@ static bool Image_ClipCopyRects2(P<u32> self, u32 dst, u32 surface, u32 src, u32
     for (u32 i = 0; i < 31; i++) desc[i] = 0;
     desc[0] = 0x7c;
     rt_call(*P<u32>(*P<u32>(surface) + 0x58), surface, desc.a);  // GetSurfaceDesc
-    call_import(SetRect, r_surface, 0u, 0u, desc[3], desc[2]);
-    call_import(SetRect, r_image, 0u, 0u, self[2], self[3]);
+    SetRect(r_surface, 0u, 0u, desc[3], desc[2]);
+    SetRect(r_image, 0u, 0u, self[2], self[3]);
     x = *P<s32>(dst); y = *P<s32>(dst + 4);
     x -= *P<s32>(src) < 0 ? *P<s32>(src) : 0;
     y -= *P<s32>(src + 4) < 0 ? *P<s32>(src + 4) : 0;
-    call_import(IntersectRect, S.a, src, src);
-    if (call_import(IsRectEmpty, S.a)) return false;
+    IntersectRect(S.a, src, src);
+    if ((u32)IsRectEmpty(S.a)) return false;
     D[0] = (s32)x;
     D[1] = (s32)y;
     D[2] = (s32)(x + (u32)S[2] - (u32)S[0]);
     D[3] = (s32)(y + (u32)S[3] - (u32)S[1]);
-    call_import(IntersectRect, T.a, D.a, r_surface);
-    if (call_import(IsRectEmpty, T.a)) return false;
+    IntersectRect(T.a, D.a, r_surface);
+    if ((u32)IsRectEmpty(T.a)) return false;
     if ((s32)x > 0) x = 0;
     if ((s32)y > 0) y = 0;
     sl = (u32)S[0] - x; st = (u32)S[1] - y;
@@ -109,7 +109,7 @@ DECOMP_THISCALL(0x0042c590, Image_ClipCopyRects2);
 // from GetSurfaceDesc, vtable 58h). Negative source edges move the destination
 // the other way. False when nothing is left. (The fourth argument is unused.)
 // Matches with x/y, w/h, sl/st declared without values right after `desc`, w/h before sl/st.
-static bool Image_ClipCopyRects(P<u32> self, u32 dst, u32 surface, u32 src, u32) {
+bool Image_ClipCopyRects(P<u32> self, u32 dst, u32 surface, u32 src, u32) {
     StackBuf bS(16);
     StackBuf bT(16);
     StackBuf bD(16);
@@ -125,19 +125,19 @@ static bool Image_ClipCopyRects(P<u32> self, u32 dst, u32 surface, u32 src, u32)
     for (u32 i = 0; i < 31; i++) desc[i] = 0;
     desc[0] = 0x7c;
     rt_call(*P<u32>(*P<u32>(surface) + 0x58), surface, desc.a);  // GetSurfaceDesc
-    call_import(SetRect, r_surface, 0u, 0u, desc[3], desc[2]);
-    call_import(SetRect, r_image, 0u, 0u, self[2], self[3]);
+    SetRect(r_surface, 0u, 0u, desc[3], desc[2]);
+    SetRect(r_image, 0u, 0u, self[2], self[3]);
     x = *P<s32>(dst); y = *P<s32>(dst + 4);
     x -= *P<s32>(src) < 0 ? *P<s32>(src) : 0;
     y -= *P<s32>(src + 4) < 0 ? *P<s32>(src + 4) : 0;
-    call_import(IntersectRect, S.a, r_image, src);
-    if (call_import(IsRectEmpty, S.a)) return false;
+    IntersectRect(S.a, r_image, src);
+    if ((u32)IsRectEmpty(S.a)) return false;
     D[0] = (s32)x;
     D[1] = (s32)y;
     D[2] = (s32)(x + (u32)S[2] - (u32)S[0]);
     D[3] = (s32)(y + (u32)S[3] - (u32)S[1]);
-    call_import(IntersectRect, T.a, D.a, r_surface);
-    if (call_import(IsRectEmpty, T.a)) return false;
+    IntersectRect(T.a, D.a, r_surface);
+    if ((u32)IsRectEmpty(T.a)) return false;
     if ((s32)x > 0) x = 0;
     if ((s32)y > 0) y = 0;
     sl = (u32)S[0] - x; st = (u32)S[1] - y;
@@ -159,7 +159,7 @@ struct Bitmap8P {
 // 0042c890: copies the source rectangle of this 8-bit bitmap into a 16-bit buffer at (d.x, d.y), mirrored left to
 // right, through the palette; color 0 is transparent (left as it was).
 // DECOMP_PLAIN
-static bool Bitmap8P_BlitMirrored16(P<Bitmap8P> self, Rect d, u32 base, u32 stride, Rect s) {
+bool Bitmap8P_BlitMirrored16(P<Bitmap8P> self, Rect d, u32 base, u32 stride, Rect s) {
     u16 half = stride >> 1;
     u16 w = s.right - s.left;
     s32 rows = s.bottom - s.top;  // the height as an int first (the original's form)
@@ -207,23 +207,19 @@ static inline bool Bitmap8K_AnyPixelHere(P<Bitmap8K> self, Rect r) {
 }
 // 0042c950: does the rectangle hold any nonzero pixel? Bitmaps of another kind (+4h) go through
 // 0042C9F0 with the same rectangle.
-static bool Bitmap8K_AnyPixel(P<Bitmap8K> self, Rect r) {
+bool Bitmap8K_AnyPixel(P<Bitmap8K> self, Rect r) {
     if (self->kind == 0) return Bitmap8K_AnyPixelHere(self, r);
-    return call_this<bool>(0x0042c9f0, self, r);
+    return Screen_HasInk(self, r);
 }
 DECOMP_THISCALL(0x0042c950, Bitmap8K_AnyPixel);
 
-// A plain pointer on the VC side (Mac: P) lets the compiler keep the pixel pointer in a register.
-#ifdef __clang__
-typedef P<u16> PixRef;
-#else
+// A plain pointer (not P<>) lets the compiler keep the pixel pointer in a register.
 typedef u16* PixRef;
-#endif
 // 0042c9f0: true when any pixel of the rectangle `r` of the locked screen surface (pitch 004FD1AC,
 // pixels 004FD1C0, 16 bits each) is neither of the two key colors (its field in mask 00485288 shifted
 // by 00485278 is 1Fh, or its bits in 00485290 are 1Fh). Locks the surface first when it is not
 // (slot 64h, description 004FD19C, flag 004FD218) and unlocks it (slot 80h) after.
-static bool Screen_HasInk(Rect r) {
+bool Screen_HasInk(u32 self, Rect r) {
     bool found = false;
     if (G<u8>(0x004fd218) == 0) {
         mem_set(0x004fd19cu, 0, 0x7c);
@@ -255,7 +251,7 @@ static bool Screen_HasInk(Rect r) {
     if (G<u8>(0x004fd218) != 0 && call_iface(G<u32>(0x004fd3c4), 0x80, 0u) == 0) G<u8>(0x004fd218) = 0;
     return found;
 }
-DECOMP_STDCALL(0x0042c9f0, Screen_HasInk);
+DECOMP_THISCALL(0x0042c9f0, Screen_HasInk);
 
 
 struct HitMask {  // an image mask: kind at +4 (1 = 16-bit surface), width at +8, bytes at +18h, surface at +1Ch
@@ -270,7 +266,7 @@ struct HitMask {  // an image mask: kind at +4 (1 = 16-bit surface), width at +8
 // 0042cb10 (miss is volatile: the original keeps it in its frame): true unless (x, y) lies inside the rectangle (left, top, right, bottom) on a set
 // pixel: false for a nonzero mask byte, or (kind 1) for a surface pixel whose masked
 // channels (00485288 shifted by 00485278, and 00485290) both equal 1Fh.
-static u8 Mask_Misses(P<HitMask> self, Rect box, PointC pt) {
+u8 Mask_Misses(P<HitMask> self, Rect box, PointC pt) {
     StackBuf desc(0x7c);
     volatile u8 miss = 1;
     if (pt.x < box.left || pt.x > box.right || pt.y < box.top || pt.y > box.bottom) return true;
@@ -278,7 +274,7 @@ static u8 Mask_Misses(P<HitMask> self, Rect box, PointC pt) {
         mem_set(desc.a, 0, 0x7c);
         *P<u32>(desc.a) = 0x7c;
         if (call_iface(self->surface, 0x64, 0u, desc.a, 1u, 0u) != 0) {
-            rt_call(0x0045bbc0, 1u);
+            ErrorText(1u);
             return false;
         }
         P<u16> at = *P<u32>(desc.a + 0x24) + ((*P<u32>(desc.a + 0x10) >> 1) * pt.y + pt.x) * 2;
@@ -292,7 +288,7 @@ static u8 Mask_Misses(P<HitMask> self, Rect box, PointC pt) {
     return miss;
 }
 DECOMP_THISCALL(0x0042cb10, Mask_Misses);
-static const u32 Sleep = 0x004770c4;
+// DECOMP_NAME Sleep = 0x004770c4;
 
 // Is the game state (004851F4) this value?
 static inline bool GameStateIs(s32 state) { return G<s32>(0x004851f4) == state; }
@@ -301,16 +297,16 @@ static inline bool GameStateIs(s32 state) { return G<s32>(0x004851f4) == state; 
 // 0042cc60: runs 004616C0(-2) on the object at 004A9AD0; unless 004FD198 is set, runs
 // 00457380 on 004AAD08 and 00434690 / 00434970 on 00485448; then, while the game state
 // (004851F4) is 3, runs 0041FD00 on 004A99B0 and sleeps 999 ms.
-static void WaitWhilePaused() {
-    call_this(0x004616c0, 0x004a9ad0, 0xfffffffeu);
+void WaitWhilePaused() {
+    Thread_SetPriority(0x004a9ad0, 0xfffffffeu);
     if (G<u8>(0x004fd198) == 0) {
-        call_this(0x00457380, 0x004aad08);
-        call_this(0x00434690, 0x00485448);
-        call_this(0x00434970, 0x00485448);
+        Players_Start(0x004aad08);
+        Obj_RepositionBothLists(0x00485448);
+        Obj_ActivateItems(0x00485448);
     }
     while (GameStateIs(3)) {
-        call_this(0x0041fd00, 0x004a99b0);
-        call_import(Sleep, 999u);
+        Tick_PostMessages(0x004a99b0);
+        Sleep(999u);
     }
 }
 DECOMP_CDECL(0x0042cc60, WaitWhilePaused);

@@ -320,8 +320,7 @@ class FuncGen:
             self.ctx_rel.add((ins.addr, t))
             return "goto P_%x_%d" % (ins.addr, t)
         if off in self.addrs:
-            # a jump back is a loop: REC_LOOP() counts its turns and gives the port a chance now and then (the
-            # full-screen cursor keeps moving through the game's long loops; runtime.cpp rec_loop_chance)
+            # a jump back is a loop: REC_LOOP() counts its turns and calls rec_loop_chance() now and then
             if off <= ins.addr:
                 return "{ REC_LOOP(); goto L_%x; }" % off
             return "goto L_%x" % off
@@ -506,7 +505,7 @@ def eh_stubs():
                     # call __security_check_cookie", once or twice) and the function pushes the stub's start. Found
                     # here from the bytes: Ghidra doesn't always make the stub a function of its own, and then its
                     # start was missed (47 functions with try blocks got no catch wrapper: a script error the original
-                    # survives, e.g. in 0x578bf0, 0x592ae0, 0x574470, ended the port)
+                    # survives, e.g. in 0x578bf0, 0x592ae0, 0x574470, ended the program)
                     for b in range(k - 4, max(0, k - 64), -1):
                         if text[b:b + 4] == b"\x8b\x54\x24\x08":
                             out.add(base + va + b)

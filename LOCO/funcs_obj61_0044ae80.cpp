@@ -1,5 +1,5 @@
 // obj61_0044ae80: object 61 of the game code, functions 0044ae80..0044b050; where it starts: guess (config/files.tsv)
-#include "decomp/decomp.h"
+#include "game/functions.h"
 #pragma pack(1)
 struct Board63a { u8 _0[4]; s32 id; u8 _8[0x1e - 8]; s16 value; u8 _20[0x63a - 0x20]; u8 mode; };
 struct KindObj {
@@ -21,8 +21,8 @@ struct KindObj {
 // 0Eh..11h kind 7 (sub-kind 4), the boards 0C68/0C66/0C6A/0C64 kind 8, else kind 3 when 0044BD10
 // says so; clears +114h (word) and +118h. The sub-kind 4 is stored twice for 0Eh..11h (the first
 // store raw, so it isn't dropped): that makes four uses of 4, enough to keep it in EBP.
-static P<u8> Kind478308_Construct(P<u8> self, u32 a) {
-    base_ctor(0x004580a0, self, a);
+P<u8> Kind478308_Construct(P<u8> self, u32 a) {
+    base_ctor(Win4777d0_Construct, self, a);
     P<KindObj> o = self;
     *P<u32>(self) = 0x00478308;
     P<Board63a> board = o->board;
@@ -39,12 +39,12 @@ static P<u8> Kind478308_Construct(P<u8> self, u32 a) {
         } else if (v == 1) {
             o->subkind = 4;
         }
-        call_this(0x00405a20, self, v);
+        Obj_ReleaseChildThen(self, v);
     } else if (board->mode == 0xb) {
         o->kind = 2;
         o->subkind = 5;
     } else {
-        if (call_this<bool>(0x0044bd10, board)) {
+        if (Item_IsKind1to4(board)) {
             o->kind = 3;
         } else {
             u8 m = board->mode;
@@ -56,7 +56,7 @@ static P<u8> Kind478308_Construct(P<u8> self, u32 a) {
                 *P<s32>(self + 0x110) = 4;
                 o->kind = 7;
                 o->subkind = 4;
-                call_this(0x00405a20, self, 1u);
+                Obj_ReleaseChildThen(self, 1u);
             } else {
                 s32 id = o->board == 0 ? -1 : o->board->id;
                 if (id == 0xc68 || id == 0xc66 || id == 0xc6a || id == 0xc64) o->kind = 8;
@@ -71,18 +71,18 @@ DECOMP_CONSTRUCTOR(0x0044ae80, Kind478308_Construct);
 
 // 0044b030: scalar-deleting destructor: runs 0044b050, then frees the object when bit 0 of the flags is set.
 // DECOMP_COMPILER_MADE M_0044ae80: VC5 makes this deleting destructor itself (with the class's vtable), as the original's compiler did; this text is for compilers that don't make it themselves
-static P<u32> Obj_0044b030_Destroy(P<u32> self, u8 flags) {
-    call_this(0x0044b050, self);
-    if (flags & 1) rt_call(0x00465cd0, self);
+P<u32> Obj_0044b030_Destroy(P<u32> self, u8 flags) {
+    Obj478308_Destroy(self);
+    if (flags & 1) crt_delete(self);
     return self;
 }
 DECOMP_THISCALL(0x0044b030, Obj_0044b030_Destroy);
 
 // 0044b050: destructor of the class with vtable 00478308: removes itself from the table
 // 004A98B0 (0044dad0), then its base class (00458270).
-static void Obj478308_Destroy(P<u8> self) {
+void Obj478308_Destroy(P<u8> self) {
     *P<u32>(self) = 0x00478308;
-    call_this(0x0044dad0, 0x004a98b0u, self);
-    base_dtor(0x00458270, self);
+    PanelSet_ClearOverlapping(0x004a98b0u, self);
+    base_dtor(Obj4777d0_Destroy, self);
 }
 DECOMP_DESTRUCTOR(0x0044b050, Obj478308_Destroy);

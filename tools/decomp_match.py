@@ -57,6 +57,16 @@ if "--flags" in args:
 only = {int(a, 16) for a in args}
 
 from program import table   # a config table's lines after its header row
+import call_names
+
+
+_source = {}
+def source_text(path):
+    """A source file as this build compiles it: its calls by name written as calls by address (tools/call_names.py)"""
+    path = os.path.abspath(path)
+    if path not in _source:
+        _source[path] = call_names.to_addresses(open(path).read())
+    return _source[path]
 
 # ---- the original: function extents and conventions (config/functions.tsv) ----
 # One row per function of the original's code: its first and last instruction (first..end), whether it is a catch
@@ -596,7 +606,7 @@ def rewrite_one(name, a, consts, rtype="u32"):
                 # a struct result of the callee's own type: no cast (a cast copies it through the returned pointer)
                 return call
             if cal["ret"] == "void":
-                # a void callee whose result the source reads (the host's emulated EAX, leave_eax): no value in
+                # a void callee whose result the source reads (a value the original leaves in EAX): no value in
                 # the compile; dead there unless the caller returns it (then the caller is void too)
                 return call if stmt_call[0] or rtype == "void" else "(%s, (%s)0)" % (call, rtype)
             return "((%s)(%s))" % (rtype, call)
@@ -1153,8 +1163,8 @@ call_set = {int(l.split()[0], 16) for l in table(_cs) if l.strip() and not l.sta
 _fs = os.environ.get("DECOMP_FN_SET") or os.path.join(ROOT, "config/fn_names.txt")
 fn_set = {int(l.split()[0], 16) for l in table(_fs) if l.strip() and not l.startswith("#")} if os.path.exists(_fs) else set()
 # __stdcall (and argument-less __cdecl) game functions the callers call as members (call_this, `this` unused): exported
-# as members M_<addr>::f with all their parameters, same code: config/call_members.txt, or DECOMP_MEMBER_SET=<file>
-_ms = os.environ.get("DECOMP_MEMBER_SET") or os.path.join(ROOT, "config/call_members.txt")
+# as members M_<addr>::f with all their parameters, same code: config/call_members.tsv, or DECOMP_MEMBER_SET=<file>
+_ms = os.environ.get("DECOMP_MEMBER_SET") or os.path.join(ROOT, "config/call_members.tsv")
 member_set = {int(l.split()[0], 16) for l in table(_ms) if l.strip() and not l.startswith("#")} if os.path.exists(_ms) else set()
 # classes reconstructed from the exe (a constructor and the destructor storing one vtable): config/classes.tsv,
 # "name dtor ctors virtual"; or DECOMP_CLASSES=<file>. The destructor is exported as that class's (~name), and
@@ -1221,7 +1231,7 @@ def defines_class(cls):
 # `// DECOMP_COMPILER_MADE <class>` on the line before a registered function: VC5 makes this function itself, as the
 # original's compiler did (a class's scalar deleting destructor, ??_G, emitted with its vtable; the destructor of a
 # class with a virtual base, ??_D, emitted where a local object of it is destroyed). The hand-written text
-# stays for the Mac build; the VC5 build drops it (blanked, so line numbers stay) and the compare checks the
+# says what the function does; the build drops it (blanked, so line numbers stay) and the compare checks the
 # compiler's ??_G<class> (or ??_E) at the function's address. Several names: the tool's
 # names of the class in different files (a LocalObject's L_<ctor>_<dtor>_ where the file has its constructor).
 COMPILER_MADE = re.compile(r"^[ \t]*// DECOMP_(?:COMPILER_MADE ((?:\?\?(?:_F|1) )?\w+(?: \w+)*)\b|TEMPLATE_MEMBER (\S+))[^\n]*\n", re.M)
@@ -1272,7 +1282,7 @@ def compiler_made():
     if _compiler_made is None:
         _compiler_made = {}
         for path in sorted(glob.glob(os.path.join(ROOT, "LOCO", "funcs_*.cpp"))):
-            t = open(path).read()
+            t = source_text(path)
             if "DECOMP_COMPILER_MADE" in t or "DECOMP_TEMPLATE_MEMBER" in t:
                 for a, (cls, n) in strip_compiler_made(t)[1].items():
                     for c in made_keys(cls):
@@ -1446,7 +1456,7 @@ def made_closures():
     if _made_closures is None:
         _made_closures = {}
         for path in sorted(glob.glob(os.path.join(ROOT, "LOCO", "funcs_*.cpp"))):
-            t = open(path).read()
+            t = source_text(path)
             if "DECOMP_COMPILER_MADE ??_F" in t:
                 for a, (cls, n) in strip_compiler_made(t)[1].items():
                     if cls.startswith("??_F"):
@@ -1463,7 +1473,7 @@ def closure_of(addr):
         cal = {"conv": "THISCALL", "params": [], "file": made_closures()[addr]}   # a `DECOMP_COMPILER_MADE ??_F` one
     if not cal or cal["conv"] != "THISCALL" or cal["params"]:
         return None
-    t = _file_text.get(cal["file"]) or open(os.path.join(ROOT, "LOCO", cal["file"])).read()
+    t = _file_text.get(cal["file"]) or source_text(os.path.join(ROOT, "LOCO", cal["file"]))
     _file_text[cal["file"]] = t
     m = re.search(r"^[ \t]*DECOMP_THISCALL\(\s*0x0*%x\s*,\s*(\w+)\s*\)" % addr, t, re.M)
     if not m:
@@ -1480,7 +1490,7 @@ def closure_of(addr):
 def dtor_used_here(dt):
     """this file destroys a member or base with dtor (member_dtor / base_dtor): only then does a class built by `new`
     here get its destructor declared too (with it, `new` of the class compiles otherwise)"""
-    t = open(current_path[0]).read()
+    t = source_text(current_path[0])
     return bool(re.search(r"\b(?:member|base)_dtor\s*\(\s*0x0*%x\b" % dt, t))
 
 
@@ -1555,7 +1565,7 @@ def local_ok(cal):
     if not cal.get("local") or cal["file"] == current_file[0]:
         return False
     if current_path[0] not in _file_text:
-        _file_text[current_path[0]] = open(current_path[0]).read()
+        _file_text[current_path[0]] = source_text(current_path[0])
     return all(re.search(r"^\s*struct\s+%s\s*\{" % n, _file_text[current_path[0]], re.M) for n in cal["local"])
 
 
@@ -1567,18 +1577,12 @@ def callees():
         return _callees
     _callees = {}
     for path in sorted(glob.glob(os.path.join(ROOT, "LOCO", "funcs_*.cpp"))):
-        s = strip_compiler_made(open(path).read())[0]
-        # typedefs as the VC5 side reads them (the Mac part of `#ifndef __clang__ ... #else ... #endif` dropped:
-        # funcs_r37h.cpp's Istream is RtIstream* there)
-        # (a block without #else is not paired with a later block's #else: the template block)
-        vt = re.sub(r"^#ifndef __clang__\n((?:(?!^#endif\b).)*?)^#else\n.*?^#endif\n", r"\1", s, flags=re.M | re.S)
-        tdefs = dict((m.group(2), m.group(1).strip()) for m in re.finditer(r"^typedef\s+([\w<>\s\*]+?)\s+(\w+)\s*;", vt, re.M))
+        s = strip_compiler_made(source_text(path))[0]
+        tdefs = dict((m.group(2), m.group(1).strip()) for m in re.finditer(r"^typedef\s+([\w<>\s\*]+?)\s+(\w+)\s*;", s, re.M))
         kinds = dict((m.group(2), m.group(1)) for m in re.finditer(r"^\s*(struct|class)\s+(\w+)\b", s, re.M))
         funcs = parse_functions(s)
-        # object-like #defines of the VC5 side (a `#ifdef __clang__ ... #else` part dropped): a parameter list
-        # written with one (BMP_HEAD in funcs_c6.cpp) is read expanded
-        vc = re.sub(r"^#ifdef __clang__\n(?:(?!^#endif\b).)*?^#else\n", "", s, flags=re.M | re.S)
-        pdefs = dict((m.group(1), m.group(2).strip()) for m in re.finditer(r"^#define\s+(\w+)\s+(\S.*)$", vc, re.M))
+        # object-like #defines: a parameter list written with one (BMP_HEAD in funcs_c6.cpp) is read expanded
+        pdefs = dict((m.group(1), m.group(2).strip()) for m in re.finditer(r"^#define\s+(\w+)\s+(\S.*)$", s, re.M))
         for m in re.finditer(r"^[ \t]*DECOMP_(CDECL|STDCALL|THISCALL|CONSTRUCTOR|DESTRUCTOR)\(\s*0x([0-9a-fA-F]+)\s*,\s*(\w+)\s*\)", s, re.M):
             conv, addr, name = m.group(1), int(m.group(2), 16), m.group(3)
             if in_comment(s, m.start()) or name not in funcs:
@@ -2520,7 +2524,7 @@ def rewrite_inline_classes(s):
             # `// DECOMP_TEMPLATE_CLASS <instance> <size>` before an inline constructor or destructor function: the
             # class it builds or destroys is that class template instance (written in the file's VC5 block), so VC5
             # instantiates the template here and emits its members and ??_G at the end of the object, as the
-            # original's compiler did; the function's own text is the Mac build's
+            # original's compiler did; the function's own text says what it does
             k = inline_classes[name]
             cname = kname(name) if k["kind"] == "ctor" else "D_" + name
             st, bo, be = funcs[name][:3]
@@ -2849,7 +2853,7 @@ block_sizes = {}   # classes the file defines itself (its VC5 block): name -> si
 
 def prepare(path):
     """Returns (rewritten source, {addr: (name, conv, line range)})."""
-    s, made = strip_compiler_made(open(path).read())
+    s, made = strip_compiler_made(source_text(path))
     new_here.clear()
     made_here.clear()
     local_named.clear()
@@ -3789,7 +3793,7 @@ def main():
     paths = sorted(glob.glob(os.path.join(ROOT, "LOCO/funcs_*.cpp")))
     if only:  # compile only the files that register a listed function
         reg = re.compile(r"DECOMP_\w+\(\s*0x([0-9a-fA-F]+)")
-        paths = [p for p in paths if only & {int(a, 16) for a in reg.findall(open(p).read())}]
+        paths = [p for p in paths if only & {int(a, 16) for a in reg.findall(source_text(p))}]
     # one compiler run per file; the files compile in parallel
     if verbose or os.name == "nt":  # one process: the side-by-side listings reach the terminal (Windows: no fork)
         rows = [r for part in map(do_file, paths) for r in part]

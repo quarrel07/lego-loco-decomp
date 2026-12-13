@@ -1,11 +1,11 @@
 // obj73_004533d0: object 73 of the game code, functions 004533d0..00454050; where it starts: guess (config/files.tsv)
-#include "decomp/decomp.h"
+#include "game/functions.h"
 #include <stdlib.h>
 
 // 004533d0: constructor: base constructor 00433a20 with the argument, then
 // vtable 004780b8 and 4 at +88h. Returns `this`.
-static P<u8> Ctor_4780b8(P<u8> self, u32 arg) {
-    call_this(0x00433a20, self, arg);
+P<u8> Ctor_4780b8(P<u8> self, u32 arg) {
+    Walker433_Construct(self, arg);
     *P<u32>(self.a) = 0x004780b8;
     self[0x88] = 4;
     return self;
@@ -14,10 +14,10 @@ DECOMP_THISCALL(0x004533d0, Ctor_4780b8);
 
 // 004533f0: destructor of the class with vtable 004780B8: when it is the current one
 // (004855B0), tells the object 004854C8 (004113a0 with 0); then its base (00433be0).
-static void Obj4780b8_Destroy(P<u8> self) {
+void Obj4780b8_Destroy(P<u8> self) {
     *P<u32>(self) = 0x004780b8;
-    if (G<u32>(0x004855b0) == self) call_this(0x004113a0, 0x004854c8u, 0u);
-    base_dtor(0x00433be0, self);
+    if (G<u32>(0x004855b0) == self) ViewHolder_Set(0x004854c8u, 0u);
+    base_dtor(SlotUser_Destroy, self);
 }
 DECOMP_DESTRUCTOR(0x004533f0, Obj4780b8_Destroy);
 
@@ -55,21 +55,21 @@ static inline bool PointMoved(Point a, Point b) {
 // goal (+0DCh) and hasn't arrived (virtual 58h) with its spot (+0CCh) set, it either reached its
 // target (00434100 with +0E8h) or walks on (virtual 48h). Without a goal and below the limit at
 // 004A99B4, it may move (virtual 40h) to the position of a random entry 3400h..3428h of 004A9990.
-static void Walker_Step(P<Walker> self, u32 arg) {
+void Walker_Step(P<Walker> self, u32 arg) {
     if (self->frozen == 0) {
-        call_this(0x00433c50, self, arg);
+        Timed_Step(self, arg);
         if (self->goal != 0) {
             if (call_virtual(self, 0x58) == 0) {
                 if (!SameXY(self->spot.y, -1, self->spot.x, -1)) {
-                    if (SamePoint(self->pos, self->target)) call_this(0x00434100, self, self->goalArg);
+                    if (SamePoint(self->pos, self->target)) Walker_OnEvent(self, self->goalArg);
                     else call_virtual(self, 0x48, self->pos.x, self->pos.y);
                 }
             }
             if (self->goal != 0) return;
         }
         if (self->count < G<s32>(0x004a99b4) && G<u32>(0x004855b0) != self.a) {
-            u32 rnd = rt_call(0x00466150);
-            P<WalkEntry> entry = call_this(0x0041e1f0, 0x004a9990u, (s32)rnd % 0x29 + 0x3400);
+            u32 rnd = crt_rand();
+            P<WalkEntry> entry = Town_PickItem(0x004a9990u, (s32)rnd % 0x29 + 0x3400);
             if (entry != 0u) {
                 if (PointMoved(entry->pos, self->home))
                     call_virtual(self, 0x40, entry->pos.x, entry->pos.y);
@@ -125,7 +125,7 @@ static inline s32 Cell_Tile(s32 v) { return v < 0 ? -1 : v >> 4; }
 // it resets (00433dc0); otherwise the old cell goes to +C4h, the track piece there (kind 0Dh, ids
 // 3001h/3002h, else the nearest one 00457ce0) gives +B8h/+BCh and the route +C0h (its own, or that of
 // its least used branch, else FFh), and the cursor redraws (slot 48h).
-static void RouteCursor_SetCell(P<RouteCursor> self, Point cell) {
+void RouteCursor_SetCell(P<RouteCursor> self, Point cell) {
     Point none;
     none.x = -1;
     none.y = -1;
@@ -133,20 +133,20 @@ static void RouteCursor_SetCell(P<RouteCursor> self, Point cell) {
     s32 id = 0;
     self->time = G<u32>(0x004a99b4);
     if (Point_IsNone(cell) || G<u8>(0x004fd198) == 0) {
-        call_this<Point>(0x00433dc0, self, none, 1u);
+        (Point)Puller_Target(self, none, 1u);
         return;
     }
     if (Point_Differs(self->cell, cell)) {
         self->last = self->cell;
         self->cell = cell;
     }
-    P<TrackPiece> piece = (P<TrackPiece>)call_this(0x00455620, 0x004aad08u, Cell_Tile(self->cell.x), Cell_Tile(self->cell.y), 0u);
+    P<TrackPiece> piece = (P<TrackPiece>)(World_ObjectAt(0x004aad08u, Cell_Tile(self->cell.x), Cell_Tile(self->cell.y), 0u));
     if (piece != 0) {
         kind = piece->info == 0 ? (u8)0 : piece->info->kind;
         id = piece->info == 0 ? -1 : piece->info->id;
     }
     if (kind != 0xd && id != 0x3001 && id != 0x3002)
-        piece = (P<TrackPiece>)call_this(0x00457ce0, 0x004aad08u, 0xdu, self->cell.x, self->cell.y, 0x30u);
+        piece = (P<TrackPiece>)(Grid_FindNearest(0x004aad08u, 0xdu, self->cell.x, self->cell.y, 0x30u));
     if (piece != 0) {
         self->xb8 = piece->x4c;
         self->xbc = piece->x50;
@@ -226,23 +226,23 @@ static inline bool Road_Same(Point a, Point b) {
 // station (00457CE0, within 30h pixels) or nowhere (-1, -1). Then slot 5Ch takes the target (+CCh), the
 // facing and the turn, and 00433DC0 moves there.
 // DECOMP_SYMBOLS 3: STAND-IN, register choices of 00453790 in this file
-static void Walker_HeadFor(P<RoadWalker> self, Point to) {
+void Walker_HeadFor(P<RoadWalker> self, Point to) {
     u32 id = 0;
     s16 kind = 0;
     u8 turn = 0xff;
     u8 facing = 0xff;
-    P<RoadItem> item = call_this(0x00455620, 0x004aad08u, Road_TileOf(to.x), Road_TileOf(to.y), 0u);
+    P<RoadItem> item = World_ObjectAt(0x004aad08u, Road_TileOf(to.x), Road_TileOf(to.y), 0u);
     if (item != 0) {
         kind = Road_Kind(item);
         id = Road_Id(item);
     }
     if (kind != 0xd && id != 0x3001 && id != 0x3002) {
-        call_fn<s32>(0x0045c7a0, to, *P<Point>(&self->home));
-        P<RoadItem> stop = call_this(0x00457ce0, 0x004aad08u, 0xdu, to.x, to.y, 0x30u);
+        (s32)DistanceSquared(to, *P<Point>(&self->home));
+        P<RoadItem> stop = Grid_FindNearest(0x004aad08u, 0xdu, to.x, to.y, 0x30u);
         if (stop == 0) goto none;
         self->xb0.x = stop->pos.x;
         self->xb0.y = stop->pos.y;
-        if ((u32)call_fn<s32>(0x0045c7a0, to, *P<Point>(&stop->pos)) > 0x900u) goto none;
+        if ((u32)(DistanceSquared(to, *P<Point>(&stop->pos))) > 0x900u) goto none;
         self->target.x = stop->pos.x;
         self->target.y = stop->pos.y;
     } else {
@@ -254,10 +254,10 @@ static void Walker_HeadFor(P<RoadWalker> self, Point to) {
             }
             P<RoadItem> nb0 = item->next[facing];
             if (nb0 == 0) goto none;
-            turn = call_this<u8>(0x0045dd80, G<u32>(0x004fd194), nb0->node, self->node);
+            turn = PairTable_Get(G<u32>(0x004fd194), nb0->node, self->node);
 
             if (turn == ((facing - 2) & 3) &&
-                !call_fn<bool>(0x0045c7c0, *P<Point>(&self->pos), *P<Point>(&item->pos), *P<Point>(&item->next[facing]->pos)) &&
+                !PointOnSegment(*P<Point>(&self->pos), *P<Point>(&item->pos), *P<Point>(&item->next[facing]->pos)) &&
                 item->next[turn] != 0) {
                 facing = turn;
             }
@@ -266,16 +266,16 @@ static void Walker_HeadFor(P<RoadWalker> self, Point to) {
             self->target.y = nb->pos.y;
             u32 there = item->next[facing]->node;
             if (there == self->node) {
-                if (call_fn<bool>(0x0045c7c0, *P<Point>(&self->pos), *P<Point>(&item->pos), *P<Point>(&nb->pos))) {
+                if (PointOnSegment(*P<Point>(&self->pos), *P<Point>(&item->pos), *P<Point>(&nb->pos))) {
                     self->target = self->pos;
-                } else if (call_fn<bool>(0x0045c7c0, *P<Point>(&item->pos), *P<Point>(&self->pos), *P<Point>(&self->target))) {
+                } else if (PointOnSegment(*P<Point>(&item->pos), *P<Point>(&self->pos), *P<Point>(&self->target))) {
                     self->target = self->pos;
                     facing = (facing - 2) & 3;
                 }
             }
-            turn = call_this<u8>(0x0045dd80, G<u32>(0x004fd194), there, self->node);
+            turn = PairTable_Get(G<u32>(0x004fd194), there, self->node);
         } else if (node != 0xffffffff && node != self->node) {
-            facing = call_this<u8>(0x0045dd80, G<u32>(0x004fd194), node, self->node);
+            facing = PairTable_Get(G<u32>(0x004fd194), node, self->node);
             u8 r = facing;  // the switch and the link index use this copy (with `facing` itself the
                             // first 0045C7C0 call's neighbor pointer stops being a rotation temporary)
             switch (r) {
@@ -297,11 +297,11 @@ static void Walker_HeadFor(P<RoadWalker> self, Point to) {
                 P<RoadItem> at = P<RoadNode>(*P<u32>(P<RoadNet>(G<u32>(0x004fd194))->nodes + other * 4))->item;
                 self->target.x = at->pos.x;
                 self->target.y = at->pos.y;
-                if (other == self->node && call_fn<bool>(0x0045c7c0, *P<Point>(&self->pos), *P<Point>(&item->pos), *P<Point>(&at->pos))) {
+                if (other == self->node && PointOnSegment(*P<Point>(&self->pos), *P<Point>(&item->pos), *P<Point>(&at->pos))) {
                     self->target = self->pos;
                 }
                 if (other != self->node) {
-                    turn = call_this<u8>(0x0045dd80, G<u32>(0x004fd194), other, self->node);
+                    turn = PairTable_Get(G<u32>(0x004fd194), other, self->node);
                 } else if (to.x > self->pos.x) {
                     turn = 0;
                 } else if (to.x < self->pos.x) {
@@ -326,7 +326,7 @@ static void Walker_HeadFor(P<RoadWalker> self, Point to) {
                 if (Road_Same(*pos, self->home)) call_virtual(self, 0x5c, P<Point>(&self->home), (s8)facing, (u8)0xff);
                 call_virtual(self, 0x5c, P<Point>(&self->pos), (u8)facing, (u8)0xff);
             } else {
-                call_fn<s32>(0x0045c7a0, to, *P<Point>(&self->home));
+                (s32)DistanceSquared(to, *P<Point>(&self->home));
                 goto none;
             }
         }
@@ -337,7 +337,7 @@ none:
     self->target.y = -1;
 finish:
     call_virtual(self, 0x5c, P<Point>(&self->target), (u8)facing, (u8)turn);
-    call_this<Point>(0x00433dc0, self, *P<Point>(&self->target), 1u);
+    (Point)Puller_Target(self, *P<Point>(&self->target), 1u);
 }
 DECOMP_THISCALL(0x00453790, Walker_HeadFor);
 #pragma function(abs)
@@ -345,7 +345,7 @@ DECOMP_THISCALL(0x00453790, Walker_HeadFor);
 // 00453d70: moves a point (x, y) one step in the tile layout: `dir` (0-3) is the
 // way it is facing and `turn` (0-3) the way it turns; each pair of values has its
 // own offset. Does nothing when the point is (-1, -1).
-static void Point_Step(P<s32> pt, u8 dir, u8 turn) {
+void Point_Step(P<s32> pt, u8 dir, u8 turn) {
     s32 x = pt[0];
     s32 y;
     s32 none = x == -1 && pt[1] == -1;
@@ -416,29 +416,29 @@ struct StepMover {
 // (virtual slot 0Ch) and checks it (00435200 and slot 54h). If the spot is accepted and 00435200
 // gave 0, picks a new direction (00453FB0); otherwise moves back and, unless the answer was 7,
 // calls 00434260. Returns the value at +DCh.
-static u32 Mover_Step(P<StepMover> self) {
+u32 Mover_Step_453eb0(P<StepMover> self) {
     u8 t = self->tick + 1;
     self->tick = t;
     if (self->active && t >= self->def->limit) {
         Point old = *P<Point>(&self->area);
         self->tick = 0;
-        Point spot = (Point)call_this<Point>(0x00433dc0, self, *P<Point>(&self->dir_x), (u32)self->def->step);
+        Point spot = (Point)(Puller_Target(self, *P<Point>(&self->dir_x), (u32)self->def->step));
         call_virtual(self, 0xc, spot.x, spot.y);
-        u32 hit = call_this(0x00435200, 0x00485448u, *P<Rect>(&self->area), self);
+        u32 hit = Holder_HitPiece(0x00485448u, *P<Rect>(&self->area), self);
         if (call_virtual<bool>(self, 0x54, spot.x, spot.y) && hit == 0) {
-            call_this(0x00453fb0, self);
+            Obj_PickDirection(self);
             return self->result;
         }
         call_virtual(self, 0xc, old.x, old.y);
-        if (hit != 7) call_this(0x00434260, self, 0u);
+        if (hit != 7) Mover_Follow(self, 0u);
     }
     return self->result;
 }
-DECOMP_THISCALL(0x00453eb0, Mover_Step);
+DECOMP_THISCALL(0x00453eb0, Mover_Step_453eb0);
 
 // 00453fb0: picks a state number from the signs of two values (+D4h, +D8h) and
 // asks virtual slot 1Ch to switch to it unless the current one (+28h) is already it.
-static void Obj_PickDirection(P<s32> self) {
+void Obj_PickDirection(P<s32> self) {
     if (self[0x35] > 0) {
         if (self[0x36] > 0) {
             if (self[10] != 6) call_virtual(self, 0x1c, 6u);
@@ -463,7 +463,7 @@ static void Obj_PickDirection(P<s32> self) {
 }
 DECOMP_THISCALL(0x00453fb0, Obj_PickDirection);
 
-static const u32 PtInRect = 0x0047734c;  // import table slot
+// DECOMP_NAME PtInRect = 0x0047734c;  // import table slot
 
 struct MapPiece {  // a piece kind placed on the map grid
     u32 vtable;
@@ -500,19 +500,19 @@ static inline s32 TileOf(s32 v) { return v < 0 ? -1 : v >> 4; }
 // 00454050: can the walker stand at x, y? The cells under its front (x + 4, half its height down) and under its
 // back corner (size less hot spot, less 4) must each hold an object of kind 0Ch or 0Dh, of kind 2 or 4 whose
 // bounds (004583c0) hold the point, or of kind 3 with id C4Ah or C4Ch that is open (+28h).
-static u8 Walker_CanStand(P<Walker_d2> self, s32 px, s32 py) {
+u8 Walker_CanStand_454050(P<Walker_d2> self, s32 px, s32 py) {
     StackBuf bounds(16);
     u8 ok = 1;
     s32 x = px + 4;
     s32 y = (self->sprite->h >> 1) - 1 + py;
-    P<MapItem> obj = call_this(0x00455620, 0x004aad08u, TileOf(x), TileOf(y), 0u);
+    P<MapItem> obj = World_ObjectAt(0x004aad08u, TileOf(x), TileOf(y), 0u);
     u32 id;
     if (obj != 0) {
         switch (ItemKind(obj)) {
         case 2:
         case 4:
-            call_this(0x004583c0, obj, bounds.a);
-            if (call_import(PtInRect, bounds.a, x, y) == 0) ok = 0;
+            Obj_GetBounds(obj, bounds.a);
+            if ((u32)PtInRect(bounds.a, x, y) == 0) ok = 0;
             break;
         case 3:
             id = ItemId(obj);
@@ -529,13 +529,13 @@ static u8 Walker_CanStand(P<Walker_d2> self, s32 px, s32 py) {
     }
     x = self->sprite->w - self->sprite->hot_x - 4 + px;
     y = self->sprite->h - self->sprite->hot_y - 4 + py;
-    obj = call_this(0x00455620, 0x004aad08u, TileOf(x), TileOf(y), 0u);
+    obj = World_ObjectAt(0x004aad08u, TileOf(x), TileOf(y), 0u);
     if (ok != 0 && obj != 0) {
         switch (ItemKind(obj)) {
         case 2:
         case 4:
-            call_this(0x004583c0, obj, bounds.a);
-            if (call_import(PtInRect, bounds.a, x, y) == 0) ok = 0;
+            Obj_GetBounds(obj, bounds.a);
+            if ((u32)PtInRect(bounds.a, x, y) == 0) ok = 0;
             break;
         case 3:
             id = ItemId(obj);
@@ -552,5 +552,5 @@ static u8 Walker_CanStand(P<Walker_d2> self, s32 px, s32 py) {
     }
     return ok;
 }
-DECOMP_THISCALL(0x00454050, Walker_CanStand);
+DECOMP_THISCALL(0x00454050, Walker_CanStand_454050);
 #pragma intrinsic(abs)

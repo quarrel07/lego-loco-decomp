@@ -1,12 +1,12 @@
 // obj56_00448030: object 56 of the game code, functions 00448030..00448970; where it starts: guess (config/files.tsv)
-#include "decomp/decomp.h"
+#include "game/functions.h"
 
 // 00448030: is the 16-bit value at +0B0h equal to 8?
-static bool Obj_Is8(P<u8> self) { return *P<s16>(self + 0xb0) == 8; }
+bool Obj_Is8(P<u8> self) { return *P<s16>(self + 0xb0) == 8; }
 DECOMP_THISCALL(0x00448030, Obj_Is8);
 
 // 00448040: resets the fields and creates the solid brush 00A8C4D8 (CreateSolidBrush) kept at +18h.
-static P<u32> Obj_InitBrush(P<u32> self) {
+P<u32> Obj_InitBrush(P<u32> self) {
     self[2] = 0;
     self[3] = 0;
     self[4] = 0;
@@ -16,22 +16,22 @@ static P<u32> Obj_InitBrush(P<u32> self) {
     self[0x1c] = 0;
     self[0x1d] = 0;
     self[0x1e] = 0;
-    self[6] = call_import(0x00477070, 0xa8c4d8u);
+    self[6] = (u32)CreateSolidBrush(0xa8c4d8u);
     return self;
 }
 DECOMP_THISCALL(0x00448040, Obj_InitBrush);
 
 // 00448080: deletes the brush at +18h, destroys the window at +0 and frees the library at +78h.
-static void Obj_ReleaseBrush(P<u32> self) {
-    call_import(0x00477048, self[6]);
+void Obj_ReleaseBrush(P<u32> self) {
+    DeleteObject(self[6]);
     u32 w = self[0];
     self[6] = 0;
     if (w != 0) {
-        call_import(0x004772a8, w);
+        DestroyWindow(w);
         self[0] = 0;
     }
     if (self[0x1e] != 0) {
-        call_import(0x004770f8, self[0x1e]);
+        FreeLibrary(self[0x1e]);
         self[0x1e] = 0;
     }
 }
@@ -40,14 +40,14 @@ DECOMP_THISCALL(0x00448080, Obj_ReleaseBrush);
 // 004480c0: when the counter 004A9918 is 1: runs 004487f0, and unless the setting
 // ScreenSaver/Sound (from the ini 004A9EEC, default 0) is set, plays the sound file
 // "<folder>video\music.wav" asynchronously. Returns true.
-static bool ScreenSaver_StartSound(P<u8> self) {
+bool ScreenSaver_StartSound(P<u8> self) {
     StackBuf path(0x504);
     switch (G<s32>(0x004a9918)) {
     case 1:
-        call_this(0x004487f0, self);
-        if (call_this(0x00452d60, G<u32>(0x004a9eec), 0x0047e2b4u, 0x0047e2c0u, 0u) == 0) {
-            call_import(0x00477370, path.a, 0x0047e6a0u, 0x004a99c8u);
-            call_import(0x004773b8, path.a, 0u, 9u);
+        Password_Load(self);
+        if (IniFile_GetInt(G<u32>(0x004a9eec), 0x0047e2b4u, 0x0047e2c0u, 0u) == 0) {
+            wsprintfA(path.a, 0x0047e6a0u, 0x004a99c8u);
+            PlaySoundA(path.a, 0u, 9u);
         }
     }
     return true;
@@ -58,20 +58,20 @@ DECOMP_THISCALL(0x004480c0, ScreenSaver_StartSound);
 // of the first three trains of the game's group (004A98B8) a random choice
 // through 0044d6c0: its +24h value with chance 3 in 8 (rand() / 4095 below 3,
 // rand() being 0-32767), else its +26h value.
-static void Trains_RandomEvent(P<u8> self) {
+void Trains_RandomEvent(P<u8> self) {
     if (*P<u32>(self + 8) != 1) return;
     if ((s32)(*P<u32>(self + 0x14) += 1) < 0x800) return;
     *P<u32>(self + 0x14) = 0;
     P<u32> slot = &G<u32>(0x004a98b8);
     for (int k = 3; k != 0; k--, slot++) {
         if (*slot != 0) {
-            switch ((s32)rt_call(0x00466150) / 4095) {
+            switch ((s32)(crt_rand()) / 4095) {
                 case 0: case 1: case 2:
-                    call_this(0x0044d6c0, *slot, (u16)*P<u16>(*slot + 0x24));
+                    Group_Select(*slot, (u16)*P<u16>(*slot + 0x24));
                     break;
                 case 3: case 4: case 5: case 6:
                 default:
-                    call_this(0x0044d6c0, *slot, (u16)*P<u16>(*slot + 0x26));
+                    Group_Select(*slot, (u16)*P<u16>(*slot + 0x26));
                     break;
             }
         }
@@ -92,64 +92,64 @@ struct LayoutEntry {
 // 0 a random one of 2 minus the count, as the original has it), keeps that entry's name, frees the
 // list, and prints "ScrSaver_%s"-style text into `out` (wsprintf 0047EE30); else it reads the
 // "Layout" key (default "ScrSaver_saver_sav", 80h bytes) and copies it to `out`.
-static void Saver_PickLayout(P<u8> self, P<u8> out) {
+void Saver_PickLayout(P<u8> self, P<u8> out) {
     StackBuf name(0x80);
     *P<u8>(name.a) = G<u8>(0x004851d0);
     mem_set(name.a + 1, 0, 0x7f);
     s32 index = 0;
-    s32 saved = call_this(0x00452d60, G<u32>(0x004a9eec), 0x0047e2b4u, 0x0047ee58u, 0u);
+    s32 saved = IniFile_GetInt(G<u32>(0x004a9eec), 0x0047e2b4u, 0x0047ee58u, 0u);
     if (saved != index) {
-        P<LayoutEntry> list = call_this(0x00448390, self, 1u);
-        call_this(0x00452d80, G<u32>(0x004a9eec), 0x0047e2b4u, 0x0047ee3c, 0x0047ee44u, name.a, 0x80u);
+        P<LayoutEntry> list = Saves_List(self, 1u);
+        IniFile_GetString(G<u32>(0x004a9eec), 0x0047e2b4u, 0x0047ee3c, 0x0047ee44u, name.a, 0x80u);
         s32 count = 0;
         P<LayoutEntry> walk = list;
         while (walk != 0) {
             count++;
             walk = walk->next;
         }
-        rt_call(0x00466140, rt_call(0x00466af0, 0u));
+        crt_srand(crt_time(0u));
         s32 pick;
         s32 last = count - 1;
         if (last >= 0) {
             if (count == 0) pick = 0;
-            else pick = (s32)rt_call(0x00466150) % count;
+            else pick = (s32)(crt_rand()) % count;
         } else {
             s32 rest = 2 - count;
             if (rest == 0) pick = last;
-            else pick = (s32)rt_call(0x00466150) % rest + count - 1;
+            else pick = (s32)(crt_rand()) % rest + count - 1;
         }
         while (list != 0) {
             if (index == pick) str_copy(name.a, P<u8>(&list->name[0]));
             P<LayoutEntry> done = list;
             list = list->next;
-            rt_call(0x00465cd0, done);
+            crt_delete(done);
             index++;
         }
-        call_import(0x00477370, out, 0x0047ee30u, name.a);
+        wsprintfA(out, 0x0047ee30u, name.a);
         return;
     }
-    call_this(0x00452d80, G<u32>(0x004a9eec), 0x0047e2b4u, 0x0047ee3cu, 0x0047ee44u, name.a, 0x80u);
+    IniFile_GetString(G<u32>(0x004a9eec), 0x0047e2b4u, 0x0047ee3cu, 0x0047ee44u, name.a, 0x80u);
     str_copy(out, name.a);
 }
 DECOMP_THISCALL(0x004481b0, Saver_PickLayout);
 
 // 00448350: sets up the global objects for a new state: flags byte +7 of 004FD3A8, resets 004FD378
 // (00422820), 50 into +0Ch of 004FD3A8, 0043d2b0(1) on 004FD3AC, 004616c0(-1) on 004FD398, then 0045b7e0.
-static void Globals_Reset() {
+void Globals_Reset(u32 self) {
     *P<u8>(G<u32>(0x004fd3a8) + 7) = 1;
-    call_this(0x00422820, G<u32>(0x004fd378));
+    Screen422_Start(G<u32>(0x004fd378));
     u32 flags = G<u32>(0x004fd3a8);
     *P<u32>(flags + 0xc) = 0x32;
-    call_this(0x0043d2b0, G<u32>(0x004fd3ac), 1u);
-    call_this(0x004616c0, G<u32>(0x004fd398), 0xffffffffu);
-    rt_call(0x0045b7e0);
+    Obj_SetState(G<u32>(0x004fd3ac), 1u);
+    Thread_SetPriority(G<u32>(0x004fd398), 0xffffffffu);
+    Main_Create();
 }
-DECOMP_CDECL(0x00448350, Globals_Reset);
+DECOMP_THISCALL(0x00448350, Globals_Reset);
 
 // 00448390: lists the files of the save folder (pattern "<folder>SaveGame*.sav", or the screensaver one when
 // the flag is set; the folder is 004A99C8) as a chain of 508h-byte nodes (name at +0, next at +504h; "."
 // entries are skipped). Returns the last node made (the head of the chain), or 0.
-static u32 Saves_List(s8 saver) {
+u32 Saves_List(u32 self, s8 saver) {
     StackBuf fd(0x118);
     StackBuf path(0x504);
     StackBuf spare(0x504);
@@ -158,27 +158,27 @@ static u32 Saves_List(s8 saver) {
     mem_set(spare.a + 1, 0, 0x503);
     u32 last = 0;
     if (saver != 0) {
-        call_import(0x00477370, path.a, 0x0047ee74u, 0x004a99c8u);
+        wsprintfA(path.a, 0x0047ee74u, 0x004a99c8u);
     } else {
-        call_import(0x00477370, path.a, 0x0047ee60u, 0x004a99c8u);
+        wsprintfA(path.a, 0x0047ee60u, 0x004a99c8u);
     }
-    u32 h = rt_call(0x00467a20, path.a, fd.a);
+    u32 h = (u32)crt_findfirst(path.a, fd.a);
     if (h != 0xffffffff) {
         do {
             if (*P<u8>(fd.a + 0x14) != 0x2e) {
-                u32 node = rt_call(0x00465ce0, 0x508u);
+                u32 node = crt_new(0x508u);
                 *P<u8>(node) = 0;
                 *P<u32>(node + 0x504) = 0;
                 str_copy(node, fd.a + 0x14);
                 *P<u32>(node + 0x504) = last;
                 last = node;
             }
-        } while (!rt_call(0x00467b50, h, fd.a));
-        rt_call(0x00467c70, h);
+        } while (!crt_findnext(h, fd.a));
+        crt_findclose(h);
     }
     return last;
 }
-DECOMP_STDCALL(0x00448390, Saves_List);
+DECOMP_THISCALL(0x00448390, Saves_List);
 
 // 004484a0: the screen saver's message filter (object 004A9910). Deactivation (1Ch with
 // wParam 0), keys (100h, 104h..106h), clicks (201h/204h/207h) and the third mouse move (200h)
@@ -207,17 +207,17 @@ static inline u32 QuitFilter_Quit(QuitFilter* self, u32 result) {
     self->busy = 1;
     if (QuitFilter_ShouldAsk(self)) {
         if (call_stdcall<u32>(self->confirm, *P<u32>(G<u32>(0x004aa4a0) + 8)) != 0)
-            call_import(0x00477340, *P<u32>(G<u32>(0x004aa4a0) + 8), 0x10u, 0u, 0u);
+            PostMessageA(*P<u32>(G<u32>(0x004aa4a0) + 8), 0x10u, 0u, 0u);
         else
             self->busy = 0;
     } else {
         self->busy = 1;
-        call_import(0x00477340, *P<u32>(G<u32>(0x004aa4a0) + 8), 0x10u, 0u, 0u);
+        PostMessageA(*P<u32>(G<u32>(0x004aa4a0) + 8), 0x10u, 0u, 0u);
     }
     G<u32>(0x004a9920) = 0;
     return result;
 }
-static u32 QuitFilter_Filter(QuitFilter* self, u32 hwnd, u32 msg, u32 wparam, u32 lparam) {
+u32 QuitFilter_Filter(QuitFilter* self, u32 hwnd, u32 msg, u32 wparam, u32 lparam) {
     switch (msg) {
     case 0x10:
         return 0;
@@ -228,8 +228,8 @@ static u32 QuitFilter_Filter(QuitFilter* self, u32 hwnd, u32 msg, u32 wparam, u3
         }
         break;
     case 0x20:
-        call_import(0x004772fc, call_import(0x004772e0, 0u, 0x7f00u));
-        while ((s32)call_import(0x004772c8, 1u) < 0) {
+        SetCursor((u32)LoadCursorA(0u, 0x7f00u));
+        while ((s32)(u32)ShowCursor(1u) < 0) {
         }
         return 1;
     case 0x104:
@@ -249,10 +249,10 @@ static u32 QuitFilter_Filter(QuitFilter* self, u32 hwnd, u32 msg, u32 wparam, u3
     case 0x112:
         switch (wparam & 0xfff0) {
         case 0xf060:
-            call_import(0x00477090, 0x0047ee88u);
+            OutputDebugStringA(0x0047ee88u);
             return 3;
         case 0xf130:
-            call_import(0x00477090, 0x0047eea0u);
+            OutputDebugStringA(0x0047eea0u);
             return 3;
         case 0xf140:
             return 2;
@@ -273,7 +273,7 @@ struct PasswordApi {  // the screen-saver password library: function slots at +7
 // 004487f0: loads the password library (the system folder + "\password.cpl", through
 // SetErrorMode 8000h) once, taking the names of its status function from the registry
 // (00408a30 on 004AA4A0), and looks up the status function (+70h) and "VerifyScreenSavePwd" (+74h).
-static void Password_Load(P<PasswordApi> self) {
+void Password_Load(P<PasswordApi> self) {
     StackBuf provider(0x504);
     StackBuf folder(0x504);
     StackBuf status_name(0x400);
@@ -284,23 +284,23 @@ static void Password_Load(P<PasswordApi> self) {
     *P<u8>(status_name.a) = G<u8>(0x004851d0);
     mem_set(status_name.a + 1, 0, 0x3ff);
     if (self->module == 0) {
-        call_import(0x00477108, folder.a, 0x504u);
+        GetSystemDirectoryA(folder.a, 0x504u);
         str_cat(folder.a, 0x0047e234u);
         str_cat(folder.a, 0x0047ef18u);
-        call_this(0x00408a30, G<u32>(0x004aa4a0), 0x0047eee0u, provider.a, 0x504u, 0x0047ef28u);
-        call_this(0x00408a30, G<u32>(0x004aa4a0), 0x0047eee0u, status_name.a, 0x400u, 0x0047eecc);
-        u32 old = call_import(0x00477104, 0x8000u);
-        self->module = call_import(0x00477100, folder.a);
-        call_import(0x00477104, old);
+        Reg_ReadValue(G<u32>(0x004aa4a0), 0x0047eee0u, provider.a, 0x504u, 0x0047ef28u);
+        Reg_ReadValue(G<u32>(0x004aa4a0), 0x0047eee0u, status_name.a, 0x400u, 0x0047eecc);
+        u32 old = (u32)SetErrorMode(0x8000u);
+        self->module = (u32)LoadLibraryA(folder.a);
+        SetErrorMode(old);
         if (self->module == 0) return;
     }
-    if (self->get_status == 0) self->get_status = call_import(0x004770fc, self->module, status_name.a);
-    if (self->verify == 0) self->verify = call_import(0x004770fc, self->module, 0x0047eeb8u);
+    if (self->get_status == 0) self->get_status = (u32)GetProcAddress(self->module, status_name.a);
+    if (self->verify == 0) self->verify = (u32)GetProcAddress(self->module, 0x0047eeb8u);
 }
 DECOMP_THISCALL(0x004487f0, Password_Load);
 
 // 00448970: posts message 405h to the main window (stored at +8 of the object 004AA4A0).
-static void PostMainWindowMsg405() {
-    call_import(0x00477340, *P<u32>(G<u32>(0x004aa4a0) + 8), 0x405u, 0u, 0u);
+void PostMainWindowMsg405(u32 self) {
+    PostMessageA(*P<u32>(G<u32>(0x004aa4a0) + 8), 0x405u, 0u, 0u);
 }
-DECOMP_CDECL(0x00448970, PostMainWindowMsg405);
+DECOMP_THISCALL(0x00448970, PostMainWindowMsg405);

@@ -1,8 +1,8 @@
 // obj64_0044d800: object 64 of the game code, functions 0044d800..0044d9b0; where it starts: guess (config/files.tsv)
-#include "decomp/decomp.h"
+#include "game/functions.h"
 
 // 0044d800: constructor (vtable 00478370): clears the fields at +4..+14h and the 16 values at +18h.
-static P<u32> Group_Init(P<u32> self) {
+P<u32> Group_Init(P<u32> self) {
     P<u32> p = self + 6;
     self[0] = 0x478370;
     *P<u16>(self + 1) = 0;
@@ -24,23 +24,23 @@ DECOMP_THISCALL(0x0044d800, Group_Init);
 // several identical functions, and which one depends on the size, the number of references and the place of every
 // function in the link, dropped ones included. One of a set of 12 dropped functions.
 // Known: nothing but the set's result. This one: 160 bytes with 2 references to a variable, in front of 0044d830.
-#ifndef __clang__  // context only (VC5): dropped by the linker, only its size, references and place count
+// context only (VC5): dropped by the linker, only its size, references and place count
 void StandIn_0044d830_fold(u32 *p) { G<u32>(0x004fd378) = 1; G<u32>(0x004fd37c) = 2; p[1] = 1; p[2] = 2; p[3] = 3; p[4] = 4; p[5] = 5; p[6] = 6; p[7] = 7; p[8] = 8; p[9] = 9; p[10] = 10; p[11] = 11; p[12] = 12; p[13] = 13; p[14] = 14; p[15] = 15; p[16] = 16; p[17] = 17; p[18] = 18; }
-#endif
+// end of context only
 
 // 0044d830: scalar-deleting destructor (vtable 00478370, then 0044D9B0).
-static P<u32> Group_Destroy(P<u32> self, u8 flags) {
+P<u32> Group_Destroy(P<u32> self, u8 flags) {
     self[0] = 0x478370;
-    call_this(0x0044d9b0, self);
-    if (flags & 1) rt_call(0x00465cd0, self);
+    Group_Release(self);
+    if (flags & 1) crt_delete(self);
     return self;
 }
 DECOMP_THISCALL(0x0044d830, Group_Destroy);
 
 // 0044d860: destructor body: resets the vtable and runs 0044D9B0.
-static void Group_Free(P<u32> self) {
+void Group_Free(P<u32> self) {
     self[0] = 0x478370;
-    call_this(0x0044d9b0, self);
+    Group_Release(self);
 }
 DECOMP_THISCALL(0x0044d860, Group_Free);
 
@@ -57,7 +57,7 @@ struct GroupFields {  // the fields 0044d870 clears
 
 // 0044d870: clears the group (the same fields as its constructor, without the vtable). The slot
 // pointer taken between the stores places the original's `lea edi` (a real shape, not a stand-in).
-static void Group_Clear(P<GroupFields> self) {
+void Group_Clear(P<GroupFields> self) {
     GroupFields* g = self.n();
     g->a4 = 0;
     g->a6 = 0;
@@ -96,21 +96,21 @@ struct GameState7c4 {
 // state 2, else deleted. False when there is no such child.
 // The slot clear and count drop written once after the if-chain: VC5 copies them into each arm
 // (and gives id and self the original's registers).
-static bool ChildGroup_Remove(P<ChildGroup> self, u32 id, u8 kind, u8 notify) {
+bool ChildGroup_Remove(P<ChildGroup> self, u32 id, u8 kind, u8 notify) {
     for (u8 i = 0; i < 4; i++) {
         if (self->children[i] != 0u && self->children[i]->id == id && self->children[i]->kind == kind) {
             P<GroupChild> c = self->children[i];
             P<P<GroupChild> > slot = &self->children[i];
             if (G<u32>(0x00485380) == c->f10) {
-                call_this(0x0042d040, 0x004852a0u, 0u);
-                call_this(0x00459180, 0x004a9ef0u, 0u);
+                Tool42d_Start(0x004852a0u, 0u);
+                InfoPanel_Show(0x004a9ef0u, 0u);
             }
-            call_this(0x004408b0, G<u32>(0x004fd3ac), c);
+            Group_Sync(G<u32>(0x004fd3ac), c);
             if (c->f4 == 0) {
                 self->local--;
                 if (c != 0u) call_virtual(c, 0, 1u);
             } else if (G<u32>(0x004fd3ac) != 0 && ((P<GameState7c4>)G<u32>(0x004fd3ac))->state == 2 && notify != 0) {
-                call_this(0x0043e560, G<u32>(0x004fd3ac), 0u, 0u, c);
+                Board_Place(G<u32>(0x004fd3ac), 0u, 0u, c);
             } else if (c != 0u) {
                 call_virtual(c, 0, 1u);
             }
@@ -126,7 +126,7 @@ DECOMP_THISCALL(0x0044d8a0, ChildGroup_Remove);
 // 0044d9b0: tears down the group: for each of the four objects at +8, frees its 8 attachments
 // (at +38h, through 004336A0), runs 0044E630 on it and 0044D8A0 with its id (+7Ah), kind (+78h) and 1;
 // then deletes the two global objects 00485268 and 0048526C.
-static void Group_Release(P<u8> self) {
+void Group_Release(P<u8> self) {
     s32 left = 4;
     P<u32> slot = self + 8;
     do {
@@ -135,14 +135,14 @@ static void Group_Release(P<u8> self) {
             s32 n = 8;
             do {
                 if (*att != 0) {
-                    call_this(0x004336a0, *att);
+                    Unit_PutDown(*att);
                     *att = 0;
                 }
                 att = att + 1;
                 n--;
             } while (n != 0);
-            call_this(0x0044e630, self, *slot);
-            call_this(0x0044d8a0, self, (u32)*P<u16>(*slot + 0x7a), (u8)*P<u8>(*slot + 0x78), 1u);
+            Actor_TakeOff(self, *slot);
+            ChildGroup_Remove(self, (u32)*P<u16>(*slot + 0x7a), (u8)*P<u8>(*slot + 0x78), 1u);
         }
         slot = slot + 1;
         left--;

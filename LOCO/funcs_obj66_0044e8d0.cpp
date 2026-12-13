@@ -1,10 +1,10 @@
 // obj66_0044e8d0: object 66 of the game code, functions 0044e8d0..0044f190; where it starts: stand-in (config/files.tsv)
-#include "decomp/decomp.h"
+#include "game/functions.h"
 
 // 0044e8d0: constructor (base 004544E0, vtable 00478378): clears the flags at +88h and +0ACh,
 // the values at +0E0h / +0E4h, and sets the kind at +4 to 0Bh.
-static P<u32> Panel_Init(P<u32> self) {
-    call_this(0x004544e0, self);
+P<u32> Panel_Init(P<u32> self) {
+    Win4784c8_Construct(self);
     u32 zero = 0;
     self[0] = 0x478378;
     *P<u8>(self.a + 0xac) = (u8)zero;
@@ -17,17 +17,17 @@ static P<u32> Panel_Init(P<u32> self) {
 DECOMP_THISCALL(0x0044e8d0, Panel_Init);
 
 // 0044e910: scalar-deleting destructor: runs 0044e930, then frees the object when bit 0 of the flags is set.
-static P<u32> Obj_0044e910_Destroy(P<u32> self, u8 flags) {
-    call_this(0x0044e930, self);
-    if (flags & 1) rt_call(0x00465cd0, self);
+P<u32> Obj_0044e910_Destroy(P<u32> self, u8 flags) {
+    Panel_Free(self);
+    if (flags & 1) crt_delete(self);
     return self;
 }
 DECOMP_THISCALL(0x0044e910, Obj_0044e910_Destroy);
 
 // 0044e930: destructor body of the panel (vtable 00478378), then 004545A0.
-static void Panel_Free(P<u32> self) {
+void Panel_Free(P<u32> self) {
     self[0] = 0x478378;
-    call_this(0x004545a0, self);
+    Win4784c8_Destroy(self);
 }
 DECOMP_THISCALL(0x0044e930, Panel_Free);
 
@@ -59,9 +59,9 @@ struct LayerScreen {  // a screen that builds its children from resource records
 // and starts each (0040d470).
 static inline void LayerScreen_AddUnits(P<LayerScreen> self, u32 first, s32 count) {
     do {
-        u32 rec = call_this(0x004470b0, 0x004855e8u, first);
-        if (rec != 0 && call_this<bool>(0x004255f0, rec))
-            call_this(0x0040d470, call_this(0x004546d0, self, rec, 2u, 0u));
+        u32 rec = Text_Get(0x004855e8u, first);
+        if (rec != 0 && ItemSlot_Usable(rec))
+            CellObject_Place(List_AppendEntry(self, rec, 2u, 0u));
         first++;
         count--;
     } while (count != 0);
@@ -74,7 +74,7 @@ static inline void LayerScreen_AddUnits(P<LayerScreen> self, u32 first, s32 coun
 // marks it active, notes which side it sits on (+ADh), makes it the current screen (4FD3E0)
 // and calls method 58h; returns true. Off: method 4, inactive, the default screen, redraw;
 // returns false.
-static bool LayerScreen_Activate(P<LayerScreen> self, u32 arg, u16 mode) {
+bool LayerScreen_Activate(P<LayerScreen> self, u32 arg, u16 mode) {
     LayerScreen* s = self.n();
     s->arg = arg;
     if (mode == 0) {
@@ -82,7 +82,7 @@ static bool LayerScreen_Activate(P<LayerScreen> self, u32 arg, u16 mode) {
         s->active = 0;
         G<u32>(0x004fd3e0) = 0x004aa5b8;
         G<s32>(0x00485550) = -1;
-        call_this(0x00455840, 0x004aad08u, *P<Rect>(&s->area));
+        ScreenUpdates_MarkRect(0x004aad08u, *P<Rect>(&s->area));
         return false;
     }
     if (s->owned != 0) {
@@ -94,23 +94,23 @@ static bool LayerScreen_Activate(P<LayerScreen> self, u32 arg, u16 mode) {
     u32 id = 0x2800;
     arg = 10;
     do {
-        u32 rec = call_this(0x00446ea0, 0x004855e8u, id);
-        if (rec != 0 && call_this<bool>(0x004255f0, rec)) {
+        u32 rec = Text_GetByPointer(0x004855e8u, id);
+        if (rec != 0 && ItemSlot_Usable(rec)) {
             switch (id) {
             case 0x2804:
-                s->child9c = call_this(0x004546d0, self, rec, 0u, 0u);
+                s->child9c = List_AppendEntry(self, rec, 0u, 0u);
                 break;
             case 0x2802:
-                s->childE0 = call_this(0x004546d0, self, rec, 0u, 0u);
+                s->childE0 = List_AppendEntry(self, rec, 0u, 0u);
                 break;
             case 0x2801:
-                s->childDc = call_this(0x004546d0, self, rec, 0u, 0u);
+                s->childDc = List_AppendEntry(self, rec, 0u, 0u);
                 break;
             case 0x2803:
-                s->childE4 = call_this(0x004546d0, self, rec, 0u, 0u);
+                s->childE4 = List_AppendEntry(self, rec, 0u, 0u);
                 break;
             default:
-                call_this(0x004546d0, self, rec, 0u, 0u);
+                List_AppendEntry(self, rec, 0u, 0u);
                 break;
             }
         }
@@ -118,7 +118,7 @@ static bool LayerScreen_Activate(P<LayerScreen> self, u32 arg, u16 mode) {
         arg--;
     } while (arg != 0);
     s->xa4 = 0;
-    call_this(0x00455840, 0x004aad08u, *P<Rect>(&s->area));
+    ScreenUpdates_MarkRect(0x004aad08u, *P<Rect>(&s->area));
     switch (mode) {
     case 4:
         LayerScreen_AddUnits(self, 0x1000, 400);
@@ -145,10 +145,10 @@ DECOMP_THISCALL(0x0044e940, LayerScreen_Activate);
 // position (shifted right by 39h per column at +A4h) to local coordinates, then for each child
 // calls slot 4Ch with that point and slot 50h; if the flag at +AC is set and slot 8 says the
 // pointer is no longer over the object, clears the flag.
-static void Obj_RedrawChildren(P<u8> self) {
+void Obj_RedrawChildren(P<u8> self) {
     u32 child = *P<u32>(self + 0xd0);
     Point p;
-    p = call_this<Point>(0x00436a40, self, G<u32>(0x00485564) + *P<s32>(self + 0xa4) * 0x39, G<u32>(0x00485568));
+    p = Obj_ToLocal(self, G<u32>(0x00485564) + *P<s32>(self + 0xa4) * 0x39, G<u32>(0x00485568));
     s32 a1 = p.x;
     s32 a2 = p.y;
     for (; child != 0; child = *P<u32>(child + 0x28)) {
@@ -170,14 +170,14 @@ struct GridDialog { u8 pad0[0x9c]; P<GridCell> cell; u8 pada0[0x30]; P<GridItem>
 // 0044ece0: lays the cell object at +9Ch out in a 3 by 3 grid (39h apart, from (7, 11h), each as
 // large as its type's size at +2Ah), running its method 20h per place, then method 20h on every
 // list entry (head +0D0h, next +28h). False when there is no cell object.
-static bool Dialog_LayoutGrid(P<GridDialog> self) {
+bool Dialog_LayoutGrid(P<GridDialog> self) {
     if (self->cell == 0) return false;
-    call_this(0x0040d170, self->cell, 1u);
+    Button_SetState(self->cell, 1u);
     s32 x = 0;
     for (s32 i = 0; i < 3; i++) {
         s32 y = 0;
         for (s32 j = 0; j < 3; j++) {
-            call_import(0x00477384, P<Rect>(&self->cell->box), x + 7, y + 0x11, x + 7 + self->cell.p->type.p->size, y + 0x11 + self->cell.p->type.p->size);
+            SetRect(P<Rect>(&self->cell->box), x + 7, y + 0x11, x + 7 + self->cell.p->type.p->size, y + 0x11 + self->cell.p->type.p->size);
             call_virtual(self->cell, 0x20);
             y += 0x39;
         }
@@ -224,7 +224,7 @@ struct UnitField {
 // click word to 6, true; 2802h and 2803h do the same but return false; others (sound 2Eh when 00485234
 // is 1, 004089D0(2)) end the other units' modes (0040D170 with 1) and set this one to 3, unless it
 // already was, which puts it to 1 (004089D0(0)); true.
-static bool UnitField_OnPress(P<UnitField> self, P<FieldUnit> unit, s32 x, s32 y) {
+bool UnitField_OnPress(P<UnitField> self, P<FieldUnit> unit, s32 x, s32 y) {
     if (unit != 0) {
         s32 low = 0x39 - unit->info->w28;
         if (x >= low && x <= self->width - low) {
@@ -237,37 +237,37 @@ static bool UnitField_OnPress(P<UnitField> self, P<FieldUnit> unit, s32 x, s32 y
                 case 0x2802:
                 case 0x2803:
                     if (unit->mode == 1) {
-                        call_this(0x0040d170, unit, 2u);
+                        Button_SetState(unit, 2u);
                         unit->clicks = 6;
                         return false;
                     }
                     break;
                 default:
                     if (G<s32>(0x00485234) == 1) {
-                        call_this(0x0044adf0, 0x004aa5b8u, 0x2eu);
-                        rt_call(0x004089d0, 2u);
+                        KeyScreen744_OnKey(0x004aa5b8u, 0x2eu);
+                        SetGameMode(2u);
                     }
                     if (unit->mode == 3) {
-                        call_this(0x0040d170, unit, 1u);
-                        rt_call(0x004089d0, 0u);
+                        Button_SetState(unit, 1u);
+                        SetGameMode(0u);
                         return true;
                     }
                     {
                         P<FieldUnit> other = self->first;
                         while (other != 0) {
-                            call_this(0x0040d170, other, 1u);
+                            Button_SetState(other, 1u);
                             other = other->next;
                         }
-                        call_this(0x0040d170, unit, 3u);
+                        Button_SetState(unit, 3u);
                         G<s32>(0x00485550) = unit->info->kind;
-                        call_this(0x0044f560, G<u32>(0x004fd38c), 4u, unit->info->kind);
-                        rt_call(0x004089d0, 2u);
-                        call_this(0x004479d0, 0x004855e8u, 0x5014u, G<u32>(0x00485564), G<u32>(0x00485568), 4u);
+                        Tutorial_Start(G<u32>(0x004fd38c), 4u, unit->info->kind);
+                        SetGameMode(2u);
+                        Sounds_Play(0x004855e8u, 0x5014u, G<u32>(0x00485564), G<u32>(0x00485568), 4u);
                         return true;
                     }
                 case 0x2801:
                     if (unit->mode == 1) {
-                        call_this(0x0040d170, unit, 2u);
+                        Button_SetState(unit, 2u);
                         unit->clicks = 6;
                     }
                     return true;
@@ -280,20 +280,20 @@ static bool UnitField_OnPress(P<UnitField> self, P<FieldUnit> unit, s32 x, s32 y
 DECOMP_THISCALL(0x0044ed80, UnitField_OnPress);
 
 // 0044ef00: always false (three unused arguments).
-static bool Panel_Never(P<u8> /*self*/, u32 /*a*/, u32 /*b*/, u32 /*c*/) { return false; }
+bool Panel_Never(P<u8> /*self*/, u32 /*a*/, u32 /*b*/, u32 /*c*/) { return false; }
 DECOMP_THISCALL(0x0044ef00, Panel_Never);
 
 // 0044ef10: mouse hover over a button (only with flag 2 set in its +2Ch):
 // asks the button whether (x, y) is on it (method 8) and switches it between
 // normal (state 1) and hover (state 2, see 0040d170). True when on it.
-static bool Button_Hover(u32 button, u32 x, u32 y) {
+bool Button_Hover(u32 button, u32 x, u32 y) {
     if (!button) return false;
     if (!(*P<u8>(button + 0x2c) & 2)) return false;
     if (!call_virtual<bool>(button, 8, x, y)) {
-        if (*P<s16>(button + 0x48) == 2) call_this(0x0040d170, button, 1u);
+        if (*P<s16>(button + 0x48) == 2) Button_SetState(button, 1u);
         return false;
     }
-    if (*P<s16>(button + 0x48) == 1) call_this(0x0040d170, button, 2u);
+    if (*P<s16>(button + 0x48) == 1) Button_SetState(button, 2u);
     return true;
 }
 DECOMP_STDCALL(0x0044ef10, Button_Hover);
@@ -327,47 +327,47 @@ struct Pager {
 // mouse (00485564, 00485568, made relative with 00436a40) is still on the
 // button and 004855AE is set; afterwards, unless counting down, the button
 // gets state 1 while another page remains that way, else state 3.
-static bool Pager_ButtonTick(P<Pager> self, P<PagerButton> button) {
+bool Pager_ButtonTick(P<Pager> self, P<PagerButton> button) {
     if (button == 0u) return false;
-    if (G<u32>(0x00485234) == 1 && button->look == 3) call_this(0x0040d170, button, 1u);
+    if (G<u32>(0x00485234) == 1 && button->look == 3) Button_SetState(button, 1u);
     s16 c = button->countdown;
     if (c >= 0) button->countdown = c - 1;
-    if (button->countdown == 0 && button->look == 2) call_this(0x0040d170, button, 1u);
+    if (button->countdown == 0 && button->look == 2) Button_SetState(button, 1u);
     switch (button->info->id) {
         case 0x2803:
             if (button->countdown == 0 && self->page < self->pages) {
-                call_this(0x004479d0, 0x004855e8u, 0x5015u, G<u32>(0x00485574), G<u32>(0x00485578), 4u);
+                Sounds_Play(0x004855e8u, 0x5015u, G<u32>(0x00485574), G<u32>(0x00485578), 4u);
                 self->page += 1;
                 call_virtual(self, 0x58);
                 Point p1;
-                p1 = call_this<Point>(0x00436a40, self, G<u32>(0x00485564), G<u32>(0x00485568));
+                p1 = Obj_ToLocal(self, G<u32>(0x00485564), G<u32>(0x00485568));
                 if (call_virtual<bool>(button, 8, p1.x, p1.y) && G<u8>(0x004855ae)) {
-                    call_this(0x0040d170, button, 2u);
+                    Button_SetState(button, 2u);
                     button->countdown = 6;
                 }
             }
             if (button->countdown > 0) return false;
-            if (self->page >= self->pages) call_this(0x0040d170, button, 3u);
-            else call_this(0x0040d170, button, 1u);
+            if (self->page >= self->pages) Button_SetState(button, 3u);
+            else Button_SetState(button, 1u);
             return false;
         case 0x2802:
             if (button->countdown == 0 && self->page > 0) {
-                call_this(0x004479d0, 0x004855e8u, 0x5015u, G<u32>(0x00485574), G<u32>(0x00485578), 4u);
+                Sounds_Play(0x004855e8u, 0x5015u, G<u32>(0x00485574), G<u32>(0x00485578), 4u);
                 self->page -= 1;
                 call_virtual(self, 0x58);
                 Point p2;
-                p2 = call_this<Point>(0x00436a40, self, G<u32>(0x00485564), G<u32>(0x00485568));
+                p2 = Obj_ToLocal(self, G<u32>(0x00485564), G<u32>(0x00485568));
                 if (call_virtual<bool>(button, 8, p2.x, p2.y) && G<u8>(0x004855ae)) {
-                    call_this(0x0040d170, button, 2u);
+                    Button_SetState(button, 2u);
                     button->countdown = 6;
                 }
             }
             if (button->countdown > 0) return false;
-            if (self->page <= 0) call_this(0x0040d170, button, 3u);
-            else call_this(0x0040d170, button, 1u);
+            if (self->page <= 0) Button_SetState(button, 3u);
+            else Button_SetState(button, 1u);
             return false;
         case 0x2801:
-            if (button->countdown == 0) call_this(0x0044ab80, 0x004aa5b8u);
+            if (button->countdown == 0) Obj_ResetList(0x004aa5b8u);
             return false;
     }
     return false;
@@ -376,13 +376,13 @@ DECOMP_THISCALL(0x0044ef70, Pager_ButtonTick);
 
 // 0044f190: key handler: after the base handler (00454AE0), key 25h flips the object at +0E0h, key 27h the one
 // at +0E4h, from state 1 to state 2 (+54h = 3); keys not handled go to 0044ADF0 of the global 004AA5B8.
-static void Panel_OnKey(P<u8> self, s32 key) {
-    u8 handled = call_this<u8>(0x00454ae0, self, key);
+void Panel_OnKey(P<u8> self, s32 key) {
+    u8 handled = (u8)Keys_EnterEscape(self, key);
     switch (key) {
     case 0x27: {
         P<u8> o = *P<u32>(self + 0xe4);
         if (o.a != 0 && *P<s16>(o + 0x48) == 1) {
-            call_this(0x0040d170, o, 2u);
+            Button_SetState(o, 2u);
             *P<u16>(*P<u32>(self + 0xe4) + 0x54) = 3;
         }
         handled = 1;
@@ -391,12 +391,12 @@ static void Panel_OnKey(P<u8> self, s32 key) {
     case 0x25: {
         P<u8> o = *P<u32>(self + 0xe0);
         if (o.a != 0 && *P<s16>(o + 0x48) == 1) {
-            call_this(0x0040d170, o, 2u);
+            Button_SetState(o, 2u);
             *P<u16>(*P<u32>(self + 0xe0) + 0x54) = 3;
         }
         handled = 1;
     }
     }
-    if (handled == 0) call_this(0x0044adf0, 0x004aa5b8u, key);
+    if (handled == 0) KeyScreen744_OnKey(0x004aa5b8u, key);
 }
 DECOMP_THISCALL(0x0044f190, Panel_OnKey);

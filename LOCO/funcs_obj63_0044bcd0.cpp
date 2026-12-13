@@ -1,10 +1,10 @@
 // obj63_0044bcd0: object 63 of the game code, functions 0044bcd0..0044d740; where it starts: guess (config/files.tsv)
-#include "decomp/decomp.h"
+#include "game/functions.h"
 
 // 0044bcd0: does this item accept the given id? Yes for 0, for its own id
 // (16-bit, offset 636h), for own id + 1 when it has a second id (offset 638h),
 // and for that second id.
-static bool Item_AcceptsId(P<u8> self, s16 id) {
+bool Item_AcceptsId(P<u8> self, s16 id) {
     if (id == 0) return true;
     u32 own = *P<u16>(self + 0x636);
     s32 want = id;
@@ -16,7 +16,7 @@ static bool Item_AcceptsId(P<u8> self, s16 id) {
 DECOMP_THISCALL(0x0044bcd0, Item_AcceptsId);
 
 // 0044bd10 / 0044bd50 / 0044bd70: tests of the item's kind (byte at 63Ah).
-static bool Item_IsKind1to4(P<u8> self) {
+bool Item_IsKind1to4(P<u8> self) {
     u8 k = self[0x63a];
     if (k == 1 || k == 3 || k == 2 || k == 4) return true;
     return false;
@@ -32,19 +32,19 @@ DECOMP_THISCALL(0x0044bd10, Item_IsKind1to4);
 // ---- Small state setters and getters ----
 
 // 0044bd30: is the item's kind (byte at 63Ah) 7, 8, 9 or 10?
-static bool Item_IsKind7to10(P<u8> self) {
+bool Item_IsKind7to10(P<u8> self) {
     u8 k = self[0x63a];
     if (k == 7 || k == 9 || k == 8 || k == 0x0a) return true;
     return false;
 }
 DECOMP_THISCALL(0x0044bd30, Item_IsKind7to10);
-static bool Item_IsKindE_F(P<u8> self) {
+bool Item_IsKindE_F(P<u8> self) {
     u8 k = self[0x63a];
     if (k == 0x0e || k == 0x0f) return true;
     return false;
 }
 DECOMP_THISCALL(0x0044bd50, Item_IsKindE_F);
-static bool Item_IsKind10_11(P<u8> self) {
+bool Item_IsKind10_11(P<u8> self) {
     u8 k = self[0x63a];
     if (k == 0x10 || k == 0x11) return true;
     return false;
@@ -52,7 +52,7 @@ static bool Item_IsKind10_11(P<u8> self) {
 DECOMP_THISCALL(0x0044bd70, Item_IsKind10_11);
 
 // 0044bd90: is the kind byte at +63Ah 12h or 13h?
-static bool Obj_KindIs1213(P<u8> self) {
+bool Obj_KindIs1213(P<u8> self) {
     u8 k = *P<u8>(self + 0x63a);
     if (k == 0x12 || k == 0x13) return true;
     return false;
@@ -74,7 +74,7 @@ struct EdgeBoard {
 // a == 0, mode 3 with b equal to the span (+16Ch minus +169h), mode 2 with a + the byte at +16Bh
 // equal to the stored x 004AAD46, mode 4 with b + the byte at +16Ch equal to the stored y 004AAD48.
 // DECOMP_SYMBOLS 34: STAND-IN, register choices of 0044bdb0 in this file
-static bool Edge_Hit(P<EdgeBoard> self, s16 a, s16 b) {
+bool Edge_Hit(P<EdgeBoard> self, s16 a, s16 b) {
     bool hit = false;
     u8 span = self->hi - self->lo;
     u8 mode = self->mode;
@@ -108,7 +108,7 @@ struct TrainStart {  // the train fields the start copy writes
 // loaded engine (+18h is 1) is tied to the train and placed: its start (+7A8h, +7AAh), a fresh
 // number from the railway (004FD3AC +7E8h) when not `placed`, which also registers it (00440610);
 // any other engine is deleted.
-static P<u8> Train_Construct(P<u8> self, s32 kind, u32 owner, u8 placed, u8 x88) {
+P<u8> Train_Construct(P<u8> self, s32 kind, u32 owner, u8 placed, u8 x88) {
     *P<s16>(self + 0x2e) = -1;
     *P<s16>(self + 0x30) = -1;
     *P<s16>(self + 0x32) = -1;
@@ -125,11 +125,11 @@ static P<u8> Train_Construct(P<u8> self, s32 kind, u32 owner, u8 placed, u8 x88)
     mem_set(self + 0x38, 0, 0x20);
     mem_set(self + 0x10, 0, 0x10);
     *P<u32>(self + 0x60) = 0;
-    *P<u32>(self + 0x20) = new_object(0x20, 0x0040b500, (u8)placed);
+    *P<u32>(self + 0x20) = new_object(0x20, Ctor_477564, (u8)placed);
     *P<u32>(self + 0x28) = 0;
     mem_set(self + 0x10, 0, 0x10);
     *P<u16>(self + 0xc) = 0;
-    *P<u32>(self + 0x10) = new_object(0x450, 0x0040d500, kind, 2u, (u8)placed);
+    *P<u32>(self + 0x10) = new_object(0x450, Child40d_Construct, kind, 2u, (u8)placed);
     u32 engine = *P<u32>(self + *P<u16>(self + 0xc) * 4 + 0x10);
     if (engine != 0 && *P<u8>(engine + 0x18) == 1) {
         *P<u32>(engine + 0x44c) = self;
@@ -138,7 +138,7 @@ static P<u8> Train_Construct(P<u8> self, s32 kind, u32 owner, u8 placed, u8 x88)
         P<TrainStart>(self)->start_y = *P<s16>(info + 0x7aa);
         P<TrainStart>(self)->pos_x = P<TrainStart>(self)->start_x;
         *P<u32>(self + 8) = 0;
-        call_this(0x0044d740, self, 0u);
+        Group_SetMode(self, 0u);
         *P<u16>(self + 0x36) = 0;
         u32 rail = G<u32>(0x004fd3ac);
         if (*P<s32>(rail + 0x7c4) == 2) {
@@ -154,15 +154,15 @@ static P<u8> Train_Construct(P<u8> self, s32 kind, u32 owner, u8 placed, u8 x88)
             s32 num = ++*P<s32>(game + 0x7e8);
             u32 route = *P<u32>(self + 0x20);
             *P<u16>(self + 0x7a) = (u16)num;
-            call_this(0x0040b740, route, -1, -1, 0u);
+            Obj_LocateCell(route, -1, -1, 0u);
             s32 y = *P<s32>(*P<u32>(self + 0x20) + 0xc) + 0xc;
-            call_this(0x0040d890, *P<u32>(self + 0x10), y, -1);
+            Obj_PlaceChildren(*P<u32>(self + 0x10), y, -1);
             s16 row;
             if (y < 0) row = -1;
             else row = (s16)(y >> 4);
             Byte1 k;
             k.v = self[0x78];
-            call_this(0x00440610, G<u32>(0x004fd3ac), (u32)*P<u16>(self + 0x7a), *P<Byte1>(&k), (u8)self[0x7c], (s32)row, -1);
+            ChainBoard_Place(G<u32>(0x004fd3ac), (u32)*P<u16>(self + 0x7a), *P<Byte1>(&k), (u8)self[0x7c], (s32)row, -1);
         }
         *P<u8>(self.a + 0x89) = 0;
         *P<u8>(self.a + 0x8a) = 0;
@@ -170,11 +170,11 @@ static P<u8> Train_Construct(P<u8> self, s32 kind, u32 owner, u8 placed, u8 x88)
         if (placed == 0) {
             *P<u32>(self + 0x64) = 2;
             *P<u32>(self + 0x60) = 0;
-            call_this(0x0044d500, self, (u8)0);
+            Panel_SetShown(self, (u8)0);
         } else {
             *P<u32>(self + 0x60) = 2;
             *P<u32>(self + 0x64) = 0;
-            call_this(0x0044d500, self, (u8)1);
+            Panel_SetShown(self, (u8)1);
         }
     } else if (engine != 0) {
         call_virtual(engine, 0, 1u);
@@ -185,19 +185,19 @@ static P<u8> Train_Construct(P<u8> self, s32 kind, u32 owner, u8 placed, u8 x88)
 DECOMP_CONSTRUCTOR(0x0044be50, Train_Construct);
 
 // 0044c0b0: scalar-deleting destructor: runs 0044c0d0, then frees the object when bit 0 of the flags is set.
-static P<u32> Obj_0044c0b0_Destroy(P<u32> self, u8 flags) {
-    call_this(0x0044c0d0, self);
-    if (flags & 1) rt_call(0x00465cd0, self);
+P<u32> Obj_0044c0b0_Destroy(P<u32> self, u8 flags) {
+    Obj_Release(self);
+    if (flags & 1) crt_delete(self);
     return self;
 }
 DECOMP_THISCALL(0x0044c0b0, Obj_0044c0b0_Destroy);
 
 // 0044c0d0: destructor body (vtable 0047836C): releases the registration with 004FD3AC unless
 // +88h is set, deletes the objects at +10h..(count at +0Ch) and the one at +20h.
-static void Obj_Release(P<u8> self) {
+void Obj_Release(P<u8> self) {
     *P<u32>(self) = 0x47836c;
     if (G<u32>(0x004fd3ac) != 0 && *P<u8>(self + 0x88) == 0)
-        call_this(0x00440410, G<u32>(0x004fd3ac), *P<u16>(self + 0x7a), (u8)*P<u8>(self + 0x78), (u8)*P<u8>(self + 0x7c));
+        Obj_ReportAndContinue(G<u32>(0x004fd3ac), *P<u16>(self + 0x7a), (u8)*P<u8>(self + 0x78), (u8)*P<u8>(self + 0x7c));
     s32 i = 0;
     if (i <= (s32)*P<u16>(self + 0xc)) {
         P<u32> p = self + 0x10;
@@ -223,27 +223,27 @@ DECOMP_THISCALL(0x0044c0d0, Obj_Release);
 // several identical functions, and which one depends on the size, the number of references and the place of every
 // function in the link, dropped ones included. One of a set of 12 dropped functions.
 // Known: nothing but the set's result. This one: 32 bytes with 2 references to a variable, in front of 0044c150.
-#ifndef __clang__  // context only (VC5): dropped by the linker, only its size, references and place count
+// context only (VC5): dropped by the linker, only its size, references and place count
 void StandIn_0044c150_fold(u32 *p) { G<u32>(0x004fd378) = 1; G<u32>(0x004fd37c) = 2; }
-#endif
+// end of context only
 
 // STAND-IN FUNCTION StandIn_0044c150_foldb: INFERRED, made up (INFERRED.md, "Functions that the linker merged"). LINK keeps one of
 // several identical functions, and which one depends on the size, the number of references and the place of every
 // function in the link, dropped ones included. One of a set of 12 dropped functions.
 // Known: nothing but the set's result. This one: 48 bytes with 8 references to a variable, in front of 0044c150.
-#ifndef __clang__  // context only (VC5): dropped by the linker, only its size, references and place count
+// context only (VC5): dropped by the linker, only its size, references and place count
 void StandIn_0044c150_foldb(u32 *p) { G<u32>(0x004fd3ac) = G<u32>(0x004fd3c4); G<u32>(0x004fd3b0) = G<u32>(0x004fd378); G<u32>(0x004fd3a8) = G<u32>(0x004fd3bc); G<u32>(0x004fd37c) = G<u32>(0x004fd38c); }
-#endif
+// end of context only
 
 // 0044c150: stores the value at +64h and runs 0044d500 with 0 when it is 2, else 1.
-static void Obj_SetState64(P<u32> self, s32 v) {
+void Obj_SetState64(P<u32> self, s32 v) {
     self[0x64 / 4] = v;
     switch (v) {
     case 2:
-        call_this(0x0044d500, self, 0u);
+        Panel_SetShown(self, 0u);
         return;
     default:
-        call_this(0x0044d500, self, 1u);
+        Panel_SetShown(self, 1u);
     }
 }
 DECOMP_THISCALL(0x0044c150, Obj_SetState64);
@@ -261,16 +261,16 @@ struct PanelOwner {
     u8 pad3[4];
     u8 flag;       // +128h
 };
-static void Panel_Activate(P<u8> self, P<PanelOwner> owner, u32 flag) {
+void Panel_Activate(P<u8> self, P<PanelOwner> owner, u32 flag) {
     *P<u32>(self + 0x32) = owner->field_88;
     if (owner->active != 0 && owner->active != self.a) {
-        call_this(0x00412af0, owner, self);
+        ItemList_Append(owner, self);
         return;
     }
     owner->flag = 1;
     owner->active = self.a;
     *P<u32>(self + 0x64) = 5;
-    call_this(0x0044d500, self, (s8)1);
+    Panel_SetShown(self, (s8)1);
     u32 i = 0;
     P<u32> slot = self + 0x10;
     do {
@@ -280,9 +280,9 @@ static void Panel_Activate(P<u8> self, P<PanelOwner> owner, u32 flag) {
         *P<u32>(*P<u32>(*slot + 0x434) + 0x1c) = 5;
         slot++;
     } while (i <= *P<u16>(self + 0xc));
-    call_this(0x0044d740, self, 2u);
-    call_this(0x0044d500, self, (s8)1);
-    call_this(0x0044ce10, self, owner, flag);
+    Group_SetMode(self, 2u);
+    Panel_SetShown(self, (s8)1);
+    Train_PlaceOn(self, owner, flag);
     owner->mode = 0;
 }
 DECOMP_THISCALL(0x0044c170, Panel_Activate);
@@ -304,11 +304,11 @@ struct Host450 {  // up to three children in slots 1..3
 
 // 0044c220: makes the next child (0040d500 with the three arguments) in the next free slot; it
 // stays only if it reports ready (+18h is 1), and then points back at this host. Else false.
-static bool Host450_AddChild(P<Host450> self, u32 a, u32 b, u32 c) {
+bool Host450_AddChild(P<Host450> self, u32 a, u32 b, u32 c) {
     u16 i = self->count;
     if (i < 3 && self->slots[i + 1] == 0) {
         self->count = i + 1;
-        self->slots[self->count] = (P<Child450>)new_object(0x450, 0x0040d500, a, b, c);
+        self->slots[self->count] = (P<Child450>)new_object(0x450, Child40d_Construct, a, b, c);
         bool ok = true;
         P<Child450> child = self->slots[self->count];
         if (child != 0 && child->ready == ok) {
@@ -324,14 +324,10 @@ static bool Host450_AddChild(P<Host450> self, u32 a, u32 b, u32 c) {
     return false;
 }
 DECOMP_THISCALL(0x0044c220, Host450_AddChild);
-#ifdef __clang__
-#define DELETE_OBJ(p) do { u32 delete_target = (p); if (delete_target != 0) call_virtual(delete_target, 0, 1u); } while (0)
-#else
 struct DeletedObject {
     virtual ~DeletedObject();
 };
 #define DELETE_OBJ(p) delete (DeletedObject*)(u32)(p)
-#endif
 
 struct SlotHolder4 {
     u8 pad0[0xc];
@@ -341,7 +337,7 @@ struct SlotHolder4 {
 };
 // 0044c310: deletes the object in slot i (+10h, i 0..3), drops the count at +0Ch and shifts the
 // later slots down. False when i is out of range or the slot is empty.
-static bool SlotHolder4_Remove(P<SlotHolder4> self, u32 i) {
+bool SlotHolder4_Remove(P<SlotHolder4> self, u32 i) {
     SlotHolder4* h = self.n();
     if (i > 3) return false;
     if (h->slots[i] == 0u) return false;
@@ -365,7 +361,7 @@ struct SlotObj {
     s32 state;  // 42C
 };
 // 0044c370: is any of the three slots at +14h..+1Ch filled with an object whose state (+42Ch) is 2?
-static bool Obj_AnySlotState2(P<SlotOwner> self) {
+bool Obj_AnySlotState2(P<SlotOwner> self) {
     bool found = false;
     u32 i = 1;
     P<u32> p = &self->slots[0];
@@ -477,11 +473,11 @@ struct Train {
 static void Train_Prepare(P<Train> self) {
     if (self->busy) return;
     self->busy = 1;
-    call_this(0x0044cb10, self);
+    Train_Turn(self);
     self->busy = 0;
 }
 // 0044c3a0: x
-static void Train_Step(P<Train> self) {
+void Train_Step_44c3a0(P<Train> self) {
     u32 moves = 0;
     if (self->prepare) {
         u32 nd = self->dir == 0;
@@ -490,7 +486,7 @@ static void Train_Step(P<Train> self) {
         if (dir != nd) Train_Prepare(self);  // (always true; likely an inline direction setter)
     }
     if (self->countdown > 0) {
-        if (--self->countdown == 1 && self->state == 1) call_this(0x0044d740, self, 2u);
+        if (--self->countdown == 1 && self->state == 1) Group_SetMode(self, 2u);
     }
     u32 s = self->state;
     if (s != 0 && s != 4 && self->hstate != 2 && self->hstate != 3 && self->vstate != 2 && self->speed != 0 &&
@@ -500,10 +496,10 @@ static void Train_Step(P<Train> self) {
         if (piece) {
             switch (piece->action) {
                 case 1: Train_Prepare(self);  // and as 0
-                case 0: call_this(0x0044d740, self, 2u);
+                case 0: Group_SetMode(self, 2u);
                 default: run = true; break;
                 case 2:
-                    if (s != 1) call_this(0x0044d740, self, 1u);
+                    if (s != 1) Group_SetMode(self, 1u);
                     run = false;
                     break;
             }
@@ -516,14 +512,14 @@ static void Train_Step(P<Train> self) {
             if (view->hstate == 2 || view->vstate == 2) {
                 moves = 1;
             } else {
-                if (!call_this<bool>(0x0040bbd0, view, self)) break;
+                if (!RouteView_Move(view, self)) break;
                 moves++;
                 view = self->view;
                 if (view->hstate == 2 || view->hstate == 3) {
                     moves = 1;
                 } else if (self->vstate != 2 && view->vstate == 2) {
                     self->vstate = 1;
-                    call_this(0x0044d500, self, 1u);
+                    Panel_SetShown(self, 1u);
                     moves = 1;
                 }
             }
@@ -534,15 +530,15 @@ static void Train_Step(P<Train> self) {
                 if (id == 0x1808 && front->outside && !front->vend && !front->hend) {
                     if (self->smoke == 10) {
                         P<TrainRec> rec = front->rec;
-                        call_this(0x00423ab0, 0x004fd220u, 0x3883u, 0u, 0x57u, rec->x + 2, rec->y - 0x12, 0u);
+                        Scene_AddItem(0x004fd220u, 0x3883u, 0u, 0x57u, rec->x + 2, rec->y - 0x12, 0u);
                         self->smoke = 0;
                     }
                     self->smoke += 1;
                 }
                 if (self->dir == 0) {
-                    for (u8 b = 0; b < self->last + 1; b++) call_this(0x0040d940, *P<u32>(P<u8>(self) + 0x10 + b * 4), self, moves);
+                    for (u8 b = 0; b < self->last + 1; b++) Car_Step(*P<u32>(P<u8>(self) + 0x10 + b * 4), self, moves);
                 } else if (self->dir == 1) {
-                    for (s8 k = (s8)self->last; k > -1; k--) call_this(0x0040d940, self->cars[k], self, moves);
+                    for (s8 k = (s8)self->last; k > -1; k--) Car_Step(self->cars[k], self, moves);
                 }
             }
             piece = self->view->piece;
@@ -550,10 +546,10 @@ static void Train_Step(P<Train> self) {
                 switch (piece->action) {
                     case 1:
                         Train_Prepare(self);
-                        call_this(0x0044d740, self, 2u);
+                        Group_SetMode(self, 2u);
                         break;
-                    case 0: call_this(0x0044d740, self, 2u); break;
-                    case 2: if (self->state != 1) call_this(0x0044d740, self, 1u); break;
+                    case 0: Group_SetMode(self, 2u); break;
+                    case 2: if (self->state != 1) Group_SetMode(self, 1u); break;
                 }
             }
             if (self->hstate == 1) {
@@ -569,13 +565,13 @@ static void Train_Step(P<Train> self) {
                     switch (self->view->piece->kind->id) {
                         case 0xc42: case 0xc44: case 0xc46: case 0xc48:  // stays
                             self->hstate = 3;
-                            call_this(0x0044d500, self, 0u);
+                            Panel_SetShown(self, 0u);
                             self->stay = 1;
                             break;
                         default: {
-                            u32 station = call_this(0x0041e1f0, 0x004a9990u, 0u);
-                            if (station) call_this(0x0044f3a0, station, self);
-                            else call_this(0x0044d740, self, 3u);
+                            u32 station = Town_PickItem(0x004a9990u, 0u);
+                            if (station) Queue_Append(station, self);
+                            else Group_SetMode(self, 3u);
                         }
                     }
                     break;  // out of the steps
@@ -583,10 +579,10 @@ static void Train_Step(P<Train> self) {
             } else if (self->vstate == 1 && self->cars[0]->vend == 2 && self->cars[self->last]->vend == 2) {
                 // arrived (vertically): into the shed below
                 self->vstate = 2;
-                call_this(0x0044d500, self, 0u);
+                Panel_SetShown(self, 0u);
                 self->view->vstate = 2;
                 P<TrainPiece> p = self->view->piece;
-                u32 shed = call_this(0x00455620, 0x004aad08u, (s16)p->col, (s16)(p->row + 1), (s16)0);
+                u32 shed = World_ObjectAt(0x004aad08u, (s16)p->col, (s16)(p->row + 1), (s16)0);
                 if (!shed) return;
                 *P<u32>(shed + 0x120) = self;
                 call_virtual(shed, 0x1c, 1u);
@@ -594,24 +590,24 @@ static void Train_Step(P<Train> self) {
                 self->shed_id = *P<u32>(shed + 0x88);
                 return;
             }
-            if (self->vstate == 5 || self->vstate == 4) call_this(0x0044c9b0, self);
+            if (self->vstate == 5 || self->vstate == 4) Panel_ResetIfIdle(self);
         }
         if (self->stay == 0 && self->hstate != 2 && self->hstate != 3) {
             for (u8 b = 0; b < self->last + 1; b++) {
                 P<TrainCar> c = self->cars[b];
-                if (c->smoke) call_this(0x0040ef20, c->smoke, c->x, c->y);
+                if (c->smoke) Sound_SetSpot(c->smoke, c->x, c->y);
             }
         }
     }
 done:
     s32 s60 = self->hstate;
     if (s60 == 2 || (s60 == 3 && self->stay != 1)) {
-        if (!call_this(0x00455620, 0x004aad08u, (s16)self->col, (s16)(self->row + 1), (s16)0)) {
-            u32 station = call_this(0x0041e1f0, 0x004a9990u, 4u);
+        if (!World_ObjectAt(0x004aad08u, (s16)self->col, (s16)(self->row + 1), (s16)0)) {
+            u32 station = Town_PickItem(0x004a9990u, 4u);
             if (station) {
-                call_this(0x0044f3a0, station, self);
+                Queue_Append(station, self);
             } else {
-                call_this(0x0044d740, self, 3u);
+                Group_SetMode(self, 3u);
                 return;
             }
         }
@@ -620,17 +616,17 @@ done:
         if (self->wait > 0) {
             self->wait -= 1;
         } else {
-            call_this(0x0044d740, self, 0u);
+            Group_SetMode(self, 0u);
             Train* t = self.n();
             t->wait = 0;
-            call_this(0x0044d6c0, self, (u16)t->track);
+            Group_Select(self, (u16)t->track);
             u32 dir = self->dir;
             u32 nd = dir == 0;
             // STAND-IN: an empty test (a debug-only check's remains): nd used twice is an allocator value, so it
             // takes ECX without a rotation step, as in the original (in a one-pass loop on a variable: see above).
             { s32 once = 0; do { if (nd == 0) { } } while (once); }
-            if (dir != nd && !self->busy && call_this<bool>(0x0044d630, self)) Train_Prepare(self);
-            call_this(0x0044d740, self, 2u);
+            if (dir != nd && !self->busy && Holder44_SameLink(self)) Train_Prepare(self);
+            Group_SetMode(self, 2u);
         }
     }
     if (moves && (self->vstate == 0 || (self->vstate > 3 && self->vstate <= 5))) {
@@ -638,22 +634,22 @@ done:
         u32 ty = view->y < 0 ? 0xffffffffu : (u32)(view->y >> 4);
         u32 tx = view->x < 0 ? 0xffffffffu : (u32)(view->x >> 4);
         u32 y = (u32)(s32)(s16)ty, x = (u32)(s32)(s16)tx;
-        call_this(0x00440610, G<u32>(0x004fd3ac), (u32)self->net_id, *P<Byte1>(&self->net_a), (u8)self->net_b, x, y);
+        ChainBoard_Place(G<u32>(0x004fd3ac), (u32)self->net_id, *P<Byte1>(&self->net_a), (u8)self->net_b, x, y);
     }
     P<TrainPiece> piece = self->view->piece;
     if (piece && self->vstate != 2 && self->hstate != 2 && self->hstate != 3) {
         switch (piece->kind->id) {
-            case 0xc5c: case 0xc5e: case 0xc60: call_this(0x00440a50, G<u32>(0x004fd3ac), self);
+            case 0xc5c: case 0xc5e: case 0xc60: Obj_SetCurrent_440a50(G<u32>(0x004fd3ac), self);
         }
     }
 }
-DECOMP_THISCALL(0x0044c3a0, Train_Step);
+DECOMP_THISCALL(0x0044c3a0, Train_Step_44c3a0);
 
 // 0044c9b0: when the panel's selected member (mode 0: the last one's second part at +434h;
 // mode 1: the first one's first part at +430h) is idle (+1Ch is 0) and its target isn't of kind 4:
 // resets +64h, runs 0044d500, clears the owner record found by 00455620 (at 004AAD08 for the
 // position at +32h/+34h plus one row) and sets the position to -1.
-static void Panel_ResetIfIdle(P<u8> self) {
+void Panel_ResetIfIdle(P<u8> self) {
     P<u8> part;
     if ((*P<u32>(self + 8) == 0 &&
          (part = *P<u32>(*P<u32>(self + *P<u16>(self + 0xc) * 4 + 0x10) + 0x434), *P<u32>(part + 0x1c) == 0) &&
@@ -662,8 +658,8 @@ static void Panel_ResetIfIdle(P<u8> self) {
          (part = *P<u32>(*P<u32>(self + 0x10) + 0x430), *P<u32>(part + 0x1c) == 0) &&
          *P<u32>(*P<u32>(part + 0x14) + 0x10c) != 4)) {
         *P<u32>(self + 0x64) = 0;
-        call_this(0x0044d500, self, (s8)1);
-        P<u8> rec = call_this(0x00455620, 0x004aad08u, (s16)*P<s16>(self + 0x32), (s16)(*P<s16>(self + 0x34) + 1), 0u);
+        Panel_SetShown(self, (s8)1);
+        P<u8> rec = World_ObjectAt(0x004aad08u, (s16)*P<s16>(self + 0x32), (s16)(*P<s16>(self + 0x34) + 1), 0u);
         if (rec != 0) {
             *P<u32>(rec + 0x11c) = 0;
             *P<u8>(rec + 0x128) = 0;
@@ -695,26 +691,26 @@ struct GroupState {
 // 0044ca50: reacts to the state at +110h of the object that +20h points to (via +14h): 0 or 1 switch the
 // group to mode 2 (state 1 first runs 0044CB10 once, guarded by +5Ah); 2 switches to mode 1 unless it is
 // already 1 and gives false. False too when the group has no mode (+5Ch) or no such object.
-static bool Group_OnState(P<GroupState> self) {
+bool Group_OnState(P<GroupState> self) {
     s32 mode = self->mode;
     if (mode != 0) {
         P<GroupTarget> o = self->link->target;
         if (o != 0) {
             switch (o->state) {
             case 0:
-                call_this(0x0044d740, self, 2u);
+                Group_SetMode(self, 2u);
                 break;
             case 1:
                 if (self->busy == 0) {
                     self->busy = 1;
-                    call_this(0x0044cb10, self);
+                    Train_Turn(self);
                     self->busy = 0;
                 }
-                call_this(0x0044d740, self, 2u);
+                Group_SetMode(self, 2u);
                 break;
             case 2:
                 if (mode == 1) return false;
-                call_this(0x0044d740, self, 1u);
+                Group_SetMode(self, 1u);
                 return false;
             }
             return true;
@@ -727,7 +723,7 @@ DECOMP_THISCALL(0x0044ca50, Group_OnState);
 
 // 0044cab0: does any of the object's parts (pointer list at 10h, count - 1 at
 // 0Ch) sit on layer 1? Remembers the answer at offset 2Ch.
-static u8 Obj_AnyPartOnLayer1(P<u8> self) {
+u8 Obj_AnyPartOnLayer1(P<u8> self) {
     s32 last = *P<u16>(self + 0xc);
     self[0x2c] = 0;
     for (s32 i = 0; i <= last; i++) {
@@ -741,10 +737,10 @@ static u8 Obj_AnyPartOnLayer1(P<u8> self) {
 DECOMP_THISCALL(0x0044cab0, Obj_AnyPartOnLayer1);
 
 // 0044caf0: runs 0044cb10 once at a time (flag at +5Ah is set while it runs); false when already running, else its result.
-static u8 Obj_RunGuarded(P<u8> self) {
+u8 Obj_RunGuarded(P<u8> self) {
     if (*P<u8>(self + 0x5a)) return 0;
     *P<u8>(self + 0x5a) = 1;
-    u8 r = call_this<u8>(0x0044cb10, self);
+    u8 r = Train_Turn(self);
     *P<u8>(self + 0x5a) = 0;
     return r;
 }
@@ -803,7 +799,7 @@ struct TurnTrain {
     s32 shed;       // +64h
 };
 #pragma pack()
-static u8 Train_Turn(P<TurnTrain> self) {
+u8 Train_Turn(P<TurnTrain> self) {
     if (self->shed == 2 || self->arrive == 2 || self->arrive == 3) return 0;
     switch (self->arrive) {
     case 1: self->arrive = 4; break;
@@ -811,8 +807,8 @@ static u8 Train_Turn(P<TurnTrain> self) {
     }
     self->reversed = self->reversed == 0;
     for (s32 i = 0; i <= self->last; i++) {
-        call_this(0x0040cd60, P<TurnCar>(self->cars[i])->tileA, self);
-        call_this(0x0040cd60, P<TurnCar>(self->cars[i])->tileB, self);
+        Mover_Step(P<TurnCar>(self->cars[i])->tileA, self);
+        Mover_Step(P<TurnCar>(self->cars[i])->tileB, self);
         P<TurnCar> car = self->cars[i];
         s32 m = car->hmode;
         if (m > 0) {
@@ -841,39 +837,39 @@ static u8 Train_Turn(P<TurnTrain> self) {
             }
         case 4:
             car->vmode = 1;
-            call_this(0x0040e440, self->cars[i], self);
+            Obj_UpdateMode(self->cars[i], self);
             break;
         }
     }
     P<TurnPiece>(P<TurnView>(self->view)->piece)->users--;
     u8 ok;
     if (self->reversed == 1) {
-        call_this(0x0040b5d0, self->view, P<TurnCar>(self->cars[self->last])->tileB);
+        Obj_CopyFields(self->view, P<TurnCar>(self->cars[self->last])->tileB);
         P<TurnPiece>(P<TurnView>(self->view)->piece)->users++;
-        for (s32 n = 12; n != 0; n--) ok = call_this<u8>(0x0040bbd0, self->view, self);
+        for (s32 n = 12; n != 0; n--) ok = (u8)RouteView_Move(self->view, self);
     } else {
-        call_this(0x0040b5d0, self->view, P<TurnCar>(self->cars[0])->tileA);
+        Obj_CopyFields(self->view, P<TurnCar>(self->cars[0])->tileA);
         P<TurnPiece>(P<TurnView>(self->view)->piece)->users++;
         for (s32 k = 0; k < 12; k++) {
-            ok = call_this<u8>(0x0040bbd0, self->view, self);
+            ok = (u8)RouteView_Move(self->view, self);
             if (ok == 0) break;
         }
     }
     if (self->arrive == 4 && P<TurnView>(self->view)->horiz == 2) P<TurnView>(self->view)->horiz = 4;
-    call_this(0x0040cc20, self->view);
-    call_this(0x0040cc90, self->view);
+    Mover_CheckEdges(self->view);
+    Mover_CheckBox(self->view);
     switch (P<TurnView>(self->view)->vert) {
     case 1:
     case 2:
         self->shed = 1;
-        call_this(0x0044d500, self, (s8)1);
+        Panel_SetShown(self, (s8)1);
         return ok;
     case 0:
         if (P<TurnCar>(self->cars[0])->vmode != 4 && P<TurnCar>(self->cars[0])->vmode != 5) {
             s32 v = P<TurnCar>(self->cars[self->last])->vmode;
             if (v != 4 && v != 5) {
                 if (self->shed == 0) break;
-                P<TurnShed> shed = call_this(0x00455620, 0x004aad08u, (s16)self->shedX, (s16)(self->shedY + 1), (s16)0);
+                P<TurnShed> shed = World_ObjectAt(0x004aad08u, (s16)self->shedX, (s16)(self->shedY + 1), (s16)0);
                 if (shed != 0 && shed->owner == self.a) {
                     shed->busy = 0;
                     shed->open = 0;
@@ -883,14 +879,14 @@ static u8 Train_Turn(P<TurnTrain> self) {
                 self->shedX = -1;
                 self->shedY = -1;
                 self->shed = 0;
-                call_this(0x0044d500, self, (s8)1);
+                Panel_SetShown(self, (s8)1);
                 return ok;
             }
         }
     case 4:
     case 5:
         self->shed = 4;
-        call_this(0x0044d500, self, (s8)1);
+        Panel_SetShown(self, (s8)1);
         break;
     }
     return ok;
@@ -951,15 +947,15 @@ struct RailTrain {  // a train placed on a piece
 // (+20h) takes the last car's and its place on the grid; then the cars are spaced 26h apart along the piece's
 // kind (1-4, 7-10), from the first car (+8 == 0) or backwards from the last (+8 == 1). True.
 // DECOMP_FUNCS 213: STAND-IN, register choices of 0044ce10 in this file
-static bool Train_PlaceOn(P<RailTrain> self, P<RailPiece> piece, u8 keep_dir) {
+bool Train_PlaceOn(P<RailTrain> self, P<RailPiece> piece, u8 keep_dir) {
     u32 mode = 0;
     P<RailPos> front = 0u;
     if (piece == 0) return false;
     P<RailShape> shape = piece->shape;
-    if (call_this<bool>(0x0044bd10, shape)) {
+    if (Item_IsKind1to4(shape)) {
         mode = 2;
         self->x2e = *P<u32>(&piece->x);
-    } else if (call_this<bool>(0x0044bd30, shape)) {
+    } else if (Item_IsKind7to10(shape)) {
         mode = 1;
         call_virtual(piece, 0x1c, 1u);
     }
@@ -1118,7 +1114,7 @@ DECOMP_THISCALL(0x0044ce10, Train_PlaceOn);
 // 0044d4c0: the train's engine record, when it has one of type 7 (+10Ch):
 // found through the first car (+10h, record +430h) or, when the flag at +8 is
 // clear, the last car (index 16-bit at +0Ch, record +434h); its +14h. Else 0.
-static u32 Train_EngineRecord(P<u8> self) {
+u32 Train_EngineRecord(P<u8> self) {
     u32 rec;
     if (*P<u32>(self + 8) == 0) {
         u32 last = *P<u32>(self + 0x10 + (u32)*P<u16>(self + 0xc) * 4);
@@ -1154,23 +1150,23 @@ struct PanelS {
     u8 pad3[4];
     u32 locked;      // +68h
 };
-static void Panel_SetShown(P<PanelS> self, s8 flag) {
+void Panel_SetShown(P<PanelS> self, s8 flag) {
     if (self->state != 2 && self->state != 3 && self->locked == 0) {
         P<P<PanelMember> > slot = &self->member[0];
-        if (self->member[0]->image == 0) call_this(0x0040e130, self->member[0]);
+        if (self->member[0]->image == 0) Obj_ApplyEntryValue(self->member[0]);
         for (s32 i = 0; i <= self->last; i++, slot++) {
             P<PanelMember> obj = *slot;
             if (obj != 0) {
                 if ((flag != 0 && obj->shown == 0) || (flag == 0 && obj->shown != 0)) {
                     obj->shown = flag;
-                    call_this(0x00455840, 0x004aad08u, *P<Rect>((*slot).a + 8));
+                    ScreenUpdates_MarkRect(0x004aad08u, *P<Rect>((*slot).a + 8));
                     u32 image = (*slot)->image;
                     if (image != 0) {
                         u32 kind;
                         if (flag == 0 || (kind = self->kind) == 0 || kind == 1 || kind == 4)
-                            call_this(0x0040ee00, image);
+                            Player_Stop(image);
                         else
-                            call_this(0x0040ee20, image);
+                            Activator_Play(image);
                     }
                 }
             }
@@ -1181,12 +1177,12 @@ DECOMP_THISCALL(0x0044d500, Panel_SetShown);
 
 // 0044d5e0: runs 0044CB10 (guarded by the flag at +5Ah) when the value at +8 differs from the
 // argument and (the second argument is set or 0044D630 says yes).
-static void Obj_RunIfChanged(P<u8> self, u32 value, u8 force) {
+void Obj_RunIfChanged(P<u8> self, u32 value, u8 force) {
     if (*P<u32>(self + 8) != value && *P<u8>(self + 0x5a) == 0) {
-        if (force == 0 && !call_this<bool>(0x0044d630, self)) return;
+        if (force == 0 && !Holder44_SameLink(self)) return;
         if (*P<u8>(self + 0x5a) == 0) {
             *P<u8>(self + 0x5a) = 1;
-            call_this(0x0044cb10, self);
+            Train_Turn(self);
             *P<u8>(self + 0x5a) = 0;
         }
     }
@@ -1221,7 +1217,7 @@ struct Item44 {
 
 // 0044d630: true unless both this object's owner and the chosen item's own link lead to
 // valid values (0044bd10 / 0044bd30) that differ; false when it is in state 4 or flagged.
-static bool Holder44_SameLink(P<Holder44> self) {
+bool Holder44_SameLink(P<Holder44> self) {
     bool same = true;
     if (self->state == 4 || self->flag != 0) return false;
     P<Slot44B> item;
@@ -1233,11 +1229,11 @@ static bool Holder44_SameLink(P<Holder44> self) {
     P<Link44> a = owner->link;
     if (a != 0) {
         u32 va = a->value;
-        if (call_this<bool>(0x0044bd10, va) || call_this<bool>(0x0044bd30, va)) {
+        if (Item_IsKind1to4(va) || Item_IsKind7to10(va)) {
             P<Link44> b = item->link;
             if (b != 0) {
                 u32 vb = b->value;
-                if (call_this<bool>(0x0044bd10, vb) || call_this<bool>(0x0044bd30, vb))
+                if (Item_IsKind1to4(vb) || Item_IsKind7to10(vb))
                     if (vb != va) same = false;
             }
         }
@@ -1252,7 +1248,7 @@ struct SelGroup { u8 pad0[0x10]; P<SelMember> member; u8 pad14[0x24 - 0x14]; s16
 // 0044d6c0: selects the button whose id (+24h or +26h) equals `id` on the member object (+10h):
 // stores it at +58h, calls the member's method 1Ch (0 for the first id, 1 for the second), then
 // method 20h with the member's value at +54h. Returns the id at +58h (0 without a member).
-static s16 Group_Select(P<SelGroup> self, s16 id) {
+s16 Group_Select(P<SelGroup> self, s16 id) {
     P<SelMember> m = self->member;
     if (m == 0) return 0;
     if (id == self->id1) {
@@ -1272,9 +1268,9 @@ DECOMP_THISCALL(0x0044d6c0, Group_Select);
 
 // 0044d720: runs 0044d740 with the new value unless it equals the current one at +5Ch
 // (or the current is 1 and the new one is not 0).
-static void Obj_SetState5C(P<u32> self, u32 v) {
+void Obj_SetState5C(P<u32> self, u32 v) {
     u32 cur = self[0x5c / 4];
-    if (cur != v && (cur != 1 || v == 0)) call_this(0x0044d740, self, v);
+    if (cur != v && (cur != 1 || v == 0)) Group_SetMode(self, v);
 }
 DECOMP_THISCALL(0x0044d720, Obj_SetState5C);
 
@@ -1282,7 +1278,7 @@ DECOMP_THISCALL(0x0044d720, Obj_SetState5C);
 // 0, 4 and 1 reset what they need and run 0040EE00 on the 48h object of each slot at +10h; every
 // other mode (when not busy at +68h and not in state 2 or 3 at +60h) runs 0040E130 on the first
 // slot if needed and 0040EE20 on each.
-static void Group_SetMode(P<u8> self, s32 mode) {
+void Group_SetMode(P<u8> self, s32 mode) {
     if (*P<s32>(self + 0x5c) == mode) return;
     if (*P<u8>(self + 0x90) != 0) return;
     *P<s32>(self + 0x5c) = mode;
@@ -1292,9 +1288,9 @@ static void Group_SetMode(P<u8> self, s32 mode) {
         if (*P<s32>(self + 0x60) == 2) return;
         if (*P<s32>(self + 0x60) == 3) return;
         P<u32> p = self + 0x10;
-        if (*P<s32>(*P<u32>(self + 0x10) + 0x48) == 0) call_this(0x0040e130, *P<u32>(self + 0x10));
+        if (*P<s32>(*P<u32>(self + 0x10) + 0x48) == 0) Obj_ApplyEntryValue(*P<u32>(self + 0x10));
         for (s32 i = 0; i <= (s32)*P<u16>(self + 0xc);) {
-            if (*P<u32>(*p + 0x48) != 0) call_this(0x0040ee20, *P<u32>(*p + 0x48));
+            if (*P<u32>(*p + 0x48) != 0) Activator_Play(*P<u32>(*p + 0x48));
             i++;
             p = p + 1;
         }
@@ -1309,7 +1305,7 @@ static void Group_SetMode(P<u8> self, s32 mode) {
         if (i <= (s32)*P<u16>(self + 0xc)) {
             P<u32> p = self + 0x10;
             do {
-                if (*P<u32>(*p + 0x48) != 0) call_this(0x0040ee00, *P<u32>(*p + 0x48));
+                if (*P<u32>(*p + 0x48) != 0) Player_Stop(*P<u32>(*p + 0x48));
                 i++;
                 p = p + 1;
             } while (i <= (s32)*P<u16>(self + 0xc));

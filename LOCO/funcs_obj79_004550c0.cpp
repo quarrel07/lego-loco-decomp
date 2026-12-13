@@ -1,5 +1,5 @@
 // obj79_004550c0: object 79 of the game code, functions 004550c0..00458800; where it starts: guess (config/files.tsv)
-#include "decomp/decomp.h"
+#include "game/functions.h"
 // DECOMP_SYMBOLS 16: STAND-IN, the names the original's headers declared in front of this object's code
 #include <math.h>
 #include <stdlib.h>
@@ -43,10 +43,10 @@ static const u32 BitMasks = 0x0047f108;  // 80h >> n for n = 0..7: a bitmap bit,
 // row of its upper part): checks the cells (004553e0, a dry run first in play), makes the object (0041dd80),
 // enters it in the lower layers its base fills and the upper layers its top fills (marking those cells in
 // the redraw bitmap 4FD18Ch), and moves it there (slot 0Ch). Returns the object, or 0.
-static u32 Grid_Place(P<PlaceGrid> self, u32 id, s16 x, s16 y, u8 at_base, u32 arg) {
+u32 Grid_Place(P<PlaceGrid> self, u32 id, s16 x, s16 y, u8 at_base, u32 arg) {
     P<PlacedObj> obj = 0u;
     if (x < 0 || x > self->w || y < 0 || y > self->h) return 0;
-    P<PieceKind> piece = call_this(0x00446ea0, 0x004855e8u, id);
+    P<PieceKind> piece = Text_GetByPointer(0x004855e8u, id);
     if (piece == 0) return 0;
     u16 top_h = piece->top_h;
     u16 top_w = piece->top_w;
@@ -55,9 +55,9 @@ static u32 Grid_Place(P<PlaceGrid> self, u32 id, s16 x, s16 y, u8 at_base, u32 a
     if (at_base == 1) top = y;
     else top = y - rise;
     if (top < 0) return 0;
-    if (G<u8>(0x004fd3dc) != 0 && !call_this<u8>(0x004553e0, self, (u8)0, piece, (s16)x, (s16)(top + rise), arg)) return 0;
-    if (call_this<u8>(0x004553e0, self, (u8)1, piece, (s16)x, (s16)(top + rise), arg)) {
-        obj = call_this(0x0041dd80, 0x004a9990u, id);
+    if (G<u8>(0x004fd3dc) != 0 && !Grid_CheckPiece(self, (u8)0, piece, (s16)x, (s16)(top + rise), arg)) return 0;
+    if (Grid_CheckPiece(self, (u8)1, piece, (s16)x, (s16)(top + rise), arg)) {
+        obj = (u32)Maker41d_Make(0x004a9990u, id);
         if (obj != 0) {
             for (s16 j = 0; j < piece->h; j++) {
                 for (s16 i = 0; i < piece->w; i++) {
@@ -139,10 +139,10 @@ static inline u32 Grid_Cell(P<Grid> grid, s16 x, s16 y, s16 layer) { return grid
 // height (+40h), or when its kind-3 check (0044bd10, 0044bdb0) fails; then for every filled cell of the piece
 // whose grid cell holds an object: in play (4FD3DCh) a fixed object (+C0h) fails the check unless 4855ACh is 0
 // or the mode (4851F4h) is 3 or 1; when `act`, plays sound 5024h at x, y and hands the object to 00455ab0.
-static u8 Grid_CheckPiece(P<Grid> self, u8 act, P<Piece> piece, s16 x, s16 y, u32 arg) {
+u8 Grid_CheckPiece(P<Grid> self, u8 act, P<Piece> piece, s16 x, s16 y, u32 arg) {
     u8 ok = 1;
     if (piece->w + x > self->w || piece->h + y > self->h) goto fail;
-    if (piece->kind == 3 && call_this<u8>(0x0044bd10, piece) == 1) ok = call_this<u8>(0x0044bdb0, piece, (s16)x, (s16)y);
+    if (piece->kind == 3 && (u8)Item_IsKind1to4(piece) == 1) ok = (u8)Edge_Hit(piece, (s16)x, (s16)y);
     if (ok == 1 && piece->w != 0 && piece->h != 0) {
         ok = 1;
         for (s16 k = 0; k < piece->d; k++) {
@@ -154,9 +154,9 @@ static u8 Grid_CheckPiece(P<Grid> self, u8 act, P<Piece> piece, s16 x, s16 y, u3
                     if (G<u8>(0x004fd3dc) == 1 && tile->fixed == 1 &&
                         (G<u8>(0x004855ac) == 0 || PlayModeIs(3) || PlayModeIs(1))) {
                         if (act) {
-                            call_this(0x004479d0, 0x004855e8u, 0x5024u, x * 16, y * 16, 4u);
+                            Sounds_Play(0x004855e8u, 0x5024u, x * 16, y * 16, 4u);
                             u32 obj = Grid_Cell(self, i + x, j + y, k);
-                            if (obj != 0) call_this(0x00455ab0, self, obj, arg);
+                            if (obj != 0) Grid_Remove(self, obj, arg);
                         }
                     } else {
                         ok = 0;
@@ -188,7 +188,7 @@ struct WorldGrid {
 };
 
 // 00455620: the object in cell (x, y) on a layer, or 0 outside the grid.
-static u32 World_ObjectAt(P<u8> self, s16 x, s16 y, s16 layer) {
+u32 World_ObjectAt(P<u8> self, s16 x, s16 y, s16 layer) {
     if (x < 0 || x > 0x51 || y < 0 || y > 0x41) return 0;
     return P<WorldGrid>(self)->cell[x][y].slot[layer];
 }
@@ -197,7 +197,7 @@ DECOMP_THISCALL(0x00455620, World_ObjectAt);
 // 00455670: the topmost object in cell (x, y): scans down from the cell's top
 // index (signed byte at +38h of the cell) through its slots (from +1Ch) and
 // returns the first non-empty one, writing its index; 0 when none.
-static u32 World_TopObjectAt(P<u8> self, s16 x, s16 y, P<u16> index_out) {
+u32 World_TopObjectAt(P<u8> self, s16 x, s16 y, P<u16> index_out) {
     u32 result = 0;
     if (x < 0 || x > 0x51 || y < 0 || y > 0x41) return 0;
     for (s16 i = P<WorldGrid>(self)->cell[x][y].top; i >= 0; i--) {
@@ -215,7 +215,7 @@ DECOMP_THISCALL(0x00455670, World_TopObjectAt);
 // 004556f0: a map of 16x16-pixel cells (65 columns by 64 slots of 4 bytes each);
 // returns the item in the cell's current slot (the signed byte at +80h of the cell
 // picks the slot). Negative coordinates count as cell -1.
-static u32 CellMap_ItemAt(P<u8> self, s32 x, s32 y) {
+u32 CellMap_ItemAt(P<u8> self, s32 x, s32 y) {
     s16 cx;
     s16 cy;
     if (x < 0) cx = -1;
@@ -246,7 +246,7 @@ static inline P<CellItem> CellMap_At(P<u8> map, s16 cx, s16 cy, s16 slot) {
 // 00455740: the value at +88h of the item in cell (cx, cy), slot `slot`, or (-1, -1) when the slot is
 // empty or the cell is outside the map. Matched with the lookup as an inline helper and one result
 // local that starts as (-1, -1).
-static CellPair CellMap_ItemValue(P<u8> self, s16 cx, s16 cy, s16 slot) {
+CellPair CellMap_ItemValue(P<u8> self, s16 cx, s16 cy, s16 slot) {
     CellPair value;
     value.a = -1;
     value.b = -1;
@@ -272,7 +272,7 @@ static inline P<GridObject> WorldGrid_At(P<u8> grid, s16 x, s16 y, s16 layer) {
 }
 // 004557c0: the id at +88h of the object in grid cell (x, y), layer `layer`, or (-1, -1) when the cell
 // is empty or outside the grid (00455740's twin for the world grid).
-static GridPos* World_ObjectIdAt(P<u8> self, GridPos* out, s16 x, s16 y, s16 layer) {
+GridPos* World_ObjectIdAt(P<u8> self, GridPos* out, s16 x, s16 y, s16 layer) {
     GridPos id;
     id.x = -1;
     id.y = -1;
@@ -293,7 +293,7 @@ struct ScreenUpdates {  // the fields of the screen-update manager used here
     s16 width;  // +3Eh: tiles across
     s16 height;  // +40h: tiles down
 };
-static void ScreenUpdates_MarkRect(P<ScreenUpdates> self, Rect r) {
+void ScreenUpdates_MarkRect(P<ScreenUpdates> self, Rect r) {
     u32 mode = G<u32>(0x004851f4);
     if (Mode_Is(mode, 4) || Mode_Is(mode, 3)) {
         s16 x0 = TileOf(r.left);
@@ -336,7 +336,7 @@ static inline s32 CellOf(s32 v) { return v < 0 ? -1 : v >> 4; }
 // 00455960: walks the grid from (x1, y1) toward (x2, y2) in steps of one unit for the length of
 // the line and takes the topmost object of each cell passed (00455670) off the grid (00455ab0 on
 // the grid at 004AAD08). Returns whether it took any.
-static bool Grid_ClearLine(P<u8> self, s32 x1, s32 y1, Point to) {
+bool Grid_ClearLine(P<u8> self, s32 x1, s32 y1, Point to) {
     bool hit = false;
     DPoint step, pos;
     step.x = (double)(x1 - to.x);
@@ -353,9 +353,9 @@ static bool Grid_ClearLine(P<u8> self, s32 x1, s32 y1, Point to) {
         pos.y = pos.y + step.y;
         cell.x = (s16)CellOf((s32)pos.x);
         cell.y = (s16)CellOf((s32)pos.y);
-        u32 obj = call_this(0x00455670, self, (s16)cell.x, (s16)cell.y, index.a);
+        u32 obj = World_TopObjectAt(self, (s16)cell.x, (s16)cell.y, index.a);
         if (obj != 0) {
-            call_this(0x00455ab0, 0x004aad08u, obj, 1u);
+            Grid_Remove(0x004aad08u, obj, 1u);
             hit = true;
         }
         len = len - G<double>(0x00478530);
@@ -389,14 +389,14 @@ struct PlacedPiece {  // an object placed on the grid
     u8 fixed;  // +C0h
 };
 static const u32 Objects = 0x004a9990;  // the objects list
-static const u32 Objects_Remove = 0x0041def0;
+// DECOMP_NAME Objects_Remove = 0x0041def0;
 static const s8 UpperLayers = 7;  // a cell's upper layers (GridCell.high)
 #pragma function(abs)
 
 // 00455ab0: takes object `obj` off the grid: clears it from the upper layers of the cells its upper part
 // covers (marking each cell in the redraw bitmap 4FD18Ch) and from the lower layers of the cells its base
 // covers, lowering each cell's top layer marks past empty layers; then 0041def0 on 4A9990h.
-static u8 Grid_Remove(P<GridMap> self, P<PlacedPiece> obj, u8 arg) {
+u8 Grid_Remove(P<GridMap> self, P<PlacedPiece> obj, u8 arg) {
     if (obj == 0 || obj->fixed == 0 || obj->placed != 1) return 0;
     s16 x, y;
     u16 x_end, y_end;
@@ -440,7 +440,7 @@ static u8 Grid_Remove(P<GridMap> self, P<PlacedPiece> obj, u8 arg) {
             }
         }
     }
-    call_this(Objects_Remove, Objects, obj, (u8)arg);
+    PieceList_Remove(Objects, obj, (u8)arg);
     return 1;
 }
 DECOMP_THISCALL(0x00455ab0, Grid_Remove);
@@ -470,7 +470,7 @@ struct ClickGrid {  // the grid's pointer state: the last position at +34h, set 
 static inline u32 ClickGrid_ItemAt(P<ClickGrid> self, s32 x, s32 y, u32 out) {
     s32 cy = CellOf(y);
     s32 cx = CellOf(x);
-    return call_this(0x00455670, self, (s16)cx, (s16)cy, out);
+    return World_TopObjectAt(self, (s16)cx, (s16)cy, out);
 }
 
 // 00455d60: a click on the grid at world position (x, y). In mode 4 (004851F4): with tool 1 (00485234)
@@ -479,20 +479,20 @@ static inline u32 ClickGrid_ItemAt(P<ClickGrid> self, s32 x, s32 y, u32 out) {
 // (004479d0 501Ah, or 501Bh when refused). In mode 3 it presses the item (slot 40h), asks it (slot 44h)
 // and acts on its kind (00408130 sounds 5, 6, 7, 9, the 004FD390 object, or 0042d040). Returns
 // whether the click was used.
-static bool ClickGrid_Click(P<ClickGrid> self, s32 x, s32 y) {
+bool ClickGrid_Click(P<ClickGrid> self, s32 x, s32 y) {
     bool result = false;
     StackVar<s16> layer;
     s32 cx = CellOf(x);
     s32 cy = CellOf(y);
     switch (G<u32>(0x004851f4)) {
     case 4: {
-        u32 item = call_this(0x00455670, self, (s16)cx, (s16)cy, layer.a);
+        u32 item = World_TopObjectAt(self, (s16)cx, (s16)cy, layer.a);
         if (G<u32>(0x00485234) == 1 && G<u8>(0x0048556c) == 1 && G<u8>(0x004aa648) == 0) {
             if (item != 0) {
                 if (self->held != 0 && (x - self->last.x >= 0x10 || y - self->last.y >= 0x10))
-                    call_this(0x00455960, 0x004aad08u, x, y, *P<Point>(&self->last));
+                    Grid_ClearLine(0x004aad08u, x, y, *P<Point>(&self->last));
                 else
-                    call_this(0x00455ab0, 0x004aad08u, item, 1u);
+                    Grid_Remove(0x004aad08u, item, 1u);
             }
             self->last.x = x;
             self->held = 1;
@@ -500,12 +500,12 @@ static bool ClickGrid_Click(P<ClickGrid> self, s32 x, s32 y) {
             result = true;
         } else if (G<u32>(0x00485234) == 2 && G<s32>(0x00485550) != -1 && G<u8>(0x0048556c) == 1 &&
                    G<u8>(0x004aa648) == 0) {
-            u32 placed = call_this(0x004550c0, 0x004aad08u, G<s32>(0x00485550), (s16)cx, (s16)cy, (u8)0, 1u);
+            u32 placed = Grid_Place(0x004aad08u, G<s32>(0x00485550), (s16)cx, (s16)cy, (u8)0, 1u);
             if (G<u8>(0x0048558c) == 0) {
                 if (placed != 0)
-                    call_this(0x004479d0, 0x004855e8u, 0x501au, x, y, 4u);
+                    Sounds_Play(0x004855e8u, 0x501au, x, y, 4u);
                 else if (G<u8>(0x004855ac) == 0)
-                    call_this(0x004479d0, 0x004855e8u, 0x501bu, x, y, 4u);
+                    Sounds_Play(0x004855e8u, 0x501bu, x, y, 4u);
             }
             result = true;
         } else if (item != 0 && G<u8>(0x0048556c) == 1) {
@@ -527,18 +527,18 @@ static bool ClickGrid_Click(P<ClickGrid> self, s32 x, s32 y) {
                 result = call_virtual<bool>((u32)item, 0x44);
                 switch (item->def->kind) {
                 case 0x818:
-                    rt_call(0x00408130, 7u);
+                    Screen_Switch(7u);
                     break;
                 case 0x820:
                     call_virtual(G<u32>(0x004fd390), 8);
                     break;
                 case 0x848:
-                    rt_call(0x00408130, 6u);
+                    Screen_Switch(6u);
                     break;
                 case 0xc5c:
                 case 0xc5e:
                 case 0xc60:
-                    rt_call(0x00408130, 5u);
+                    Screen_Switch(5u);
                     break;
                 case 0xc42:
                 case 0xc44:
@@ -551,18 +551,18 @@ static bool ClickGrid_Click(P<ClickGrid> self, s32 x, s32 y) {
                 case 0x3019:
                 case 0x301b:
                     if (*P<s32>(G<u32>(0x004fd3ac) + 0x7c4) == 2)
-                        rt_call(0x00408130, 9u);
+                        Screen_Switch(9u);
                     else
-                        result = call_this<bool>(0x0042d040, 0x004852a0u, (u32)item);
+                        result = Tool42d_Start(0x004852a0u, (u32)item);
                     break;
                 default:
                     if (G<u8>(0x0048557c) == 1)
-                        result = call_this<bool>(0x0042d040, 0x004852a0u, (u32)item);
+                        result = Tool42d_Start(0x004852a0u, (u32)item);
                     break;
                 }
             }
         } else if (G<u8>(0x0048557c) == 1) {
-            if (call_this<bool>(0x0042d040, 0x004852a0u, 0u) || call_this<u8>(0x00459180, 0x004a9ef0u, 0u)) {
+            if (Tool42d_Start(0x004852a0u, 0u) || InfoPanel_Show(0x004a9ef0u, 0u)) {
                 result = true;
             } else {
                 result = false;
@@ -576,14 +576,14 @@ static bool ClickGrid_Click(P<ClickGrid> self, s32 x, s32 y) {
 DECOMP_THISCALL(0x00455d60, ClickGrid_Click);
 
 // 00456140: clears the flag at 3Ch and answers no (both arguments unused).
-static bool Obj_ClearFlag3C(P<u8> self, u32, u32) {
+bool Obj_ClearFlag3C(P<u8> self, u32, u32) {
     self[0x3c] = 0;
     return false;
 }
 DECOMP_THISCALL(0x00456140, Obj_ClearFlag3C);
-static const u32 UnionRect = 0x004772a4;
+// DECOMP_NAME UnionRect = 0x004772a4;
 
-static const u32 SetRectEmpty = 0x00477350;
+// DECOMP_NAME SetRectEmpty = 0x00477350;
 
 // the display mode is m (004851F4)
 inline bool ScreenUpdates_ModeIs(u32 m) { return G<u32>(0x004851f4) == m; }
@@ -611,22 +611,20 @@ inline s32 ScreenUpdates_TileOf(s32 v) { return v < 0 ? -1 : v >> 4; }
 // `tail = node` written in each arm of the list append: empty then weighs less
 // than the tile's fields, so their right and bottom take ESI/EDI as the original.
 struct UpdNode { Rect r; u32 next; };
-static void ScreenUpdates_Flush(P<u8> self, u32 everything) {
+void ScreenUpdates_Flush(P<u8> self, u32 everything) {
     u32 head = 0;
     u32 tail = 0;
     if (!(ScreenUpdates_ModeIs(3) || ScreenUpdates_ModeIs(4))) {
-        leave_eax(G<u32>(0x004851f4));
         return;
     }
     if (G<u8>(0x004851f0) == 1) {
-        leave_eax(G<u32>(0x004851f4));
         return;
     }
-    call_this(0x0044e200, 0x004a98b0u);
+    Obj_GatherPartsByDepth(0x004a98b0u);
     StackBuf run(16);   // the current run of marked tiles
     StackBuf tile(16);  // the current tile
     P<Rect> R(run.a), T(tile.a);
-    call_import(SetRectEmpty, R.a);
+    SetRectEmpty(R.a);
     s16 x0, x1, y0, y1;
     if ((G<u8>(0x00485210) || G<s32>(0x004aad0c) > G<s32>(0x004851d8)) && !(u8)everything) {
         s32 vx = *P<s32>(self + 0x1c);
@@ -666,13 +664,13 @@ static void ScreenUpdates_Flush(P<u8> self, u32 everything) {
                 T->right = x * 16 + 16;
                 T->bottom = y * 16 + 16;
                 if (!empty) {
-                    call_import(UnionRect, R.a, T.a, R.a);
+                    UnionRect(R.a, T.a, R.a);
                 } else {
                     *R = *T;
                     empty = false;
                 }
             } else if (!empty) {
-                u32 node = rt_call(0x00465ce0, 0x14u);
+                u32 node = crt_new(0x14u);
                 P<UpdNode>(node)->r = *R;
                 P<UpdNode>(node)->next = 0;
                 if (tail) {
@@ -686,7 +684,7 @@ static void ScreenUpdates_Flush(P<u8> self, u32 everything) {
             }
         }
         if (!empty) {
-            u32 node = rt_call(0x00465ce0, 0x14u);
+            u32 node = crt_new(0x14u);
             P<UpdNode>(node)->r = *R;
             P<UpdNode>(node)->next = 0;
             if (tail) {
@@ -700,25 +698,25 @@ static void ScreenUpdates_Flush(P<u8> self, u32 everything) {
         }
     }
     for (u32 n = head; n; n = P<UpdNode>(n)->next)
-        call_this(0x0042b050, *P<u32>(G<u32>(0x004fd3c8) + 0x10), *P<Rect>(n), G<u32>(0x004fd3c4), *P<Rect>(n), 1u);
+        Image_Draw(*P<u32>(G<u32>(0x004fd3c8) + 0x10), *P<Rect>(n), G<u32>(0x004fd3c4), *P<Rect>(n), 1u);
     if (G<u8>(0x004854ec)) {
         if (G<u32>(0x004855b0)) {
-            u32 node = rt_call(0x00465ce0, 0x14u);
+            u32 node = crt_new(0x14u);
             P<UpdNode>(node)->r = *P<Rect>(G<u32>(0x004855b0) + 8);
             P<UpdNode>(node)->next = 0;
             if (tail) P<UpdNode>(tail)->next = node;
             else head = node;
             tail = node;
         }
-        u32 node = rt_call(0x00465ce0, 0x14u);
+        u32 node = crt_new(0x14u);
         P<UpdNode>(node)->r = *P<Rect>(0x004854d0);
         P<UpdNode>(node)->next = 0;
         if (tail) P<UpdNode>(tail)->next = node;
         else head = node;
     }
     if (head) {
-        while (call_this<bool>(0x00456c60, self, head)) {}
-        call_this(0x00456d10, self, head);
+        while (DirtyList_Merge(self, head)) {}
+        DirtyList_ClipToScreen(self, head);
     }
     while (head) {
         if (!self[0x52510]) {
@@ -728,22 +726,22 @@ static void ScreenUpdates_Flush(P<u8> self, u32 everything) {
             u32 back = G<u32>(0x004fd3c4);
             if (rt_call(*P<u32>(*P<u32>(back) + 0x64), back, 0u, desc, 0u, 0u) == 0) self[0x52510] = 1;
         }
-        call_this(0x00456700, self, *P<Rect>(head));
+        ScreenUpdates_DrawRect(self, *P<Rect>(head));
         if (self[0x52510]) {
             u32 back = G<u32>(0x004fd3c4);
             if (rt_call(*P<u32>(*P<u32>(back) + 0x80), back, 0u) == 0) self[0x52510] = 0;
         }
-        rt_call(0x00401280, head, *P<u32>(G<u32>(0x004aa4a0) + 8), 0x004aad24u, 1u);
+        Screen_ShowRect(head, *P<u32>(G<u32>(0x004aa4a0) + 8), 0x004aad24u, 1u);
         u32 dead = head;
         head = P<UpdNode>(head)->next;
-        rt_call(0x00465cd0, dead);
+        crt_delete(dead);
     }
     u32 bitmap = *P<u32>(self + 0x52484);
     if (bitmap) {
         s32 tiles = (s32)*P<s16>(self + 0x3e) * (s32)*P<s16>(self + 0x40);
         memset(P<u8>(bitmap).n(), 0, (u32)(tiles / 8 + 1));
     }
-    call_this(0x0044e2d0, 0x004a98b0u);
+    Obj_Clear16(0x004a98b0u);
     // STAND-IN: 33 empty blocks with no effect. They move the file-global operand-order
     // keys so the next function, 00456700, gets the original's code in this context.
     { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } }
@@ -781,7 +779,7 @@ static void ScreenUpdates_Flush(P<u8> self, u32 everything) {
     { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } }
 }
 DECOMP_THISCALL(0x00456150, ScreenUpdates_Flush);
-static const u32 IntersectRect = 0x0047726c;
+// DECOMP_NAME IntersectRect = 0x0047726c;
 
 
 // DECOMP_SYMBOLS 5: STAND-IN, register choices of 00456700 with the game calls named (the names and functions before it set them)
@@ -805,10 +803,10 @@ static const u32 IntersectRect = 0x0047726c;
 // Matches with tx0..ty1 as if/else, not ?: (area's symbol is then numbered before tx0, so `this` ends with
 // a lower lifetime number than cellp0 and is reloaded first at the column-loop exit); other forms differ.
 static inline bool Mode_Is3() { return G<u32>(0x004851f4) == 3; }
-#ifndef __clang__  // context only (VC5): STAND-IN, 84 empty blocks move the file-wide operand-order keys so 00456700 gets the original's operand order in this object (72..96 work)
+// context only (VC5): STAND-IN, 84 empty blocks move the file-wide operand-order keys so 00456700 gets the original's operand order in this object (72..96 work)
 static void Context_00456700() { { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } }
-#endif
-static void ScreenUpdates_DrawRect(P<u8> self, Rect area) {
+// end of context only
+void ScreenUpdates_DrawRect(P<u8> self, Rect area) {
     s32 tx0;
     if (area.left < 0) tx0 = -1; else tx0 = area.left >> 4;
     s32 tx1;
@@ -843,16 +841,16 @@ static void ScreenUpdates_DrawRect(P<u8> self, Rect area) {
                 if (Mode_Is3()) {
                     switch (layer) {
                     case 1:
-                        call_this(0x0044e2e0, 0x004a98b0u, tile, (s16)layer);
-                        call_this(0x00423e80, 0x004fd220u, tile, 1u);
+                        Obj_RedrawPartsIn(0x004a98b0u, tile, (s16)layer);
+                        Panel_DrawList2(0x004fd220u, tile, 1u);
                         break;
                     case 0: {
-                        if (obj && (u8)rt_call(0x00446030, *P<u32>(*P<u32>(obj + 0x40) + 4)) == 3) {
-                            call_this(0x0044e2e0, 0x004a98b0u, tile, (s16)layer);
-                            call_this(0x004348a0, 0x00485448u, (s16)layer, tile, 0u);
+                        if (obj && (u8)(u32)PackedValueFilter(*P<u32>(*P<u32>(obj + 0x40) + 4)) == 3) {
+                            Obj_RedrawPartsIn(0x004a98b0u, tile, (s16)layer);
+                            Panel_DrawItems(0x00485448u, (s16)layer, tile, 0u);
                         } else {
-                            call_this(0x004348a0, 0x00485448u, (s16)layer, tile, 0u);
-                            call_this(0x0044e2e0, 0x004a98b0u, tile, (s16)layer);
+                            Panel_DrawItems(0x00485448u, (s16)layer, tile, 0u);
+                            Obj_RedrawPartsIn(0x004a98b0u, tile, (s16)layer);
                         }
                         break;
                     }
@@ -861,25 +859,25 @@ static void ScreenUpdates_DrawRect(P<u8> self, Rect area) {
                 if (obj && *P<u8>(*P<u32>(*P<u32>(obj + 0x40) + 0x20) + *P<u32>(obj + 0x28) * 24 + 0x17) == 1)
                     call_virtual(obj, 0x30, tile, 0u, 0u);
             }
-            call_this(0x00423e00, 0x004fd220u, tile, 1u);
-            call_this(0x00423f00, 0x004fd220u, tile, 1u);
-            call_this(0x00449c00, 0x004aa5b8u, tile, 1u);
-            call_this(0x0045a1a0, 0x004a9ef0u, tile, 1u);
-            call_this(0x0042d400, 0x004852a0u, tile, 1u);
-            if (!G<u8>(0x00485328)) call_this(0x00411c50, 0x004854c8u, tile, 1u);
+            Panel_DrawList1(0x004fd220u, tile, 1u);
+            Panel_DrawList3(0x004fd220u, tile, 1u);
+            Toolbox_Draw(0x004aa5b8u, tile, 1u);
+            Window_Draw(0x004a9ef0u, tile, 1u);
+            Obj_DrawIfShown(0x004852a0u, tile, 1u);
+            if (!G<u8>(0x00485328)) Pointer_Draw(0x004854c8u, tile, 1u);
         }
         y++, rc++, t += 16, yi++;
     } while (y < (s16)ty1);
     }
     u32 rect_arg = PARAM_ADDR(area, 0);
     StackVar<Rect> inter;
-    if (call_import(IntersectRect, inter.a, 0x0048538cu, rect_arg) && G<u8>(0x00485328)) {
+    if ((u32)IntersectRect(inter.a, 0x0048538cu, rect_arg) && G<u8>(0x00485328)) {
         if (self[0x52510]) {
             u32 back = G<u32>(0x004fd3c4);
             if (call_iface(back, 0x80, 0u) == 0) self[0x52510] = 0;
         }
-        call_this(0x0042d280, 0x004852a0u, *P<Rect>(inter.a));
-        call_this(0x0042d3a0, 0x004852a0u, *P<Rect>(inter.a));
+        View_DrawPicture(0x004852a0u, *P<Rect>(inter.a));
+        Window5_Redraw(0x004852a0u, *P<Rect>(inter.a));
         if (!self[0x52510]) {
             u32 desc = self + 0x52494;
             mem_set(desc, 0, 0x7c);
@@ -889,14 +887,14 @@ static void ScreenUpdates_DrawRect(P<u8> self, Rect area) {
         }
     }
     if (G<u8>(0x00485328)) {
-        if (call_import(IntersectRect, inter.a, 0x004854d0u, rect_arg) != 0 ||
-            (G<u32>(0x004855b0) != 0 && call_import(IntersectRect, inter.a, G<u32>(0x004855b0) + 8, rect_arg) != 0))
-            call_this(0x00411d10, 0x004854c8u);
+        if ((u32)IntersectRect(inter.a, 0x004854d0u, rect_arg) != 0 ||
+            (G<u32>(0x004855b0) != 0 && (u32)IntersectRect(inter.a, G<u32>(0x004855b0) + 8, rect_arg) != 0))
+            Obj_Redraw(0x004854c8u);
     }
 }
 DECOMP_THISCALL(0x00456700, ScreenUpdates_DrawRect);
 
-static const u32 InflateRect = 0x00477290;
+// DECOMP_NAME InflateRect = 0x00477290;
 
 // 00456c60: merges overlapping or touching rectangles of a dirty-rectangle
 // list (rectangle, then next at +10h): for each rectangle, every later one
@@ -905,23 +903,23 @@ static const u32 InflateRect = 0x00477290;
 // A member function that never uses `this` (its caller passes it): as __stdcall the bytes are the same except
 // that C2 then holds every stack access one cycle longer after a call that pops its own arguments, and the
 // first load of the copy comes after `mov edx,edi` and `push esi`.
-static bool DirtyList_Merge(u32 /*self*/, u32 list) {
+bool DirtyList_Merge(u32 /*self*/, u32 list) {
     StackBuf tmp(16);
     bool merged = false;
     for (u32 a = list; a; a = *P<u32>(a + 0x10)) {
         u32 prev = a;
         for (u32 b = *P<u32>(a + 0x10); b; prev = b, b = *P<u32>(b + 0x10)) {
-            call_import(InflateRect, b, 1u, 1u);
-            if (call_import(IntersectRect, tmp.a, a, b)) {
-                call_import(InflateRect, b, 0xffffffffu, 0xffffffffu);
-                call_import(UnionRect, tmp.a, b, a);
+            InflateRect(b, 1u, 1u);
+            if ((u32)IntersectRect(tmp.a, a, b)) {
+                InflateRect(b, 0xffffffffu, 0xffffffffu);
+                UnionRect(tmp.a, b, a);
                 merged = true;
                 *P<Rect>(a) = *P<Rect>(tmp.a);
                 *P<u32>(prev + 0x10) = *P<u32>(b + 0x10);
-                rt_call(0x00465cd0, b);
+                crt_delete(b);
                 b = prev;
             } else {
-                call_import(InflateRect, b, 0xffffffffu, 0xffffffffu);
+                InflateRect(b, 0xffffffffu, 0xffffffffu);
             }
         }
     }
@@ -929,7 +927,7 @@ static bool DirtyList_Merge(u32 /*self*/, u32 list) {
 }
 DECOMP_THISCALL(0x00456c60, DirtyList_Merge);
 
-static const u32 OutputDebugStringA = 0x00477090;
+// DECOMP_NAME OutputDebugStringA = 0x00477090;
 
 // 00456d10: clips a list of dirty rectangles (rectangle, then next at +10h) to
 // the screen rectangle 004AAD14. Rectangles that fall outside are logged with
@@ -937,26 +935,25 @@ static const u32 OutputDebugStringA = 0x00477090;
 // successor's point of view: the caller's head pointer isn't changed) and freed
 // (00465cd0). The result is what the original leaves in EAX: the last kept
 // rectangle's bottom, or the last free's result.
-static void DirtyList_ClipToScreen(u32 node) {
+void DirtyList_ClipToScreen(u32 self, u32 node) {
     StackBuf clip(16);
     u32 prev = 0;
     while (node) {
-        if (call_import(IntersectRect, clip.a, node, 0x004aad14u)) {
+        if ((u32)IntersectRect(clip.a, node, 0x004aad14u)) {
             *P<Rect>(node) = *P<Rect>(clip.a);
-            leave_eax(*P<u32>(clip.a + 12));
             prev = node;
         } else {
-            call_import(OutputDebugStringA, 0x0047f124u);
+            OutputDebugStringA(0x0047f124u);
             u32 dead = node;
             if (prev) *P<u32>(prev + 0x10) = *P<u32>(node + 0x10);
             node = *P<u32>(node + 0x10);
-            rt_call(0x00465cd0, dead);
+            crt_delete(dead);
             continue;
         }
         node = *P<u32>(node + 0x10);
     }
 }
-DECOMP_STDCALL(0x00456d10, DirtyList_ClipToScreen);
+DECOMP_THISCALL(0x00456d10, DirtyList_ClipToScreen);
 
 struct Pos16 {
     s16 x, y;
@@ -1000,12 +997,12 @@ struct Grid_d5 {
 // list of wanted neighbor kinds; a wanted kind off the map (004AAD46 x 004AAD48), or a cell whose
 // object's kind differs (an empty cell where one is wanted), fails it.
 // DECOMP_SYMBOLS 6: STAND-IN, register choices of 00456d90 in this file
-static u8 Grid_PieceFits(P<Grid_d5> self, P<GridPiece> piece) {
+u8 Grid_PieceFits(P<Grid_d5> self, P<GridPiece> piece) {
     u8 ok = 1;
     P<FootDef> def = piece->def;
     Pos16 p;
     {
-        p = (Pos16&)call_this<Span16>(0x00458310, piece);
+        p = (Pos16&)(Obj_GetSpan(piece));
     }
     s16 x1 = def->w + piece->x - 1;
     s16 y1 = def->h + piece->y - 1;
@@ -1105,8 +1102,8 @@ static inline P<MapItem> Map_Item(P<MapGrid> grid, s16 x, s16 y) {
 // 00457080: draws the grid into `image` (0042a850 sizes it to the grid): one byte per cell holding an object:
 // 3 for kind 2, 2 for kind 4, 7 for kind 0Ch, 6 for kind 0Dh; kind 3 gives 5, except the cells of pieces
 // C1Eh, C20h, C22h, C24h that their own tests leave out.
-static u8 Map_Draw(P<MapGrid> self, P<MapImage> image, u32 arg) {
-    call_this(0x0042a850, image, (s32)self->w, (s32)self->h, 0u, 0u, arg);
+u8 Map_Draw(P<MapGrid> self, P<MapImage> image, u32 arg) {
+    Surface_Create(image, (s32)self->w, (s32)self->h, 0u, 0u, arg);
     P<u8> p = image->bits;
     u16 y, x;
     for (y = 0; y < self->h; y++) {
@@ -1161,28 +1158,28 @@ static u8 Map_Draw(P<MapGrid> self, P<MapImage> image, u32 arg) {
     return 1;
 }
 DECOMP_THISCALL(0x00457080, Map_Draw);
-static const u32 Sleep = 0x004770c4;
+// DECOMP_NAME Sleep = 0x004770c4;
 
 // 00457320: clears the flag at +52490h, waits (50 ms naps) while 00461710 on the
 // object at 004a9ad0 says it is busy, then stops the two objects at +52488h and +5248Ch.
-static void Players_Stop(P<u8> self) {
+void Players_Stop(P<u8> self) {
     *P<u8>(self + 0x52490) = 0;
-    while (call_this<bool>(0x00461710, 0x004a9ad0u)) call_import(Sleep, 0x32u);
-    if (*P<u32>(self + 0x52488)) call_this(0x0045ce40, *P<u32>(self + 0x52488));
-    if (*P<u32>(self + 0x5248c)) call_this(0x0045d1c0, *P<u32>(self + 0x5248c));
+    while (Thread_IsRunning(0x004a9ad0u)) Sleep(0x32u);
+    if (*P<u32>(self + 0x52488)) TrackGraph_Rebuild(*P<u32>(self + 0x52488));
+    if (*P<u32>(self + 0x5248c)) TrackGraph2_Rebuild(*P<u32>(self + 0x5248c));
 }
 DECOMP_THISCALL(0x00457320, Players_Stop);
 
 // 00457380: only when the mode (global 004851f4) is 3: starts the two objects at
 // +52488h and +5248Ch if they have something set (first word nonzero), then sets the flag at +52490h.
 static inline bool ModeIs3() { return G<u32>(0x004851f4) == 3; }
-static void Players_Start(P<u8> self) {
+void Players_Start(P<u8> self) {
     if (ModeIs3()) {
         P<u32> a(*P<u32>(self + 0x52488));
-        if (a.a && a[0]) call_this(0x0045d560, a);
+        if (a.a && a[0]) Table_Rebuild(a);
         if (ModeIs3()) {
             P<u32> b(*P<u32>(self + 0x5248c));
-            if (b.a && b[0]) call_this(0x0045d560, b);
+            if (b.a && b[0]) Table_Rebuild(b);
             *P<u8>(self + 0x52490) = 1;
         }
     }
@@ -1202,21 +1199,21 @@ static inline u32 Grid_Object(P<GridMap> grid, s16 x, s16 y) {
 // diagonal cells' objects of kind 0Ch take one off each. Any of the four (diagonal) objects with id C50h
 // (first and third) or C52h (second and fourth) makes the answer 1. Returns 0 for no object or when its
 // piece is accepted by 0041f430.
-static u8 Grid_CountSides(P<GridMap> self, P<PlacedPiece> obj, s16 dir) {
+u8 Grid_CountSides(P<GridMap> self, P<PlacedPiece> obj, s16 dir) {
     u32 side[4];
     if (obj == 0) return 0;
     u32 piece = obj->piece;
-    if (call_this<u8>(0x0041f430, piece)) return 0;
+    if ((u8)Piece_IsTrainSpot(piece)) return 0;
     for (u8 i = 0; i < 4; i++) {
-        side[i] = call_this(0x004579d0, self, obj, i);
+        side[i] = Grid_Neighbor(self, obj, i);
         if (side[i] == 0) continue;
         u32 other = P<PlacedPiece>(side[i])->piece;
-        while (other != 0 && call_this<u8>(0x0041f430, other)) {
-            side[i] = call_this(0x004579d0, self, side[i], i);
+        while (other != 0 && (u8)Piece_IsTrainSpot(other)) {
+            side[i] = Grid_Neighbor(self, side[i], i);
             if (side[i] != 0) other = P<PlacedPiece>(side[i])->piece;
             else other = 0;
         }
-        if (side[i] != 0 && call_this<s32>(0x00457b60, self, piece, other) < 0) side[i] = 0;
+        if (side[i] != 0 && Piece_ConnectCost(self, piece, other) < 0) side[i] = 0;
     }
     u8 count = 0;
     for (u8 j = 0; j < 4; j++) {
@@ -1244,29 +1241,29 @@ struct Cell457 { u8 pad[0x40]; P<Kind457> kind; };   // a grid object: +40h is i
 // 004576b0: counts (and tests) the four neighbors of a cell (004579d0 looks one up, skipping those
 // of the same kind as 0041f430 says; 00457c20 orders them): true as soon as one of the pairs of
 // neighbors has the kind C50h / C52h, else the number that count as connected.
-static u8 Cell457_Neighbors(P<u8> self, P<Cell457> cell, s16 /*unused*/) {
+u8 Cell457_Neighbors(P<u8> self, P<Cell457> cell, s16 /*unused*/) {
     if (cell == 0) return 0;
     u32 start = (u32)cell->kind;
-    if (call_this<bool>(0x0041f430, start)) return 0;
+    if (Piece_IsTrainSpot(start)) return 0;
     StackBuf nb(16);
     P<u32> found = nb.a;
     s32 i = 0;
     P<u32> slot = found;
     s32 left = 4;
     do {
-        P<Cell457> n = (P<Cell457>)call_this(0x004579d0, self, cell, i);
+        P<Cell457> n = (P<Cell457>)(Grid_Neighbor(self, cell, i));
         *slot = n;
         if (n != 0) {
             u32 k = n->kind;
-            while (k != 0 && call_this<bool>(0x0041f430, k)) {
-                n = (P<Cell457>)call_this(0x004579d0, self, *slot, i);
+            while (k != 0 && Piece_IsTrainSpot(k)) {
+                n = (P<Cell457>)(Grid_Neighbor(self, *slot, i));
                 *slot = n;
                 if (n != 0)
                     k = n->kind;
                 else
                     k = 0;
             }
-            if (*slot != 0 && (s32)call_this(0x00457c20, self, start, k) < 0) *slot = 0;
+            if (*slot != 0 && (s32)(u32)Piece_CanJoin(self, start, k) < 0) *slot = 0;
         }
         i++;
         slot++;
@@ -1318,7 +1315,7 @@ DECOMP_THISCALL(0x004576b0, Cell457_Neighbors);
 // (found by 004579d0, then followed while the object's value at +E4h is negative):
 // stores the last usable one in obj's slot (+C4h + 4*i) and the sum of the
 // distances (00457b60) in the slot at +D4h + 4*i.
-static void Neighbors_Scan(P<u8> self, P<u8> obj) {
+void Neighbors_Scan(P<u8> self, P<u8> obj) {
     if (obj.a) {
         P<u8> rec(*P<u32>(obj + 0x40));
         s32 dir = 0;
@@ -1327,16 +1324,16 @@ static void Neighbors_Scan(P<u8> self, P<u8> obj) {
         do {
             slot[-4] = 0;
             slot[0] = 0;
-            P<u8> other = call_this(0x004579d0, self, obj, dir);
+            P<u8> other = Grid_Neighbor(self, obj, dir);
             if (other.a) {
                 while (true) {
                     P<u8> otherRec(*P<u32>(other + 0x40));
-                    s32 dist = call_this(0x00457b60, self, rec, otherRec);
+                    s32 dist = (u32)Piece_ConnectCost(self, rec, otherRec);
                     if (dist < 0) break;
-                    if (!call_this<bool>(0x0041f430, otherRec)) slot[-4] = other.a;
+                    if (!Piece_IsTrainSpot(otherRec)) slot[-4] = other.a;
                     slot[0] += dist;
                     if (*P<s32>(other + 0xe4) >= 0) break;
-                    other = call_this(0x004579d0, self, other, dir);
+                    other = Grid_Neighbor(self, other, dir);
                     if (!other.a) break;
                 }
             }
@@ -1352,7 +1349,7 @@ DECOMP_THISCALL(0x00457830, Neighbors_Scan);
 // (found by 004579d0, then followed while the object's value at +108h is negative):
 // stores the last usable one in obj's slot (+E8h + 4*i) and the sum of the
 // distances (00457c20) in the slot at +F8h + 4*i.
-static void Neighbors_Scan2(P<u8> self, P<u8> obj) {
+void Neighbors_Scan2(P<u8> self, P<u8> obj) {
     if (obj.a) {
         P<u8> rec(*P<u32>(obj + 0x40));
         s32 dir = 0;
@@ -1361,16 +1358,16 @@ static void Neighbors_Scan2(P<u8> self, P<u8> obj) {
         do {
             slot[-4] = 0;
             slot[0] = 0;
-            P<u8> other = call_this(0x004579d0, self, obj, dir);
+            P<u8> other = Grid_Neighbor(self, obj, dir);
             if (other.a) {
                 while (true) {
                     P<u8> otherRec(*P<u32>(other + 0x40));
-                    s32 dist = call_this(0x00457c20, self, rec, otherRec);
+                    s32 dist = (u32)Piece_CanJoin(self, rec, otherRec);
                     if (dist < 0) break;
-                    if (!call_this<bool>(0x0041f430, otherRec)) slot[-4] = other.a;
+                    if (!Piece_IsTrainSpot(otherRec)) slot[-4] = other.a;
                     slot[0] += dist;
                     if (*P<s32>(other + 0x108) >= 0) break;
-                    other = call_this(0x004579d0, self, other, dir);
+                    other = Grid_Neighbor(self, other, dir);
                     if (!other.a) break;
                 }
             }
@@ -1404,7 +1401,7 @@ static inline u32 Grid_CellAt(P<Grid_y2> self, s16 x, s16 y) {
 // direction, or when the cell is outside the grid, or when the distance (0045c7a0) to the cell's
 // record is over 17. The tests nest and `return 0` ends the function: VC5 then puts the `return cell`
 // exit first and the shared return-0 epilogue last, as the original has them.
-static u32 Grid_Neighbor(P<Grid_y2> self, P<GridObj_y2> obj, s32 dir) {
+u32 Grid_Neighbor(P<Grid_y2> self, P<GridObj_y2> obj, s32 dir) {
     u32 cell = 0;
     P<GridRec> rec = obj->rec;
     s32 empty;
@@ -1414,7 +1411,7 @@ static u32 Grid_Neighbor(P<Grid_y2> self, P<GridObj_y2> obj, s32 dir) {
     if (rec != 0u) {
         empty = rec->ends[dir][0] == 0 && rec->ends[dir][1] == 0;
         if (!(u8)empty) {
-            at = call_this<Point>(0x00458350, obj, dir);
+            at = Obj_AttachmentPoint(obj, dir);
             cx = at.x < 0 ? -1 : (s16)(at.x >> 4);
             cy = at.y < 0 ? -1 : (s16)(at.y >> 4);
             switch (dir) {
@@ -1424,7 +1421,7 @@ static u32 Grid_Neighbor(P<Grid_y2> self, P<GridObj_y2> obj, s32 dir) {
             case 3: cell = Grid_CellAt(self, cx, cy - 1); break;
             }
             if (cell == 0 || P<GridObj_y2>(cell)->rec == 0u
-                || call_fn<s32>(0x0045c7a0, at, call_this<Point>(0x00458350, cell, (dir - 2) & 3)) <= 0x11)
+                || DistanceSquared(at, Obj_AttachmentPoint(cell, (dir - 2) & 3)) <= 0x11)
                 return cell;
         }
     }
@@ -1436,7 +1433,7 @@ DECOMP_THISCALL(0x004579d0, Grid_Neighbor);
 // kind 0Ch give 50; two of kind 3 give 10; kind 3 next to 0Ch gives 10 when
 // the kind-3 piece passes 0044bd50, or passes 0044bd90 while the 0Ch piece's id
 // (+4) is at least 3011h. Otherwise -1.
-static s32 Piece_ConnectCost(P<u8> a, P<u8> b) {
+s32 Piece_ConnectCost(u32 self, P<u8> a, P<u8> b) {
     s32 r = -1;
     u16 ka = a[8], kb = b[8];
     if (ka == 0x0c && kb == ka) {
@@ -1444,40 +1441,40 @@ static s32 Piece_ConnectCost(P<u8> a, P<u8> b) {
     } else if (ka == 3 && kb == ka) {
         r = 10;
     } else if (ka == 0x0c && kb == 3) {
-        if (call_this<bool>(0x0044bd90, b) && *P<s32>(a + 4) >= 0x3011) r = 10;
-        if (call_this<bool>(0x0044bd50, b)) r = 10;
+        if (Obj_KindIs1213(b) && *P<s32>(a + 4) >= 0x3011) r = 10;
+        if (Item_IsKindE_F(b)) r = 10;
     } else if (ka == 3 && kb == 0x0c) {
-        if (call_this<bool>(0x0044bd90, a) && *P<s32>(b + 4) >= 0x3011) r = 10;
-        if (call_this<bool>(0x0044bd50, a)) r = 10;
+        if (Obj_KindIs1213(a) && *P<s32>(b + 4) >= 0x3011) r = 10;
+        if (Item_IsKindE_F(a)) r = 10;
     }
     return r;
 }
-DECOMP_STDCALL(0x00457b60, Piece_ConnectCost);
+DECOMP_THISCALL(0x00457b60, Piece_ConnectCost);
 
 // 00457c20: whether piece a can join piece b, by kinds (byte at +8): 100 yes,
 // -1 no. b of kind 3: when b passes 0044bd70 and a is kind 0Dh. b of kind 0Ch:
 // when b passes 0041f430 and a is kind 0Dh, or kind 0Ch and passes 0041f430
 // too. b of kind 0Dh: a of kind 0Ch or 0Dh, or of kind 3 passing 0044bd70.
-static s32 Piece_CanJoin(P<u8> a, P<u8> b) {
+s32 Piece_CanJoin(u32 self, P<u8> a, P<u8> b) {
     u16 ka = a[8];
     switch (b[8]) {
         case 3:
-            if (!call_this<bool>(0x0044bd70, b)) return -1;
+            if (!Item_IsKind10_11(b)) return -1;
             switch (ka) {
                 case 0x0c: return -1;
                 case 0x0d: return 100;
             }
             return -1;
         case 0x0c:
-            if (!call_this<bool>(0x0041f430, b)) return -1;
+            if (!Piece_IsTrainSpot(b)) return -1;
             switch (ka) {
-                case 0x0c: return call_this<bool>(0x0041f430, a) ? 100 : -1;
+                case 0x0c: return Piece_IsTrainSpot(a) ? 100 : -1;
                 case 0x0d: return 100;
             }
             return -1;
         case 0x0d:
             switch (ka) {
-                case 3: return call_this<bool>(0x0044bd70, a) ? 100 : -1;
+                case 3: return Item_IsKind10_11(a) ? 100 : -1;
                 case 0x0c: return 100;
                 case 0x0d: return 100;
             }
@@ -1485,7 +1482,7 @@ static s32 Piece_CanJoin(P<u8> a, P<u8> b) {
     }
     return -1;
 }
-DECOMP_STDCALL(0x00457c20, Piece_CanJoin);
+DECOMP_THISCALL(0x00457c20, Piece_CanJoin);
 // An item on the 82 x 66 grid at 004AAD08 (first layer at +48h, 40h bytes per cell).
 struct NearItem {
     u8 pad0[0x40];
@@ -1514,7 +1511,7 @@ static inline u8 NearItem_Kind(P<NearItem> item) {
 static inline void NearItem_Consider(P<NearItem> item, u16 kind, s32 x, s32 y, s32* best, u32* found) {
     if (item != 0 && (u16)NearItem_Kind(item) == kind) {
         Point at; at.x = x; at.y = y;
-        s32 d = call_fn<s32>(0x0045c7a0, *P<Point>(&item->x), at);
+        s32 d = DistanceSquared(*P<Point>(&item->x), at);
         if (d < *best) { *found = item; *best = d; }
     }
 }
@@ -1523,7 +1520,7 @@ static inline void NearItem_Consider(P<NearItem> item, u16 kind, s32 x, s32 y, s
 // 00457ce0: the item of the given kind nearest to (x, y) (squared distance 0045c7a0), searched
 // ring by ring of grid cells around (x, y) out to `range` (in world units, 16 per cell); stops
 // after the first ring that has one. 0 when none.
-static u32 Grid_FindNearest(P<NearGrid> self, u16 kind, s32 x, s32 y, s32 range) {
+u32 Grid_FindNearest(P<NearGrid> self, u16 kind, s32 x, s32 y, s32 range) {
     u32 found = 0;
     s32 best = 999999999;
     s16 rings;
@@ -1608,16 +1605,16 @@ struct Win4777d0 {
 // (+14Dh, 00405E20) when it has one, takes a random start (+58h, 3Dh values from 004A99B4) when the
 // entry for +28h has a non-negative value, and clears the remaining rect fields. The start frame is the
 // game's random-range expression (lo 1, hi the count) written out with the count read each time.
-static P<Win4777d0> Win4777d0_Construct(P<Win4777d0> self, u32 arg) {
-    base_ctor(0x00405790, self, arg, 0xffffffffu, 0u, 0u);
+P<Win4777d0> Win4777d0_Construct(P<Win4777d0> self, u32 arg) {
+    base_ctor(Obj477488_Construct, self, arg, 0xffffffffu, 0u, 0u);
     *P<u32>(self) = 0x004777d0;
     self->kind = 3;
     self->f88 = 0;
     self->f8a = 0;
     if (self->setup != 0) {
         if (P<Setup522>(self->setup)->count > 0)
-            self->f8c = (u8)(P<Setup522>(self->setup)->count >= 1 ? (s32)rt_call(0x00466150) % P<Setup522>(self->setup)->count + 1
-                                      : (2 - P<Setup522>(self->setup)->count == 0 ? P<Setup522>(self->setup)->count : (s32)rt_call(0x00466150) % (2 - P<Setup522>(self->setup)->count) + P<Setup522>(self->setup)->count));
+            self->f8c = (u8)(P<Setup522>(self->setup)->count >= 1 ? (s32)(crt_rand()) % P<Setup522>(self->setup)->count + 1
+                                      : (2 - P<Setup522>(self->setup)->count == 0 ? P<Setup522>(self->setup)->count : (s32)(crt_rand()) % (2 - P<Setup522>(self->setup)->count) + P<Setup522>(self->setup)->count));
         else
             self->f8c = 0;
         self->f8d = 0;
@@ -1628,9 +1625,9 @@ static P<Win4777d0> Win4777d0_Construct(P<Win4777d0> self, u32 arg) {
         mem_set(P<u32>(&self->ga4[0]), 0, 20);
         P<u8> name = P<u8>(&P<Setup522>(self->setup)->name[0]);
         self->fc0 = 1;
-        if (*name != 0) call_this(0x00405e20, self, name);
+        if (*name != 0) Obj_SetName(self, name);
         if (*P<s32>(P<Setup522>(self->setup)->table + self->index * 24 + 8) >= 0)
-            self->f58 = (s32)rt_call(0x00466150) % 0x3d + G<u32>(0x004a99b4);
+            self->f58 = (s32)(crt_rand()) % 0x3d + G<u32>(0x004a99b4);
         mem_set(P<u32>(&self->gc4[0]), 0, 16);
         mem_set(P<u32>(&self->gd4[0]), 0, 16);
         self->fe4 = -1;
@@ -1645,13 +1642,13 @@ DECOMP_CONSTRUCTOR(0x004580a0, Win4777d0_Construct);
 // 00458270: destructor of the class with vtable 004777D0: hands each of the five objects at +90h
 // (if any) to 00434b60 of 00485448 and clears it, clears the links +90h and +A0h of the five
 // objects at +A4h, then runs its base's destructor (00405870).
-static void Obj4777d0_Destroy(P<u8> self) {
+void Obj4777d0_Destroy(P<u8> self) {
     *P<u32>(self) = 0x004777d0;
     P<u32> slot = self + 0x90;
     s32 n = 5;
     do {
         if (*slot != 0) {
-            call_this(0x00434b60, 0x00485448u, *slot, 1u);
+            Lists_Remove(0x00485448u, *slot, 1u);
             *slot = 0;
         }
         slot++;
@@ -1667,7 +1664,7 @@ static void Obj4777d0_Destroy(P<u8> self) {
         link++;
         n--;
     } while (n != 0);
-    base_dtor(0x00405870, self);
+    base_dtor(Holder_Destroy, self);
 }
 DECOMP_DESTRUCTOR(0x00458270, Obj4777d0_Destroy);
 
@@ -1687,10 +1684,10 @@ struct SpanObj {
 // DECOMP_SYMBOLS 309: 00458310 matches at 301-303, 308-311, 316-319 ... names before it
 // 00458310: the pair (+88h, +8Ah plus the difference of the bytes at +16Ch and +169h of the record at +40h).
 // DECOMP_SYMBOLS 1: STAND-IN, register choices of 00458310 in this file
-#ifndef __clang__  // context only (VC5): STAND-IN, 186 empty blocks after 00456700's 84 bring 00458310's keys back (157..221, 2 of every 4)
+// context only (VC5): STAND-IN, 186 empty blocks after 00456700's 84 bring 00458310's keys back (157..221, 2 of every 4)
 static void Context_00458310() { { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } { u32 dz = G<u32>(0x004851f4); if (dz == 0) { } } }
-#endif
-static Span16 Obj_GetSpan(P<SpanObj> self) {
+// end of context only
+Span16 Obj_GetSpan(P<SpanObj> self) {
     Span16 pair;
     P<SpanRec> rec = self->rec;
     pair.a = self->a;
@@ -1707,7 +1704,7 @@ DECOMP_THISCALL(0x00458310, Obj_GetSpan);
 static bool Point_IsNone(P<s32> p) {
     return p[0] == -1 && p[1] == -1;
 }
-static Point Obj_AttachmentPoint(P<s32> self, s32 i) {
+Point Obj_AttachmentPoint(P<s32> self, s32 i) {
     Point r;
     r.x = -1;
     r.y = -1;
@@ -1721,20 +1718,20 @@ static Point Obj_AttachmentPoint(P<s32> self, s32 i) {
     return r;
 }
 DECOMP_THISCALL(0x00458350, Obj_AttachmentPoint);
-static const u32 IsRectEmpty = 0x00477268;
-static const u32 OffsetRect = 0x00477374;
+// DECOMP_NAME IsRectEmpty = 0x00477268;
+// DECOMP_NAME OffsetRect = 0x00477374;
 
 // 004583c0: fills `out` with the rectangle stored at +61Ch of the record at +40h,
 // moved by the object's position (+8, +0Ch). False (and an empty rectangle) when
 // there is no output, no record, or the stored rectangle is empty.
-static bool Obj_GetBounds(P<u8> self, P<s32> out) {
+bool Obj_GetBounds(P<u8> self, P<s32> out) {
     P<u8> rec(*P<u32>(self + 0x40));
     if (out.a && rec.a) {
-        call_import(SetRectEmpty, out);
+        SetRectEmpty(out);
         P<s32> stored(rec + 0x61c);
-        if (!call_import(IsRectEmpty, stored)) {
+        if (!(u32)IsRectEmpty(stored)) {
             *P<Rect>(out) = *P<Rect>(stored);
-            call_import(OffsetRect, out, *P<u32>(self + 8), *P<u32>(self + 0xc));
+            OffsetRect(out, *P<u32>(self + 8), *P<u32>(self + 0xc));
             return true;
         }
     }
@@ -1762,11 +1759,11 @@ struct Spawner {  // an object that emits other objects (smoke, animals) into an
 
 // rand() (00466150) from lo to hi; lo itself when the range is empty or reversed.
 #define RANDOM_FROM(lo, hi) \
-    ((lo) <= (hi) ? ((hi) - (lo) + 1 == 0 ? (lo) : (s32)rt_call(0x00466150) % ((hi) - (lo) + 1) + (lo)) : (lo))
+    ((lo) <= (hi) ? ((hi) - (lo) + 1 == 0 ? (lo) : (s32)(crt_rand()) % ((hi) - (lo) + 1) + (lo)) : (lo))
 // rand() (00466150) between lo and hi, either way round.
 #define RANDOM_BETWEEN(lo, hi) \
-    ((lo) <= (hi) ? ((hi) - (lo) + 1 == 0 ? (lo) : (s32)rt_call(0x00466150) % ((hi) - (lo) + 1) + (lo)) \
-                  : ((lo) - (hi) + 1 == 0 ? (hi) : (s32)rt_call(0x00466150) % ((lo) - (hi) + 1) + (hi)))
+    ((lo) <= (hi) ? ((hi) - (lo) + 1 == 0 ? (lo) : (s32)(crt_rand()) % ((hi) - (lo) + 1) + (lo)) \
+                  : ((lo) - (hi) + 1 == 0 ? (hi) : (s32)(crt_rand()) % ((lo) - (hi) + 1) + (hi)))
 
 struct Kind {  // an object kind (00446ea0)
     u8 pad0[8];
@@ -1787,11 +1784,11 @@ struct Kind {  // an object kind (00446ea0)
 static inline void Spawner_GetBounds(Spawner* self, Rect* out) {
     u32 rec = self->owner;
     if (out != 0 && rec != 0) {
-        call_import(SetRectEmpty, P<Rect>(out));
+        SetRectEmpty(P<Rect>(out));
         Rect* stored = P<Rect>(rec + 0x61c).n();
-        if (!call_import(IsRectEmpty, P<Rect>(stored))) {
+        if (!(u32)IsRectEmpty(P<Rect>(stored))) {
             *out = *stored;
-            call_import(OffsetRect, P<Rect>(out), self->x, self->y);
+            OffsetRect(P<Rect>(out), self->x, self->y);
         }
     }
 }
@@ -1802,7 +1799,7 @@ static inline void Spawner_GetBounds(Spawner* self, Rect* out) {
 // kind's offset, kind 8 objects at +4Ch/+50h; each must accept its place (slot 54h) or is removed again.
 // Returns the new object or 0.
 // DECOMP_FUNCS 420: functions the original compiled before this one (STAND-IN; 380-476 and 612-700 match)
-static u32 Spawner_Emit(P<Spawner> self, s32 id) {
+u32 Spawner_Emit(P<Spawner> self, s32 id) {
     u32 result = 0;
     if (self->state != 1) return 0;
     if (self->slots == 0) return 0;
@@ -1816,26 +1813,26 @@ static u32 Spawner_Emit(P<Spawner> self, s32 id) {
         for (n = 0; n < (s32)self->slots; n++) {
             if (self->items[n] == 0) break;
         }
-        if (id <= 0) id = *P<s16>(self->owner + 0x524 + (s32)rt_call(0x00466150) % 5 * 2);
-        kind = call_this(0x00446ea0, 0x004855e8u, id);
+        if (id <= 0) id = *P<s16>(self->owner + 0x524 + (s32)(crt_rand()) % 5 * 2);
+        kind = Text_GetByPointer(0x004855e8u, id);
         if (n < (s32)self->slots && kind != 0) {
             if (kind->type == 7 && kind->count < (u16)kind->limit) {
-                call_this(0x00449410, 0x0048544cu);
+                Lock_Enter_449410(0x0048544cu);
                 Rect* r = P<Rect>(area.a).n();
-                if (call_import(IsRectEmpty, area.a) != 0) {
-                    self->items[n] = call_this(0x004349d0, 0x00485448u, id, self, self->spawn_x - kind->offset_x,
+                if ((u32)IsRectEmpty(area.a) != 0) {
+                    self->items[n] = (u32)Maker_Make(0x00485448u, id, self, self->spawn_x - kind->offset_x,
                                     self->spawn_y - kind->offset_y);
                 } else if (r->top <= r->bottom - (s32)kind->height) {
                     result = RANDOM_FROM(r->top, r->bottom - (s32)kind->height);
-                    self->items[n] = call_this(0x004349d0, 0x00485448u, id, self,
+                    self->items[n] = (u32)Maker_Make(0x00485448u, id, self,
                                     RANDOM_BETWEEN(r->left, r->right - (s32)kind->width), result);
                 } else {
-                    self->items[n] = call_this(0x004349d0, 0x00485448u, id, self,
+                    self->items[n] = (u32)Maker_Make(0x00485448u, id, self,
                                     RANDOM_BETWEEN(r->left, r->right - (s32)kind->width), r->top);
                 }
                 if (self->items[n] != 0) {
                     if (!call_virtual<bool>(self->items[n], 0x54, self->spawn_x, self->spawn_y)) {
-                        call_this(0x00434b60, 0x00485448u, self->items[n], 0u);
+                        Lists_Remove(0x00485448u, self->items[n], 0u);
                         self->items[n] = 0;
                     } else {
                         call_virtual(self->items[n], 0x50);
@@ -1843,19 +1840,19 @@ static u32 Spawner_Emit(P<Spawner> self, s32 id) {
                     }
                 }
                 result = self->items[n];
-                call_this(0x00449420, 0x0048544cu);
-            } else if (call_fn<u8>(0x00446030, id) == 8 && kind->count < (u16)kind->limit) {
-                call_this(0x00449410, 0x00485468u);
-                self->items[n] = call_this(0x004349d0, 0x00485448u, id, self, self->spawn_x, self->spawn_y);
+                Lock_Leave_449420(0x0048544cu);
+            } else if (PackedValueFilter(id) == 8 && kind->count < (u16)kind->limit) {
+                Lock_Enter_449410(0x00485468u);
+                self->items[n] = (u32)Maker_Make(0x00485448u, id, self, self->spawn_x, self->spawn_y);
                 if (self->items[n] != 0) {
                     if (!call_virtual<bool>(self->items[n], 0x54, self->spawn_x, self->spawn_y)) {
-                        call_this(0x00434b60, 0x00485448u, self->items[n], 0u);
+                        Lists_Remove(0x00485448u, self->items[n], 0u);
                         self->items[n] = 0;
                     } else {
                         self->emitted++;
                     }
                 }
-                call_this(0x00449420, 0x00485468u);
+                Lock_Leave_449420(0x00485468u);
                 result = self->items[n];
             }
         }
@@ -1865,7 +1862,7 @@ static u32 Spawner_Emit(P<Spawner> self, s32 id) {
 DECOMP_THISCALL(0x00458430, Spawner_Emit);
 
 // 00458800: calls virtual slot 1Ch with the value at +28h; ignores the result and returns false (EAX keeps the call's upper bytes).
-static u8 Obj_CallSlot1c(P<u32> self) {
+u8 Obj_CallSlot1c(P<u32> self) {
     call_virtual(self, 0x1c, self[0x28 / 4]);
     return 0;
 }

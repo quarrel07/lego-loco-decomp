@@ -10,7 +10,7 @@ in src that the plain link drops again, written only for that effect. Two kinds,
                          surviving code explains); only what it was is inferred
   StandIn_<address>...   made up by search to give the original's result; other sets work as well
 The rules this tool checks (exit status 1 on a problem):
-- Each one stands in a block `#ifndef __clang__  // context only (VC5)...` whose comment above says STAND-IN and,
+- Each one stands in a block from `// context only (VC5)...` to `// end of context only` whose comment above says STAND-IN and,
   for a StandIn_ function, starts `// STAND-IN FUNCTION <name>: INFERRED`. A marker without its function and a
   Dropped_/StandIn_ function without a marker are both errors; so is a name used twice.
 - With --objs (default <root>/build/plain/obj when it exists): every stand-in is in exactly one linked object (it
@@ -52,17 +52,17 @@ def scan(src):
             if name in defs:
                 bad.append("%s: %s is defined twice" % (base, name))
             defs[name] = i
-            # the block: `#ifndef __clang__  // context only` above the function, and the comment above that
+            # the block: `// context only` above the function, and the comment above that
             k = i
-            while k > 0 and not lines[k].startswith(("#ifndef __clang__", "#endif")):
+            while k > 0 and not lines[k].startswith(("// context only", "// end of context only")):
                 k -= 1
-            block = lines[k] if lines[k].startswith("#ifndef __clang__") else ""
+            block = lines[k] if lines[k].startswith("// context only") else ""
             c = k - 1
             while c >= 0 and lines[c].startswith("//"):
                 c -= 1
             comment = "\n".join(lines[c + 1:k])
             if "context only" not in block:
-                bad.append("%s:%d: %s is not in a `#ifndef __clang__  // context only` block" % (base, i + 1, name))
+                bad.append("%s:%d: %s is not in a `// context only` block" % (base, i + 1, name))
             elif "STAND-IN" not in comment:
                 bad.append("%s:%d: the comment above %s's block does not say STAND-IN" % (base, i + 1, name))
             elif name.startswith("StandIn_") and not (name in marks and c + 1 <= marks[name] < k):

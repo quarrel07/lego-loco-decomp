@@ -1,21 +1,21 @@
 // obj20_00415980: object 20 of the game code, functions 00415980..00418210; where it starts: guess (config/files.tsv)
-#include "decomp/decomp.h"
+#include "game/functions.h"
 
 // 00415980: constructor of the screen class with vtable 00477930: the window base
 // (00425870), then its setup (00415a00).
-static P<u8> Screen477930_Construct(P<u8> self, u32 a, u32 b) {
-    base_ctor(0x00425870, self, a, b);
+P<u8> Screen477930_Construct(P<u8> self, u32 a, u32 b) {
+    base_ctor(Window_Construct, self, a, b);
     *P<u32>(self) = 0x00477930;
-    call_this(0x00415a00, self);
+    EditScreen_Setup(self);
     return self;
 }
 DECOMP_CONSTRUCTOR(0x00415980, Screen477930_Construct);
 
 // 004159e0: scalar deleting destructor around 004166b0.
 // DECOMP_COMPILER_MADE M_00415980: VC5 makes this deleting destructor itself (with the class's vtable), as the original's compiler did; this text is for compilers that don't make it themselves
-static u32 Obj4166b0_Delete(P<u8> self, u32 flags) {
-    call_this(0x004166b0, self);
-    if (flags & 1) rt_call(0x00465cd0, self);
+u32 Obj4166b0_Delete(P<u8> self, u32 flags) {
+    View477930_Destroy(self);
+    if (flags & 1) crt_delete(self);
     return self;
 }
 DECOMP_THISCALL(0x004159e0, Obj4166b0_Delete);
@@ -122,7 +122,7 @@ static inline bool Pack_IsOpen() {
 // (00454B50, ids 3C8Ch on), reads the ten swatch colors (three numbers each) from
 // "post\Edit colour.dat" (from the data pack 00485600 when open, else the file), picks 12
 // different random numbers 1..31 and sets the string ids 526Ch on.
-static void EditScreen_Setup(P<EditScreen> self) {
+void EditScreen_Setup(P<EditScreen> self) {
     u32 text;
     s32 i;
     s32 j;
@@ -155,36 +155,36 @@ static void EditScreen_Setup(P<EditScreen> self) {
     P<u8> stream = 0u;
     u32 data = 0;
     self->f194 = 0;
-    self->brush = call_import(0x00477070, 0xe8e8e8u);
-    self->sprite2c4 = new_object(0x24, 0x00454b50, 0x3c8cu);
-    self->sprite2c8 = new_object(0x24, 0x00454b50, 0x3c8eu);
-    self->sprite2e0 = new_object(0x24, 0x00454b50, 0x3c8fu);
-    self->sprite2e4 = new_object(0x24, 0x00454b50, 0x3c90u);
-    self->sprite2e8 = new_object(0x24, 0x00454b50, 0x3cacu);
-    self->sprite2ec = new_object(0x24, 0x00454b50, 0x3cbcu);
-    self->sprite1c0 = new_object(0x24, 0x00454b50, 0x3cbeu);
-    self->sprite1c4 = new_object(0x24, 0x00454b50, 0x3cc2u);
-    self->sprite2cc = new_object(0x24, 0x00454b50, 0x3cc3u);
-    self->sprite148 = new_object(0x24, 0x00454b50, 0x3cbau);
-    self->sprite14c = new_object(0x24, 0x00454b50, 0x3cbbu);
+    self->brush = (u32)CreateSolidBrush(0xe8e8e8u);
+    self->sprite2c4 = new_object(0x24, Ctor_47851c, 0x3c8cu);
+    self->sprite2c8 = new_object(0x24, Ctor_47851c, 0x3c8eu);
+    self->sprite2e0 = new_object(0x24, Ctor_47851c, 0x3c8fu);
+    self->sprite2e4 = new_object(0x24, Ctor_47851c, 0x3c90u);
+    self->sprite2e8 = new_object(0x24, Ctor_47851c, 0x3cacu);
+    self->sprite2ec = new_object(0x24, Ctor_47851c, 0x3cbcu);
+    self->sprite1c0 = new_object(0x24, Ctor_47851c, 0x3cbeu);
+    self->sprite1c4 = new_object(0x24, Ctor_47851c, 0x3cc2u);
+    self->sprite2cc = new_object(0x24, Ctor_47851c, 0x3cc3u);
+    self->sprite148 = new_object(0x24, Ctor_47851c, 0x3cbau);
+    self->sprite14c = new_object(0x24, Ctor_47851c, 0x3cbbu);
     self->f1ec = 0;
     self->f1f0 = 0;
     self->f73c = 0;
-    self->sprite2f0 = new_object(0x24, 0x00454b50, 0x3c92u);
-    self->sprite2f4 = new_object(0x24, 0x00454b50, 0x3c93u);
+    self->sprite2f0 = new_object(0x24, Ctor_47851c, 0x3c92u);
+    self->sprite2f4 = new_object(0x24, Ctor_47851c, 0x3c93u);
     self->f170 = 0;
     self->f174 = 0;
-    self->sprite308 = new_object(0x24, 0x00454b50, 0x3c94u);
-    self->sprite30c = new_object(0x24, 0x00454b50, 0x3c95u);
-    self->sprite310 = new_object(0x24, 0x00454b50, 0x3c96u);
-    self->sprite314 = new_object(0x24, 0x00454b50, 0x3c97u);
-    self->sprite318 = new_object(0x24, 0x00454b50, 0x3c98u);
-    self->sprite31c = new_object(0x24, 0x00454b50, 0x3c99u);
-    self->sprite2a4 = new_object(0x24, 0x00454b50, 0x3cbfu);
-    self->sprite2a8 = new_object(0x24, 0x00454b50, 0x3cc0u);
-    self->sprite2ac = new_object(0x24, 0x00454b50, 0x3cc1u);
-    for (i = 0; i < 16; i++) self->brick[i] = new_object(0x24, 0x00454b50, i + 0x3c9a);
-    self->sprite37c = new_object(0x24, 0x00454b50, 0x3cabu);
+    self->sprite308 = new_object(0x24, Ctor_47851c, 0x3c94u);
+    self->sprite30c = new_object(0x24, Ctor_47851c, 0x3c95u);
+    self->sprite310 = new_object(0x24, Ctor_47851c, 0x3c96u);
+    self->sprite314 = new_object(0x24, Ctor_47851c, 0x3c97u);
+    self->sprite318 = new_object(0x24, Ctor_47851c, 0x3c98u);
+    self->sprite31c = new_object(0x24, Ctor_47851c, 0x3c99u);
+    self->sprite2a4 = new_object(0x24, Ctor_47851c, 0x3cbfu);
+    self->sprite2a8 = new_object(0x24, Ctor_47851c, 0x3cc0u);
+    self->sprite2ac = new_object(0x24, Ctor_47851c, 0x3cc1u);
+    for (i = 0; i < 16; i++) self->brick[i] = new_object(0x24, Ctor_47851c, i + 0x3c9a);
+    self->sprite37c = new_object(0x24, Ctor_47851c, 0x3cabu);
     for (i = 0; i < 0x40; i++) self->table[i] = 0;
     self->f58c = 0;
     self->f590 = 0;
@@ -194,42 +194,42 @@ static void EditScreen_Setup(P<EditScreen> self) {
     self->f594 = 0;
     self->f59c = 0;
     for (i = 0; i < 10; i++) {
-        self->swatch[i] = new_object(0x24, 0x00454b50, i + 0x3cad);
+        self->swatch[i] = new_object(0x24, Ctor_47851c, i + 0x3cad);
         self->colors[i][0] = 0;
         self->colors[i][1] = 0;
         self->colors[i][2] = 0;
     }
     self->f1e8 = 0;
-    call_import(0x00477370, path.a, 0x0047e44cu, 0x004a99c8u);
-    text = rt_call(0x00465ce0, 0x2000u);
+    wsprintfA(path.a, 0x0047e44cu, 0x004a99c8u);
+    text = crt_new(0x2000u);
     if (Pack_IsOpen()) {
-        data = call_this(0x0045cd00, 0x00485600u, path.a + str_len(0x004a99c8u), size.a);
+        data = ResourceFile_Load(0x00485600u, path.a + str_len(0x004a99c8u), size.a);
         if (data != 0) stream = new_object(0x5c, 0x00464490, data, *P<u32>(size.a), 1u);
     }
     if (stream == 0) {
         stream = new_object(0x5c, 0x00463970, path.a, 0xa0u, G<u32>(0x00479190), 1u);
     }
     if (stream != 0 && *P<u32>(stream + *P<s32>(*P<u32>(stream) + 4) + 8) == 0) {
-        call_this(0x00463810, stream, text, 0x2000u);
+        IStream_Read(stream, text, 0x2000u);
         if (*P<s32>(stream + 8) != 0 && *P<s32>(stream + 8) < 0x2000) {
             at = 0;
             for (k = 0; k < 10; k++) {
                 for (j = 0; j < 3; j++) {
                     while (*P<u8>(text + at) == ' ' || *P<u8>(text + at) == '\n' || (*P<u8>(text + at) == '\r' && at < 0x2000)) at++;
-                    self->colors[k][j] = rt_call<u8>(0x00466390, text + at);
+                    self->colors[k][j] = (u8)crt_atoi(text + at);
                     while (*P<u8>(text + at) != ' ' && *P<u8>(text + at) != '\n' && *P<u8>(text + at) != '\r' && at < 0x2000) at++;
                 }
             }
         }
     }
-    if (text != 0) rt_call(0x00465cd0, text);
+    if (text != 0) crt_delete(text);
     if (stream != 0) call_virtual(stream + *P<s32>(*P<u32>(stream) + 4), 0, 1u);
-    if (data != 0) rt_call(0x00466c70, data);
+    if (data != 0) crt_free(data);
     for (i = 0; i < 12; i++) {
-        s32 pick = (s32)rt_call(0x00466150) / 0x421 + 1;
+        s32 pick = (s32)(crt_rand()) / 0x421 + 1;
         for (j = 0; j < i; j++) {
             if (self->order[j] == pick) {
-                pick = (s32)rt_call(0x00466150) / 0x421 + 1;
+                pick = (s32)(crt_rand()) / 0x421 + 1;
                 j = -1;
             }
         }
@@ -264,28 +264,28 @@ struct BigPictureOwner {
     u8 pad0[0x1e8];
     u32 picture;    // +1E8h
 };
-static void BigPicture_Build(P<BigPictureOwner> self) {
+void BigPicture_Build(P<BigPictureOwner> self) {
     if (self->picture == 0) {
         StackBuf area(16);
-        call_import(0x00477384, area.a, 0u, 0u, 0x500u, 0x400u);
-        self->picture = new_object(0x20, 0x0042a110);
-        call_this(0x0042a850, self->picture, 0x500u, 0x400u, 1u, 0u, 0u);
-        u32 res = call_this(0x00446ea0, 0x004855e8u, 0x3caau);
+        SetRect(area.a, 0u, 0u, 0x500u, 0x400u);
+        self->picture = new_object(0x20, Ctor_477d28);
+        Surface_Create(self->picture, 0x500u, 0x400u, 1u, 0u, 0u);
+        u32 res = Text_GetByPointer(0x004855e8u, 0x3caau);
         u32 img;
         img = call_virtual(res, 4, 0u, 0u);
-        call_this(0x0042b960, img, *P<Rect>(area.a), self->picture, *P<Rect>(area.a), 0u);
+        Surface_BlitForward(img, *P<Rect>(area.a), self->picture, *P<Rect>(area.a), 0u);
         call_virtual(res, 8);
-        res = call_this(0x00446ea0, 0x004855e8u, 0x3cc4u);
+        res = Text_GetByPointer(0x004855e8u, 0x3cc4u);
         img = call_virtual(res, 4, 0u, 0u);
-        call_this(0x0042b960, img, *P<Rect>(area.a), self->picture, *P<Rect>(area.a), 0u);
+        Surface_BlitForward(img, *P<Rect>(area.a), self->picture, *P<Rect>(area.a), 0u);
         call_virtual(res, 8);
-        res = call_this(0x00446ea0, 0x004855e8u, 0x3cc5u);
+        res = Text_GetByPointer(0x004855e8u, 0x3cc5u);
         img = call_virtual(res, 4, 0u, 0u);
-        call_this(0x0042b960, img, *P<Rect>(area.a), self->picture, *P<Rect>(area.a), 0u);
+        Surface_BlitForward(img, *P<Rect>(area.a), self->picture, *P<Rect>(area.a), 0u);
         call_virtual(res, 8);
-        res = call_this(0x00446ea0, 0x004855e8u, 0x3cc6u);
+        res = Text_GetByPointer(0x004855e8u, 0x3cc6u);
         img = call_virtual(res, 4, 0u, 0u);
-        call_this(0x0042b960, img, *P<Rect>(area.a), self->picture, *P<Rect>(area.a), 0u);
+        Surface_BlitForward(img, *P<Rect>(area.a), self->picture, *P<Rect>(area.a), 0u);
         call_virtual(res, 8);
     }
 }
@@ -344,21 +344,21 @@ struct View477930 {  // the view with vtable 00477930
     u8 pad14[0x598 - 0x594];
     u32 f598;         // +598h
 };
-static void View477930_Destroy(P<View477930> self) {
+void View477930_Destroy(P<View477930> self) {
     *P<u32>(self) = 0x00477930;
     if (self->f184 != 0) {
         call_virtual(self->f184, 0, 1u);
         self->f184 = 0;
     }
     if (self->f380 != 0) {
-        call_import(0x00477048, self->f380);
+        DeleteObject(self->f380);
         self->f380 = 0;
     }
     if (self->f1e8 != 0) {
         call_virtual(self->f1e8, 0, 1u);
         self->f1e8 = 0;
     }
-    if (self->f2c0 != 0) call_this(0x004180a0, self);
+    if (self->f2c0 != 0) Screen_HideControls(self);
     if (self->f2c4 != 0) call_virtual(self->f2c4, 0, 1u);
     self->f2c4 = 0;
     if (self->f2c8 != 0) call_virtual(self->f2c8, 0, 1u);
@@ -435,7 +435,7 @@ static void View477930_Destroy(P<View477930> self) {
         call_iface(self->f598, 8);
         self->f598 = 0;
     }
-    base_dtor(0x00425910, self);
+    base_dtor(Obj477c30_Release, self);
 }
 DECOMP_DESTRUCTOR(0x004166b0, View477930_Destroy);
 
@@ -456,24 +456,24 @@ struct ScreenWin {
     u8 pad2[0x73c - 0x108];
     u32 oldProc;
 };
-static bool Screen_CreateWindows(P<ScreenWin> self, u32 parent) {
+bool Screen_CreateWindows(P<ScreenWin> self, u32 parent) {
     StackBuf rc(16);
-    u32 desktop = call_import(0x00477364);
-    call_import(0x00477368, desktop, rc.a);
-    u32 icon = call_import(0x0047736c, self->hinst, 0x65u);
+    u32 desktop = (u32)GetDesktopWindow();
+    GetClientRect(desktop, rc.a);
+    u32 icon = (u32)LoadIconA(self->hinst, 0x65u);
     self->icon = icon;
-    call_this(0x00417f20, self);
+    Pic_Load(self);
     P<s32> r(rc.a);
-    u8 ok = call_this<u8>(0x00425b70, self, 0u, parent, r[0], r[1], r[2] - r[0], r[3] - r[1], 0u, self->icon, 0u, 0x81000000u, 0u);
+    u8 ok = (u8)WinObject_Create(self, 0u, parent, r[0], r[1], r[2] - r[0], r[3] - r[1], 0u, self->icon, 0u, 0x81000000u, 0u);
     if (ok == 0) return false;
-    u32 child = call_import(0x00477328, 0x200u, 0x0047e464u, 0x004851d0u, 0x40001004u, self->area.left, self->area.top,
+    u32 child = (u32)CreateWindowExA(0x200u, 0x0047e464u, 0x004851d0u, 0x40001004u, self->area.left, self->area.top,
                             self->area.right - self->area.left, self->area.bottom - self->area.top,
                             self->hwnd, 0x411u, self->hinst, 0u);
     self->child = child;
-    call_import(0x00477340, child, 0x30u, G<u32>(0x004855f4), 1u);
-    call_import(0x00477340, self->child, 0xc5u, 0x4fu, 0u);
-    self->oldProc = call_import(0x00477314, self->child, 0xfffffffcu, 0x00416b00u);
-    call_this(0x004180a0, self);
+    PostMessageA(child, 0x30u, G<u32>(0x004855f4), 1u);
+    PostMessageA(self->child, 0xc5u, 0x4fu, 0u);
+    self->oldProc = (u32)SetWindowLongA(self->child, 0xfffffffcu, fn_ptr(MainWnd_EscHook));
+    Screen_HideControls(self);
     return true;
 }
 DECOMP_THISCALL(0x004169e0, Screen_CreateWindows);
@@ -483,20 +483,20 @@ DECOMP_THISCALL(0x004169e0, Screen_CreateWindows);
 // 00416b00: window procedure hook (object 004FD380, window at +08, old procedure at +73C): cursor message 0x20 loads
 // the cursor 7F01 and sets it, result 1; the Escape key (0x1B in message 0x100) is forwarded to the window by
 // import 00477340, result 0; the rest goes to the old procedure.
-static u32 MainWnd_EscHook(u32 hwnd, u32 msgFull, u32 wparam, u32 lparam) {
+u32 MainWnd_EscHook(u32 hwnd, u32 msgFull, u32 wparam, u32 lparam) {
     s32 msg = msgFull & 0xffff;
     switch (msg) {
     case 0x20:
-        call_import(0x004772fc, call_import(0x004772e0, 0, 0x7f01));
+        SetCursor((u32)LoadCursorA(0, 0x7f01));
         return 1;
     case 0x100:
         if (wparam == 0x1b) {
-            call_import(0x00477340, *P<u32>(G<u32>(0x004fd380) + 8), 0x100, wparam, lparam);
+            PostMessageA(*P<u32>(G<u32>(0x004fd380) + 8), 0x100, wparam, lparam);
             return 0;
         }
         break;
     }
-    return call_import(0x00477298, *P<u32>(G<u32>(0x004fd380) + 0x73c), hwnd, msg, wparam, lparam);
+    return (u32)CallWindowProcA(*P<u32>(G<u32>(0x004fd380) + 0x73c), hwnd, msg, wparam, lparam);
 }
 DECOMP_STDCALL(0x00416b00, MainWnd_EscHook);
 
@@ -556,15 +556,15 @@ struct EditWindow {  // the layout editor window
 // fails) and clears them (0045b9b0, 0045ba50). A given layout replaces the old one: its name
 // (+43h) goes into the name field, its colors (+40h..+42h) to +298h..+2A0h and the player name
 // (4AA4A8 +6) into it at +25h. Finally 00416e00 and a 50 ms timer (id 53h).
-static void EditWindow_Open(P<EditWindow> self, u32 layout) {
+void EditWindow_Open(P<EditWindow> self, u32 layout) {
     if (self->open != 0) return;
-    call_this(0x00417f20, self);
+    Pic_Load(self);
     call_virtual(self, 0x1c);
     self->x180 = 0;
-    call_this(0x004259c0, self);
-    call_import(0x0047735c, self->hwnd, 3u);
-    call_import(0x0047735c, self->nameEdit, 0u);
-    call_import(0x00477360, self->hwnd);
+    Window_BeginModal(self);
+    ShowWindow(self->hwnd, 3u);
+    ShowWindow(self->nameEdit, 0u);
+    SetFocus(self->hwnd);
     self->xec = 1;
     self->x2b1 = 1;
     self->x2b2 = 0;
@@ -591,15 +591,15 @@ static void EditWindow_Open(P<EditWindow> self, u32 layout) {
     u32 slot = P<u32>(&self->surface1);
     s32 hr = call_iface<s32>(G<u32>(0x00485440), 0x18, descb.a, slot, 0u);  // named: `cmp eax, ebx` (a named result is compared with the zero register)
     if (hr != 0)
-        call_import(0x00477090, 0x0047e498u);
-    rt_call(0x0045b9b0, *P<u32>(slot), descb.a, 0u);
-    rt_call(0x0045ba50, *P<u32>(slot), descb.a);
+        OutputDebugStringA(0x0047e498u);
+    Pixel_FormatNote(*P<u32>(slot), descb.a, 0u);
+    Surface_SetColorKey(*P<u32>(slot), descb.a);
     slot = P<u32>(&self->surface2);
     hr = call_iface<s32>(G<u32>(0x00485440), 0x18, descb.a, slot, 0u);
     if (hr != 0)
-        call_import(0x00477090, 0x0047e46cu);
-    rt_call(0x0045b9b0, *P<u32>(slot), descb.a, 0u);
-    rt_call(0x0045ba50, *P<u32>(slot), descb.a);
+        OutputDebugStringA(0x0047e46cu);
+    Pixel_FormatNote(*P<u32>(slot), descb.a, 0u);
+    Surface_SetColorKey(*P<u32>(slot), descb.a);
     self->ready1 = 0;
     self->ready2 = 0;
     self->x58c = 0;
@@ -609,7 +609,7 @@ static void EditWindow_Open(P<EditWindow> self, u32 layout) {
             self->layout = 0;
         }
         self->layout = layout;
-        call_import(0x00477294, self->nameEdit, layout + 0x43);
+        SetWindowTextA(self->nameEdit, layout + 0x43);
         *P<u16>(self->layout + 0x3a) = 0;
         *P<u32>(self->layout + 0x3c) = 1;
         u32 l = self->layout;
@@ -618,11 +618,11 @@ static void EditWindow_Open(P<EditWindow> self, u32 layout) {
         self->color[2] = *P<u8>(l + 0x42);
         str_copy(l + 0x25, G<u32>(0x004aa4a8) + 6);
     } else if (self->layout == 0) {
-        call_this(0x0041a0e0, self);
-        call_import(0x00477294, self->nameEdit, 0x004851d0u);
+        RecOwner_NewRecord(self);
+        SetWindowTextA(self->nameEdit, 0x004851d0u);
     }
-    call_this(0x00416e00, self);
-    self->timer = call_import(0x00477300, self->hwnd, 0x53u, 0x32u, 0u);
+    Names_Build(self);
+    self->timer = (u32)SetTimer(self->hwnd, 0x53u, 0x32u, 0u);
 }
 DECOMP_THISCALL(0x00416b80, EditWindow_Open);
 
@@ -653,11 +653,11 @@ struct NameList {
 // or in mode 2 of the game state every other active player's name), then the saved names of
 // 004FD3B0 (00443260 loads them) that are not empty; the count goes to +6F4h and unused names
 // up to 26 are cleared.
-static void Names_Build(P<NameList> self) {
+void Names_Build(P<NameList> self) {
     StackBuf name(13);
     *P<u8>(name.a) = G<u8>(0x004851d0);
     mem_set(name.a + 1, 0, 12);
-    call_this(0x00447330, 0x004855e8u, 0x6eu, name.a, 0xdu);
+    Obj_LoadString(0x004855e8u, 0x6eu, name.a, 0xdu);
     s32 count = 0;
     if (P<GameStateNames>(G<u32>(0x004fd3ac))->mode == 2) {
         for (s32 i = 0; i < 9; i++) {
@@ -671,7 +671,7 @@ static void Names_Build(P<NameList> self) {
         count = 1;
     }
     self->count = count;
-    call_this(0x00443260, G<u32>(0x004fd3b0));
+    Easter_LoadNames(G<u32>(0x004fd3b0));
     for (s32 j = 0; j < 16; j++) {
         if (P<SavedNames>(G<u32>(0x004fd3b0))->names[j][0] != 0) {
             str_copy(P<char>(&self->names[count][0]), P<char>(&P<SavedNames>(G<u32>(0x004fd3b0))->names[j][0]));
@@ -681,31 +681,27 @@ static void Names_Build(P<NameList> self) {
     for (; count < 26; count++) self->names[count][0] = 0;
 }
 DECOMP_THISCALL(0x00416e00, Names_Build);
-#ifdef __clang__
-#define DELETE_OBJ(p) do { u32 delete_target = (p); if (delete_target != 0) call_virtual(delete_target, 0, 1u); } while (0)
-#else
 struct DeletedObject {
     virtual ~DeletedObject();
 };
 #define DELETE_OBJ(p) delete (DeletedObject*)(u32)(p)
-#endif
 // 00416f70: when the flag at +E4 is set, closes the screen: runs 00425990 and 004180a0, clears the state +EC,
 // kills the timers at +18C and +19C (import 004772F0 on the window at +08), releases the interfaces at +590 and
 // +598 (Release is slot 2 of the interface), deletes the 64 objects at +48C (virtual slot 0 with 1) and clears the
 // slots, runs 00443440 on 004FD3B0 and sets the flags +188 and +F0.
-static void Screen_Shutdown(P<u8> self) {
+void Screen_Shutdown(P<u8> self) {
     if (self[0xe4]) {
-        call_this(0x00425990, self);
-        call_this(0x004180a0, self);
+        Window_HideAndStopTimer(self);
+        Screen_HideControls(self);
         u32 timer = *P<u32>(self + 0x18c);
         *P<u32>(self + 0xec) = 0;
         if (timer) {
-            call_import(0x004772f0, *P<u32>(self + 8), timer);
+            KillTimer(*P<u32>(self + 8), timer);
             *P<u32>(self + 0x18c) = 0;
         }
         timer = *P<u32>(self + 0x19c);
         if (timer) {
-            call_import(0x004772f0, *P<u32>(self + 8), timer);
+            KillTimer(*P<u32>(self + 8), timer);
             *P<u32>(self + 0x19c) = 0;
         }
         u32 iface = *P<u32>(self + 0x590);
@@ -725,7 +721,7 @@ static void Screen_Shutdown(P<u8> self) {
                 *slot = 0;
             }
         }
-        call_this(0x00443440, G<u32>(0x004fd3b0));
+        Table256_DeleteAll(G<u32>(0x004fd3b0));
         self[0x188] = 1;
         self[0xf0] = 1;
     }
@@ -761,28 +757,28 @@ static inline Rect FramePress_Make(s32 l, s32 t, s32 r, s32 b) {
 // 00426B70 on its area), waits 150 ms, calls virtual 4 and 00408130 with 3; other keys go to
 // DefWindowProcA. The moved rectangle is built left, right, top, bottom; the no-op change of
 // area.left keeps the area's fields in registers as the original does.
-static u32 FramePress_Key(P<FramePress> self, u32 hwnd, u32 msg, u32 wparam, u32 lparam) {
+u32 FramePress_Key(P<FramePress> self, u32 hwnd, u32 msg, u32 wparam, u32 lparam) {
     if (self->mode != 8 && self->mode != 10) {
         if (wparam != 0xd && wparam != 0x1b)
-            return call_import(0x00477358, hwnd, msg, wparam, lparam);
+            return (u32)DefWindowProcA(hwnd, msg, wparam, lparam);
         Rect area = self->button->area;
         area.left++;
         area.left--;
         Rect dst = FramePress_Make(area.left + self->offX, area.top + self->offY, self->offX + area.right, self->offY + area.bottom);
-        call_this(0x0042b050, self->pic, area, G<u32>(0x004fd3c4), dst, 1u);
-        call_this(0x00454c30, self->button, 1u, 0u);
-        call_this(0x00426b70, self, *P<Rect>(&self->button->area));
-        call_import(0x004770c4, 0x96u);
+        Image_Draw(self->pic, area, G<u32>(0x004fd3c4), dst, 1u);
+        Strip_DrawFrame(self->button, 1u, 0u);
+        Window_ForwardRect(self, *P<Rect>(&self->button->area));
+        Sleep(0x96u);
         call_virtual(self, 4);
-        rt_call(0x00408130, 3u);
+        Screen_Switch(3u);
     }
     return 0;
 }
 DECOMP_THISCALL(0x00417040, FramePress_Key);
 
-static const u32 OffsetRect = 0x00477374;
+// DECOMP_NAME OffsetRect = 0x00477374;
 
-static const u32 InflateRect = 0x00477290;
+// DECOMP_NAME InflateRect = 0x00477290;
 
 struct LayoutPicInfo {
     u8 pad0[0x14];
@@ -857,8 +853,8 @@ struct LayoutPanel {
 
 // 00417180 LayoutPanel_Layout: lays out the panel at 800x600: its frame, text and list areas, and every picture's rectangle.
 // DECOMP_PLAIN
-static void LayoutPanel_Layout(P<LayoutPanel> self) {
-    call_this(0x00425d30, self);
+void LayoutPanel_Layout(P<LayoutPanel> self) {
+    Win18_UpdateClient(self);
     if (self->ready) {
     StackBuf rc(16);
     *P<Rect>(rc.a) = self->area;
@@ -867,26 +863,26 @@ static void LayoutPanel_Layout(P<LayoutPanel> self) {
         self->ownerRect.right = self->owner->width;
         self->ownerRect.top = 0;
         self->ownerRect.bottom = self->owner->height;
-        rt_call(0x00425a50, (u32)P<Rect>(&self->ownerRect), rc.a);
+        Rect_CenterIn((u32)P<Rect>(&self->ownerRect), rc.a);
         self->ownerRect = *P<Rect>(rc.a);
     }
     self->screen.left = 0;
     self->screen.top = 0;
     self->screen.right = 800;
     self->screen.bottom = 600;
-    rt_call(0x00425a50, (u32)P<Rect>(&self->area), (u32)P<Rect>(&self->screen));
+    Rect_CenterIn((u32)P<Rect>(&self->area), (u32)P<Rect>(&self->screen));
     self->frame.left = 0;
     self->frame.right = 300;
     self->frame.top = 0;
     self->frame.bottom = 200;
-    rt_call(0x00425a50, (u32)P<Rect>(&self->screen), (u32)P<Rect>(&self->frame));
-    call_import(OffsetRect, (u32)P<Rect>(&self->frame), 0u, (u32)-0x1f);
+    Rect_CenterIn((u32)P<Rect>(&self->screen), (u32)P<Rect>(&self->frame));
+    OffsetRect((u32)P<Rect>(&self->frame), 0u, (u32)-0x1f);
     self->textArea.left = self->frame.left + 10;
     self->textArea.right = (self->frame.right - self->frame.left) / 2 - 0x14 + self->textArea.left;
     self->textArea.top = self->frame.top + 10;
     self->textArea.bottom = self->frame.bottom - 10;
     self->textFrame = self->textArea;
-    call_import(InflateRect, (u32)P<Rect>(&self->textFrame), 2u, 2u);
+    InflateRect((u32)P<Rect>(&self->textFrame), 2u, 2u);
     self->textFrame.top += 1;
     self->textFrame2 = self->textFrame;
     self->listArea.right = self->frame.right - 8;
@@ -1113,36 +1109,36 @@ struct PicWin {
 };
 
 // 00417f20: first-use load: fetches the picture and warms every cached sprite once.
-static void Pic_Load(P<PicWin> self) {
+void Pic_Load(P<PicWin> self) {
     if (self->loaded == 0) {
-        u32 obj = call_this(0x00446ea0, 0x004855e8u, 0x3cb9u);
+        u32 obj = Text_GetByPointer(0x004855e8u, 0x3cb9u);
         self->src = obj;
         self->pic = call_virtual(obj, 4, 0u, 0u);
-        call_this(0x00454bf0, self->f148);
-        call_this(0x00454bf0, self->f14c);
-        call_this(0x00454bf0, self->f2c4);
-        call_this(0x00454bf0, self->f2c8);
-        call_this(0x00454bf0, self->f2e0);
-        call_this(0x00454bf0, self->f2e4);
-        call_this(0x00454bf0, self->f2e8);
-        call_this(0x00454bf0, self->f2ec);
-        call_this(0x00454bf0, self->f1c0);
-        call_this(0x00454bf0, self->f1c4);
-        call_this(0x00454bf0, self->f2cc);
-        call_this(0x00454bf0, self->f2f0);
-        call_this(0x00454bf0, self->f2f4);
-        call_this(0x00454bf0, self->f308);
-        call_this(0x00454bf0, self->f30c);
-        call_this(0x00454bf0, self->f310);
-        call_this(0x00454bf0, self->f314);
-        call_this(0x00454bf0, self->f318);
-        call_this(0x00454bf0, self->f31c);
-        call_this(0x00454bf0, self->f2a4);
-        call_this(0x00454bf0, self->f2a8);
-        call_this(0x00454bf0, self->f2ac);
-        for (int i = 0; i < 16; i++) call_this(0x00454bf0, self->f330[i]);
-        for (int i = 0; i < 10; i++) call_this(0x00454bf0, self->f1f4[i]);
-        call_this(0x00454bf0, self->f37c);
+        Holder_Acquire(self->f148);
+        Holder_Acquire(self->f14c);
+        Holder_Acquire(self->f2c4);
+        Holder_Acquire(self->f2c8);
+        Holder_Acquire(self->f2e0);
+        Holder_Acquire(self->f2e4);
+        Holder_Acquire(self->f2e8);
+        Holder_Acquire(self->f2ec);
+        Holder_Acquire(self->f1c0);
+        Holder_Acquire(self->f1c4);
+        Holder_Acquire(self->f2cc);
+        Holder_Acquire(self->f2f0);
+        Holder_Acquire(self->f2f4);
+        Holder_Acquire(self->f308);
+        Holder_Acquire(self->f30c);
+        Holder_Acquire(self->f310);
+        Holder_Acquire(self->f314);
+        Holder_Acquire(self->f318);
+        Holder_Acquire(self->f31c);
+        Holder_Acquire(self->f2a4);
+        Holder_Acquire(self->f2a8);
+        Holder_Acquire(self->f2ac);
+        for (int i = 0; i < 16; i++) Holder_Acquire(self->f330[i]);
+        for (int i = 0; i < 10; i++) Holder_Acquire(self->f1f4[i]);
+        Holder_Acquire(self->f37c);
         self->loaded = 1;
     }
 }
@@ -1191,33 +1187,33 @@ struct HideScreen {
 // 004180a0: when the flag at +2C0 is set, runs 00454bc0 on each of the screen's controls (the ones at the listed
 // offsets, the 16 at +330 and the 10 at +1F4, and +37C), releases the object at +1F0 (virtual slot 8), clears
 // +1F0 and +1EC and the flag.
-static void Screen_HideControls(P<HideScreen> self) {
+void Screen_HideControls(P<HideScreen> self) {
     if (self->shown) {
-        call_this(0x00454bc0, self->c148);
-        call_this(0x00454bc0, self->c14c);
-        call_this(0x00454bc0, self->c2c4);
-        call_this(0x00454bc0, self->c2c8);
-        call_this(0x00454bc0, self->c2e0);
-        call_this(0x00454bc0, self->c2e4);
-        call_this(0x00454bc0, self->c2e8);
-        call_this(0x00454bc0, self->c2ec);
-        call_this(0x00454bc0, self->c1c0);
-        call_this(0x00454bc0, self->c1c4);
-        call_this(0x00454bc0, self->c2cc);
-        call_this(0x00454bc0, self->c2f0);
-        call_this(0x00454bc0, self->c2f4);
-        call_this(0x00454bc0, self->c308);
-        call_this(0x00454bc0, self->c30c);
-        call_this(0x00454bc0, self->c310);
-        call_this(0x00454bc0, self->c314);
-        call_this(0x00454bc0, self->c318);
-        call_this(0x00454bc0, self->c31c);
-        call_this(0x00454bc0, self->c2a4);
-        call_this(0x00454bc0, self->c2a8);
-        call_this(0x00454bc0, self->c2ac);
-        for (u32 i = 0; i < 16; i++) call_this(0x00454bc0, self->big[i]);
-        for (u32 i = 0; i < 10; i++) call_this(0x00454bc0, self->small[i]);
-        call_this(0x00454bc0, self->c37c);
+        Holder_Release(self->c148);
+        Holder_Release(self->c14c);
+        Holder_Release(self->c2c4);
+        Holder_Release(self->c2c8);
+        Holder_Release(self->c2e0);
+        Holder_Release(self->c2e4);
+        Holder_Release(self->c2e8);
+        Holder_Release(self->c2ec);
+        Holder_Release(self->c1c0);
+        Holder_Release(self->c1c4);
+        Holder_Release(self->c2cc);
+        Holder_Release(self->c2f0);
+        Holder_Release(self->c2f4);
+        Holder_Release(self->c308);
+        Holder_Release(self->c30c);
+        Holder_Release(self->c310);
+        Holder_Release(self->c314);
+        Holder_Release(self->c318);
+        Holder_Release(self->c31c);
+        Holder_Release(self->c2a4);
+        Holder_Release(self->c2a8);
+        Holder_Release(self->c2ac);
+        for (u32 i = 0; i < 16; i++) Holder_Release(self->big[i]);
+        for (u32 i = 0; i < 10; i++) Holder_Release(self->small[i]);
+        Holder_Release(self->c37c);
         call_virtual(self->part, 8);
         self->part = 0;
         self->part_kind = 0;
@@ -1258,34 +1254,34 @@ struct PaletteWin {
     u8 pad10[0x59c - 0x595];
     u8 f59c;
 };
-static void Palette_Redraw(P<PaletteWin> self, u32 unused) {
-    call_this(0x0042b050, self->pic, *P<Rect>((u32)self + 0xd4), G<u32>(0x004fd3c4), *P<Rect>((u32)self + 0x1d8), 1u);
-    call_this(0x004189a0, self);
-    call_this(0x00419680, self);
+void Palette_Redraw(P<PaletteWin> self, u32 unused) {
+    Image_Draw(self->pic, *P<Rect>((u32)self + 0xd4), G<u32>(0x004fd3c4), *P<Rect>((u32)self + 0x1d8), 1u);
+    Frame_Draw(self);
+    MessageBox_DrawText(self);
     P<u32> slot = (u32)self + 0x1f4;
     s32 n = 10;
     do {
-        call_this(0x00454c30, *slot, 0u, 0u);
+        Strip_DrawFrame(*slot, 0u, 0u);
         slot = slot + 1;
         n--;
     } while (n != 0);
-    call_this(0x00418780, self, 1u);
-    call_this(0x00419560, self);
+    Gauges_Draw(self, 1u);
+    Palette_Refresh(self);
     if (self->f2bc < 0) {
-        call_this(0x00426b90, self, self->hwnd, 0u, 0u, 0u);
+        DragWin_Redraw(self, self->hwnd, 0u, 0u, 0u);
         self->f594 = 0;
         self->f59c = 0;
         self->f58c = 0;
-        call_this(0x0041a210, self, (u8)self->chosen, 1u);
+        Palette_Reset(self, (u8)self->chosen, 1u);
     } else {
-        call_this(0x00418a90, self, 0u, 0u);
-        call_this(0x00454c30, self->f1c0, 0u, 0u);
-        call_this(0x00426b90, self, self->hwnd, 0u, 0u, 0u);
+        Strip_Draw(self, 0u, 0u);
+        Strip_DrawFrame(self->f1c0, 0u, 0u);
+        DragWin_Redraw(self, self->hwnd, 0u, 0u, 0u);
     }
     if (self->f_f0 != 0) {
-        call_import(0x00477360, self->hwnd);
+        SetFocus(self->hwnd);
         self->f_f0 = 0;
-        if (call_this<u8>(0x0044f560, G<u32>(0x004fd38c), 3u, 0u) != 0) self->f_ec = 10;
+        if (Tutorial_Start(G<u32>(0x004fd38c), 3u, 0u) != 0) self->f_ec = 10;
     }
 }
 DECOMP_THISCALL(0x00418210, Palette_Redraw);

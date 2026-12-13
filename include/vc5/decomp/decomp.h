@@ -1,6 +1,5 @@
 // The source's helpers for Visual C++ 5.0. tools/decomp_match.py compiles
-// LOCO/funcs_*.cpp with this header (a port of the game to other systems can
-// give the same names another meaning in its own decomp.h): P<T> becomes a real 32-bit pointer
+// LOCO/funcs_*.cpp with this header: P<T> becomes a real 32-bit pointer
 // (same code as T*), G<T>(addr) the variable at that address, and calls by
 // address become calls the tool declares (named after the address, so it can
 // check each call goes where the original's does).
@@ -45,14 +44,10 @@ template <class T> struct P {
 
 struct Rect { s32 left, top, right, bottom; };
 struct Point { s32 x, y; };
-// leave_eax(v): the Mac side sets the emulated EAX; the original leaves it as
-// a side effect, so nothing is compiled here.
-#define leave_eax(v)
 #define PARAM_ADDR(name, off) ((u32)&(name))
 
-// Host-only helpers. They compile, but a function using them can't match yet:
-// its plain form needs a local array (StackBuf), the incoming register
-// (incoming_eax) or the argument address (stack_args) written out instead.
+// StackBuf compiles, but a function using it can't match yet: its plain form
+// needs a local array written out instead.
 struct StackBuf {
     u32 a;
     StackBuf(u32 n) { a = n; }

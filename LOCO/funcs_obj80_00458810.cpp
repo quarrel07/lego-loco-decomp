@@ -1,28 +1,28 @@
 // obj80_00458810: object 80 of the game code, functions 00458810..0045c2e0; where it starts: guess (config/files.tsv)
-#include "decomp/decomp.h"
+#include "game/functions.h"
 
 // 00458810: returns false.
-static u8 ReturnFalse() { return 0; }
+u8 ReturnFalse() { return 0; }
 DECOMP_CDECL(0x00458810, ReturnFalse);
 
 // 00458820: handles a command record: when its value at +Ch isn't -1, calls virtual
 // slot 1Ch (when that value is 0) or slot 18h (value, the 16-bit field at +10h, 0);
 // then, unless the flags (00485328; 004a9f78 and 004aa288) say otherwise, plays
 // sound 571Eh (00447930) and calls 00459180 on the object at 004a9ef0.
-static void Command_Apply(P<u8> self, P<u8> rec) {
+void Command_Apply(P<u8> self, P<u8> rec) {
     s32 value = *P<s32>(rec + 0xc);
     if (value != -1) {
         if (value != 0) {
             call_virtual(self, 0x18, value, (s32)*P<s16>(rec + 0x10), 0u);
             if (G<u8>(0x00485328) == 0 && (G<u8>(0x004a9f78) != 1 || G<u16>(0x004aa288) != 3)) {
-                call_this(0x00447930, 0x004855e8u, 0x571eu);
-                call_this(0x00459180, 0x004a9ef0u, self);
+                Handle_Notify(0x004855e8u, 0x571eu);
+                InfoPanel_Show(0x004a9ef0u, self);
             }
         } else {
             call_virtual(self, 0x1c, (s32)*P<s16>(rec + 0x10));
             if (G<u8>(0x00485328) == 0 && (G<u8>(0x004a9f78) != 1 || G<u16>(0x004aa288) != 3)) {
-                call_this(0x00447930, 0x004855e8u, 0x571eu);
-                call_this(0x00459180, 0x004a9ef0u, self);
+                Handle_Notify(0x004855e8u, 0x571eu);
+                InfoPanel_Show(0x004a9ef0u, self);
             }
         }
     }
@@ -47,7 +47,7 @@ struct CommandPlacer {
     s32 x;
     s32 y;
 };
-static void Command_Place(P<CommandPlacer> self, P<CommandRec> rec) {
+void Command_Place(P<CommandPlacer> self, P<CommandRec> rec) {
     s32 count = rec->count;
     if (count > 0) {
         s32 kind = rec->kind;
@@ -68,10 +68,10 @@ static void Command_Place(P<CommandPlacer> self, P<CommandRec> rec) {
             break;
         }
         if (kind != 0x55 && kind != 0x44) {
-            call_this(0x00423ab0, 0x004fd220u, count, (s16)rec->id, (s8)'W', x, y, (s8)1);
+            Scene_AddItem(0x004fd220u, count, (s16)rec->id, (s8)'W', x, y, (s8)1);
             return;
         }
-        call_this(0x00423ab0, 0x004fd220u, count, (s16)rec->id, (s8)rec->kind, x, y, (s8)1);
+        Scene_AddItem(0x004fd220u, count, (s16)rec->id, (s8)rec->kind, x, y, (s8)1);
     }
 }
 DECOMP_THISCALL(0x004588b0, Command_Place);
@@ -81,12 +81,12 @@ DECOMP_THISCALL(0x004588b0, Command_Place);
 // With a state (16-bit at +530h, not -1) set: inside the window, when the current
 // state (+28h) is that state, switches (virtual slot 1Ch) to the 16-bit value at +1Eh;
 // outside the window, switches to that state unless it is already current.
-static void Timed_Update(P<u8> self) {
+void Timed_Update(P<u8> self) {
     if (self[0x18] == 1) {
-        u32 now = rt_call(0x004674e0, 0x004a99b4u);
+        u32 now = (u32)crt_localtime(0x004a99b4u);
         P<u8> rec(*P<u32>(self + 0x40));
         if (*P<s16>(rec + 0x530) != -1) {
-            bool inside = call_fn<bool>(0x00412710, now, rec + 0x534, rec + 0x548);
+            bool inside = DayTime_InSpan(now, rec + 0x534, rec + 0x548);
             s32 cur = *P<s32>(self + 0x28);
             if (inside) {
                 if (cur == *P<s16>(rec + 0x530)) {
@@ -110,13 +110,13 @@ DECOMP_THISCALL(0x00458940, Timed_Update);
 // The vtable store comes first in the body, so it is the compiler's own for VC5 (the class's ??_G then follows
 // this constructor, as in the original: 00458ad0); the stores after it are on the object's plain address (`.a`),
 // which lets VC5 put +538h and +53Ch in front of the vtable store as the original has them.
-static P<u8> Obj478548_Construct(P<u8> self) {
-    base_ctor(0x004544e0, self);
-    member_ctor(0x00405790, self + 0xe0, 0xffffffffu, 0xffffffffu, 0u, 0u);
-    member_array_ctor(0x00458af0, self + 0x168, 0x88, 4, 0x00405870);
-    member_ctor(0x00405790, self + 0x3a0, 0xffffffffu, 0xffffffffu, 0u, 0u);
-    member_ctor(0x00405790, self + 0x428, 0xffffffffu, 0xffffffffu, 0u, 0u);
-    member_ctor(0x00405790, self + 0x4b0, 0xffffffffu, 0xffffffffu, 0u, 0u);
+P<u8> Obj478548_Construct(P<u8> self) {
+    base_ctor(Win4784c8_Construct, self);
+    member_ctor(Obj477488_Construct, self + 0xe0, 0xffffffffu, 0xffffffffu, 0u, 0u);
+    member_array_ctor(Ctor_Base_NoPos, self + 0x168, 0x88, 4, Holder_Destroy);
+    member_ctor(Obj477488_Construct, self + 0x3a0, 0xffffffffu, 0xffffffffu, 0u, 0u);
+    member_ctor(Obj477488_Construct, self + 0x428, 0xffffffffu, 0xffffffffu, 0u, 0u);
+    member_ctor(Obj477488_Construct, self + 0x4b0, 0xffffffffu, 0xffffffffu, 0u, 0u);
     member_zero(self + 0x540, 1);
     member_zero(self + 0x564, 4);
     member_zero(self + 0x574, 4);
@@ -131,30 +131,30 @@ DECOMP_CONSTRUCTOR(0x004589b0, Obj478548_Construct);
 
 // 00458ad0: scalar deleting destructor: runs 00458b00, frees when bit 0 is set. Returns `this`.
 // DECOMP_COMPILER_MADE M_004589b0: VC5 makes this deleting destructor itself (with the class's vtable), as the original's compiler did; this text is for compilers that don't make it themselves
-static P<u8> ScalarDelete_00458b00(P<u8> self, u8 flags) {
-    call_this(0x00458b00, self);
-    if (flags & 1) rt_call(0x00465cd0, self);
+P<u8> ScalarDelete_00458b00(P<u8> self, u8 flags) {
+    Obj478548_Destroy(self);
+    if (flags & 1) crt_delete(self);
     return self;
 }
 DECOMP_THISCALL(0x00458ad0, ScalarDelete_00458b00);
 
 // 00458af0: constructor step: the base constructor 00405790 with (-1, -1, 0, 0).
 // DECOMP_COMPILER_MADE ??_F M_00405790: VC5 makes this default constructor closure itself (004589b0's member array), as the original's compiler did; this text is for compilers that don't make it themselves
-static void Ctor_Base_NoPos(P<u8> self) { call_this(0x00405790, self, (u32)-1, (u32)-1, 0u, 0u); }
+void Ctor_Base_NoPos(P<u8> self) { Obj477488_Construct(self, (u32)-1, (u32)-1, 0u, 0u); }
 DECOMP_THISCALL(0x00458af0, Ctor_Base_NoPos);
 
 // 00458b00: destructor of the class with vtable 00478548: its cleanup (00458bb0), then its
 // 88h-byte members (00405870; four of them an array at +168h) and the
 // base (004545a0).
-static void Obj478548_Destroy(P<u8> self) {
+void Obj478548_Destroy(P<u8> self) {
     *P<u32>(self) = 0x00478548;
-    call_this(0x00458bb0, self);
-    member_dtor(0x00405870, self + 0x4b0);
-    member_dtor(0x00405870, self + 0x428);
-    member_dtor(0x00405870, self + 0x3a0);
-    member_array_dtor(0x00405870, self + 0x168, 0x88, 4);
-    member_dtor(0x00405870, self + 0xe0);
-    base_dtor(0x004545a0, self);
+    Obj478548_Close(self);
+    member_dtor(Holder_Destroy, self + 0x4b0);
+    member_dtor(Holder_Destroy, self + 0x428);
+    member_dtor(Holder_Destroy, self + 0x3a0);
+    member_array_dtor(Holder_Destroy, self + 0x168, 0x88, 4);
+    member_dtor(Holder_Destroy, self + 0xe0);
+    base_dtor(Win4784c8_Destroy, self);
 }
 DECOMP_DESTRUCTOR(0x00458b00, Obj478548_Destroy);
 
@@ -186,7 +186,7 @@ struct Obj478548 {
 // 00458bb0: closes the class's parts through their virtual slot 18h (the object itself, then
 // the parts at +E0h, +3A0h, +428h, +4B0h and the four at +168h), calls 00454630, then clears
 // the fields at +540h, +564h..+580h, +5A4h..+5ACh and +538h.
-static void Obj478548_Close(P<Obj478548> self) {
+void Obj478548_Close(P<Obj478548> self) {
     call_virtual(self, 0x18, 0u, 0xffffffffu, 0u);
     call_virtual(P<Part88>(&self->partA), 0x18, 0u, 0xffffffffu, 0u);
     call_virtual(P<Part88>(&self->partB), 0x18, 0u, 0xffffffffu, 0u);
@@ -198,7 +198,7 @@ static void Obj478548_Close(P<Obj478548> self) {
         call_virtual(part, 0x18, 0u, 0xffffffffu, 0u);
         part = part + 1;
     } while (--n != 0);
-    call_this(0x00454630, self);
+    Window_ReleaseParts(self);
     self->f540 = 0;
     self->f570 = 0;
     self->f56c = 0;
@@ -219,13 +219,13 @@ DECOMP_THISCALL(0x00458bb0, Obj478548_Close);
 // rows from picture 2C09h, two rows of four tabs (3868h, 3869h), single parts 3802h-3810h placed
 // at fixed points, then sets up the embedded controls (virtual 18h of the ones at +4B0h, +E0h,
 // +428h, +168h and three at +1F0h, 88h apart); moves to (10, 10). True when every setup worked.
-static bool PartsWnd_Build(P<u8> self) {
+bool PartsWnd_Build(P<u8> self) {
     u8 first = call_virtual<u8>(self, 0x18, 0x3801u, 0u, 1u);
     *P<u8>(self + 0x39c) = 0;
     {
-        u32 pic = call_this(0x00446ea0, 0x004855e8u, 0x2c09u);
-        if (pic != 0 && call_this<bool>(0x004255f0, pic)) {
-            u32 part = call_this(0x004546d0, self, pic, 0u, 10u);
+        u32 pic = Text_GetByPointer(0x004855e8u, 0x2c09u);
+        if (pic != 0 && ItemSlot_Usable(pic)) {
+            u32 part = List_AppendEntry(self, pic, 0u, 10u);
             *P<u32>(self + 0x540) = part;
             if (part != 0) {
                 *P<u8>(part + 0x58) = 0;
@@ -235,7 +235,7 @@ static bool PartsWnd_Build(P<u8> self) {
             P<u32> slot = self + 0x544;
             s32 n = 8;
             do {
-                u32 row = call_this(0x004546d0, self, pic, 0u, 10u);
+                u32 row = List_AppendEntry(self, pic, 0u, 10u);
                 *slot = row;
                 if (row != 0) call_virtual(row, 0xc, 0xa6u, y);
                 slot++;
@@ -244,13 +244,13 @@ static bool PartsWnd_Build(P<u8> self) {
         }
     }
     {
-        u32 pic = call_this(0x00446ea0, 0x004855e8u, 0x3868u);
-        if (pic != 0 && call_this<bool>(0x004255f0, pic)) {
+        u32 pic = Text_GetByPointer(0x004855e8u, 0x3868u);
+        if (pic != 0 && ItemSlot_Usable(pic)) {
             s32 x = 0x10;
             P<u32> slot = self + 0x584;
             s32 n = 4;
             do {
-                u32 tab = call_this(0x004546d0, self, pic, 0u, 0u);
+                u32 tab = List_AppendEntry(self, pic, 0u, 0u);
                 *slot = tab;
                 call_virtual(tab, 0xc, x, 0x3bu);
                 slot++;
@@ -259,13 +259,13 @@ static bool PartsWnd_Build(P<u8> self) {
         }
     }
     {
-        u32 pic = call_this(0x00446ea0, 0x004855e8u, 0x3869u);
-        if (pic != 0 && call_this<bool>(0x004255f0, pic)) {
+        u32 pic = Text_GetByPointer(0x004855e8u, 0x3869u);
+        if (pic != 0 && ItemSlot_Usable(pic)) {
             s32 x = 0x10;
             P<u32> slot = self + 0x594;
             s32 n = 4;
             do {
-                u32 tab = call_this(0x004546d0, self, pic, 0u, 0u);
+                u32 tab = List_AppendEntry(self, pic, 0u, 0u);
                 *slot = tab;
                 call_virtual(tab, 0xc, x, 0x95u);
                 slot++;
@@ -274,83 +274,83 @@ static bool PartsWnd_Build(P<u8> self) {
         }
     }
     {
-        u32 pic = call_this(0x00446ea0, 0x004855e8u, 0x3802u);
-        if (pic != 0 && call_this<bool>(0x004255f0, pic)) {
-            u32 part = call_this(0x004546d0, self, pic, 0u, 0u);
+        u32 pic = Text_GetByPointer(0x004855e8u, 0x3802u);
+        if (pic != 0 && ItemSlot_Usable(pic)) {
+            u32 part = List_AppendEntry(self, pic, 0u, 0u);
             *P<u32>(self + 0x564) = part;
             *P<u32>(self + 0xdc) = part;
         }
     }
     {
-        u32 pic = call_this(0x00446ea0, 0x004855e8u, 0x3803u);
-        if (pic != 0 && call_this<bool>(0x004255f0, pic)) {
-            u32 part = call_this(0x004546d0, self, pic, 0u, 0u);
+        u32 pic = Text_GetByPointer(0x004855e8u, 0x3803u);
+        if (pic != 0 && ItemSlot_Usable(pic)) {
+            u32 part = List_AppendEntry(self, pic, 0u, 0u);
             *P<u32>(self + 0x568) = part;
             *P<u32>(self + 0xd8) = part;
         }
     }
     {
-        u32 pic = call_this(0x00446ea0, 0x004855e8u, 0x2c07u);
-        if (pic != 0 && call_this<bool>(0x004255f0, pic)) {
-            u32 part = call_this(0x004546d0, self, pic, 0u, 0u);
+        u32 pic = Text_GetByPointer(0x004855e8u, 0x2c07u);
+        if (pic != 0 && ItemSlot_Usable(pic)) {
+            u32 part = List_AppendEntry(self, pic, 0u, 0u);
             *P<u32>(self + 0x56c) = part;
             if (part != 0) call_virtual(part, 0xc, 0xa6u, 0x1au);
         }
     }
     {
-        u32 pic = call_this(0x00446ea0, 0x004855e8u, 0x2c08u);
-        if (pic != 0 && call_this<bool>(0x004255f0, pic)) {
-            u32 part = call_this(0x004546d0, self, pic, 0u, 0u);
+        u32 pic = Text_GetByPointer(0x004855e8u, 0x2c08u);
+        if (pic != 0 && ItemSlot_Usable(pic)) {
+            u32 part = List_AppendEntry(self, pic, 0u, 0u);
             *P<u32>(self + 0x570) = part;
             if (part != 0) call_virtual(part, 0xc, 0xa6u, 0xfbu);
         }
     }
     {
-        u32 pic = call_this(0x00446ea0, 0x004855e8u, 0x3864u);
-        if (pic != 0 && call_this<bool>(0x004255f0, pic)) {
-            u32 part = call_this(0x004546d0, self, pic, 0u, 0u);
+        u32 pic = Text_GetByPointer(0x004855e8u, 0x3864u);
+        if (pic != 0 && ItemSlot_Usable(pic)) {
+            u32 part = List_AppendEntry(self, pic, 0u, 0u);
             *P<u32>(self + 0x574) = part;
             if (part != 0) call_virtual(part, 0xc, 0xecu, 0x97u);
         }
     }
     {
-        u32 pic = call_this(0x00446ea0, 0x004855e8u, 0x3865u);
-        if (pic != 0 && call_this<bool>(0x004255f0, pic)) {
-            u32 part = call_this(0x004546d0, self, pic, 0u, 0u);
+        u32 pic = Text_GetByPointer(0x004855e8u, 0x3865u);
+        if (pic != 0 && ItemSlot_Usable(pic)) {
+            u32 part = List_AppendEntry(self, pic, 0u, 0u);
             *P<u32>(self + 0x578) = part;
             if (part != 0) call_virtual(part, 0xc, 0xa6u, 0x97u);
         }
     }
     {
-        u32 pic = call_this(0x00446ea0, 0x004855e8u, 0x3867u);
-        if (pic != 0 && call_this<bool>(0x004255f0, pic)) {
-            u32 part = call_this(0x004546d0, self, pic, 0u, 0u);
+        u32 pic = Text_GetByPointer(0x004855e8u, 0x3867u);
+        if (pic != 0 && ItemSlot_Usable(pic)) {
+            u32 part = List_AppendEntry(self, pic, 0u, 0u);
             *P<u32>(self + 0x57c) = part;
             if (part != 0) call_virtual(part, 0xc, 0xa6u, 0x33u);
         }
     }
     {
-        u32 pic = call_this(0x00446ea0, 0x004855e8u, 0x3866u);
-        if (pic != 0 && call_this<bool>(0x004255f0, pic)) {
-            u32 part = call_this(0x004546d0, self, pic, 0u, 0u);
+        u32 pic = Text_GetByPointer(0x004855e8u, 0x3866u);
+        if (pic != 0 && ItemSlot_Usable(pic)) {
+            u32 part = List_AppendEntry(self, pic, 0u, 0u);
             *P<u32>(self + 0x580) = part;
             if (part != 0) call_virtual(part, 0xc, 0xecu, 0x33u);
         }
     }
     {
-        u32 pic = call_this(0x00446ea0, 0x004855e8u, 0x380eu);
-        if (pic != 0 && call_this<bool>(0x004255f0, pic))
-            *P<u32>(self + 0x5a4) = call_this(0x004546d0, self, pic, 0u, 0u);
+        u32 pic = Text_GetByPointer(0x004855e8u, 0x380eu);
+        if (pic != 0 && ItemSlot_Usable(pic))
+            *P<u32>(self + 0x5a4) = List_AppendEntry(self, pic, 0u, 0u);
     }
     {
-        u32 pic = call_this(0x00446ea0, 0x004855e8u, 0x380fu);
-        if (pic != 0 && call_this<bool>(0x004255f0, pic))
-            *P<u32>(self + 0x5a8) = call_this(0x004546d0, self, pic, 0u, 0u);
+        u32 pic = Text_GetByPointer(0x004855e8u, 0x380fu);
+        if (pic != 0 && ItemSlot_Usable(pic))
+            *P<u32>(self + 0x5a8) = List_AppendEntry(self, pic, 0u, 0u);
     }
     {
-        u32 pic = call_this(0x00446ea0, 0x004855e8u, 0x3810u);
-        if (pic != 0 && call_this<bool>(0x004255f0, pic))
-            *P<u32>(self + 0x5ac) = call_this(0x004546d0, self, pic, 0u, 0u);
+        u32 pic = Text_GetByPointer(0x004855e8u, 0x3810u);
+        if (pic != 0 && ItemSlot_Usable(pic))
+            *P<u32>(self + 0x5ac) = List_AppendEntry(self, pic, 0u, 0u);
     }
     bool ok;
     if (call_virtual<bool>(self + 0x4b0, 0x18, 0x3809u, -1, 0u) && first != 0) ok = true;
@@ -435,21 +435,21 @@ static inline bool PlayModeIs3() { return G<u32>(0x004851f4) == 3; }
 // it (no target, no info, other mode, or 0042cf90 says no). The mode is the kind byte of the
 // target's info; each kind fills the list at +3A0h its own way and moves it by the rectangle
 // that 00425a50 gives for its area. Returns +88h (open).
-static u8 InfoPanel_Show(P<InfoPanel> self, P<InfoTarget> target) {
+u8 InfoPanel_Show(P<InfoPanel> self, P<InfoTarget> target) {
     if (self->mode == 3 && self->target != 0 && P<InfoTarget>(self->target)->live == 1 && P<InfoTarget>(self->target)->busy == 0) {
         P<InfoTarget>(self->target)->shown = 0;
         P<InfoTarget>(self->target)->marked = 0;
         call_virtual(self->target, 0x1c, 0u);
     }
-    if (target == 0 || target->info == 0 || !PlayModeIs3() || !rt_call<bool>(0x0042cf90, target)) {
+    if (target == 0 || target->info == 0 || !PlayModeIs3() || !Kind_IsSpecial(target)) {
         call_virtual(self, 4);
         self->open = 0;
         self->mode = 0;
         if (self->x90 != 0) self->x90 = 0;
         G<u32>(0x004fd3e0) = G<u8>(0x00485328) != 0 ? 0x004852a0u : 0u;
-        if (self->x3e8 != 0) call_this(0x0040eca0, self->x3e8);
+        if (self->x3e8 != 0) Player_Release(self->x3e8);
         call_virtual(P<InfoList>(&self->list), 0x18, 0u, -1, 0u);
-        call_this(0x00455840, 0x004aad08u, *P<Rect>(&self->area));
+        ScreenUpdates_MarkRect(0x004aad08u, *P<Rect>(&self->area));
         return self->open;
     }
     self->open = 1;
@@ -460,60 +460,60 @@ static u8 InfoPanel_Show(P<InfoPanel> self, P<InfoTarget> target) {
     self->opened_at = G<u32>(0x004a99b4);
     self->x39d = 0;
     if (self->prev_mode != self->mode) self->x39c = 0;
-    if (self->x3e8 != 0) call_this(0x0040eca0, self->x3e8);
+    if (self->x3e8 != 0) Player_Release(self->x3e8);
     StackBuf r(0x10);
     switch (self->mode) {
     case 7: {
         s32 first = -1;
         if (G<u32>(0x004854a0) > 0) first = call_virtual<s32>(0x00485494u, 0x40, target, 0u, G<u32>(0x004854a0) - 1);
         if (self->first < first - 6 || self->first > first) self->first = first;
-        call_this(0x0045a330, self, self->first);
+        SlotList_Fill(self, self->first);
         if (call_virtual<u8>(P<InfoList>(&self->list), 0x18, P<TargetInfo>(P<InfoTarget>(self->target)->info)->index + 1, P<InfoTarget>(self->target)->flags >> 1, 0u) == 1) {
             *P<Rect>(r.a) = self->list.area;
-            rt_call(0x00425a50, 0x00478538u, r.a);
+            Rect_CenterIn(0x00478538u, r.a);
             call_virtual(P<InfoList>(&self->list), 0xc, self->area.left + P<Rect>(r.a)->left, self->area.top + P<Rect>(r.a)->top);
         }
         break;
     }
     case 8: {
         for (s32 i = 0; i < 8; i++) {
-            call_this(0x0040d170, self->items[i], 3u);
-            call_this(0x00449070, self->items[i], 0x004851d0u);
+            Button_SetState(self->items[i], 3u);
+            Text_SetUpper(self->items[i], 0x004851d0u);
             call_virtual(self->items[i], 0x20);
         }
-        call_this(0x0040d170, self->item_a, 3u);
-        call_this(0x0040d170, self->item_b, 3u);
+        Button_SetState(self->item_a, 3u);
+        Button_SetState(self->item_b, 3u);
         if (call_virtual<u8>(P<InfoList>(&self->list), 0x18, P<TargetInfo>(P<InfoTarget>(self->target)->info)->index + 1, -1, 0u) == 1) {
             *P<Rect>(r.a) = self->list.area;
-            rt_call(0x00425a50, 0x00478538u, r.a);
+            Rect_CenterIn(0x00478538u, r.a);
             call_virtual(P<InfoList>(&self->list), 0xc, self->area.left + P<Rect>(r.a)->left, self->area.top + P<Rect>(r.a)->top);
         }
         break;
     }
     case 2:
     case 4:
-        call_this(0x0045a400, self);
+        Labels_Refresh(self);
         if (call_virtual<u8>(P<InfoList>(&self->list), 0x18, P<TargetInfo>(P<InfoTarget>(self->target)->info)->index + 1, -1, 0u) == 1) {
             *P<Rect>(r.a) = self->list.area;
-            rt_call(0x00425a50, 0x00478538u, r.a);
+            Rect_CenterIn(0x00478538u, r.a);
             call_virtual(P<InfoList>(&self->list), 0xc, self->area.left + P<Rect>(r.a)->left, self->area.top + P<Rect>(r.a)->top);
         }
-        call_this(0x00447400, 0x004855e8u, G<u32>(0x004a99b4), 1u);
+        Clock_Draw(0x004855e8u, G<u32>(0x004a99b4), 1u);
         break;
     case 6:
-        call_this(0x0045a480, self);
+        SlotPanel_ShowItems(self);
         if (call_virtual<u8>(P<InfoList>(&self->list), 0x18, P<TargetInfo>(P<InfoTarget>(self->target)->info)->index + 1, -1, 0u) == 1) {
-            if (self->x3e8 != 0) call_this(0x0040eca0, self->x3e8);
+            if (self->x3e8 != 0) Player_Release(self->x3e8);
             *P<Rect>(r.a) = self->list.area;
-            rt_call(0x00425a50, 0x00478538u, r.a);
+            Rect_CenterIn(0x00478538u, r.a);
             call_virtual(P<InfoList>(&self->list), 0xc, self->area.left + P<Rect>(r.a)->left, self->area.top + P<Rect>(r.a)->top);
         }
         break;
     case 12:
-        call_this(0x0045a400, self);
+        Labels_Refresh(self);
         if (call_virtual<u8>(P<InfoList>(&self->list), 0x18, P<TargetInfo>(P<InfoTarget>(self->target)->info)->index, -1, 0u) == 1) {
             *P<Rect>(r.a) = self->list.area;
-            rt_call(0x00425a50, 0x00478538u, r.a);
+            Rect_CenterIn(0x00478538u, r.a);
             call_virtual(P<InfoList>(&self->list), 0xc, self->area.left + P<Rect>(r.a)->left, self->area.top + P<Rect>(r.a)->top);
         }
         break;
@@ -521,7 +521,7 @@ static u8 InfoPanel_Show(P<InfoPanel> self, P<InfoTarget> target) {
         self->x39c = 1;
         if (call_virtual<u8>(P<InfoList>(&self->list), 0x18, P<TargetInfo>(P<InfoTarget>(self->target)->info)->index + 1, -1, 0u) == 1) {
             *P<Rect>(r.a) = self->list.area;
-            rt_call(0x00425a50, 0x00478538u, r.a);
+            Rect_CenterIn(0x00478538u, r.a);
             call_virtual(P<InfoList>(&self->list), 0xc, self->area.left + P<Rect>(r.a)->left, self->area.top + P<Rect>(r.a)->top);
         }
         P<InfoTarget>(self->target)->shown = 1;
@@ -529,8 +529,8 @@ static u8 InfoPanel_Show(P<InfoPanel> self, P<InfoTarget> target) {
         call_virtual(self->target, 0x1c, 1u);
         break;
     }
-    call_this(0x004597e0, self);
-    call_this(0x00459720, self);
+    Setup459_Refresh(self);
+    Obj_KeepInView(self);
     call_virtual(self, 4);
     return self->open;
 }
@@ -541,11 +541,11 @@ DECOMP_THISCALL(0x00459180, InfoPanel_Show);
 // edges at the view origin 00485228/0048522C; then, per axis, if it lies before the clip
 // position (004AAD24 / 004AAD28) or past it by more than the bounds of its image (+40h: width
 // +14h, height +16h) plus the view origin, moves it back (slot 0Ch).
-static void Obj_KeepInView(P<u8> self) {
+void Obj_KeepInView(P<u8> self) {
     StackBuf hit(0x10);
     P<s32> box = self + 8;
-    if (call_import(0x0047726c, hit.a, box.a, 0x004852a8u) != 0 ||
-        call_import(0x0047726c, hit.a, box.a, 0x0048538cu) != 0)
+    if ((u32)IntersectRect(hit.a, box.a, 0x004852a8u) != 0 ||
+        (u32)IntersectRect(hit.a, box.a, 0x0048538cu) != 0)
         call_virtual(self, 0x0c, G<s32>(0x00485228) - *P<s32>(self + 0x10), G<s32>(0x0048522c) - *P<s32>(self + 0x14));
     s32 x = box[0];
     s32 v = G<s32>(0x004aad24);
@@ -630,13 +630,13 @@ static inline s32 Train459_Id(P<Train459> part) {
 // 004597e0: sets up the dialog for the current mode (+398h), network (+39Ch) and joining (+39Dh)
 // flags: the title text and caption, which controls are enabled, their states (0040D170) and
 // places, the train rows' values from the joined player, then lays the dialog out (slot Ch).
-static void Setup459_Refresh(P<Setup459> self) {
+void Setup459_Refresh(P<Setup459> self) {
     if (self->networked != 0) call_virtual(self, 0x18, 0x3800u, 0u, 1u);
     else call_virtual(self, 0x18, 0x3801u, 0u, 1u);
     bool six = self->mode == 6 ? true : false;
     bool three = self->mode == 3 ? true : false;
-    if (six && self->game != 0) call_this(0x00449070, self->title, *P<u32>(*P<u32>(self->game + 0x44c) + 0x10) + 0x7c);
-    else call_this(0x00449070, self->title, self->game + 0x7c);
+    if (six && self->game != 0) Text_SetUpper(self->title, *P<u32>(*P<u32>(self->game + 0x44c) + 0x10) + 0x7c);
+    else Text_SetUpper(self->title, self->game + 0x7c);
     self->title->f58 = 1;
     self->title->enabled = self->joining == 0;
     call_virtual(self->title, 0x20);
@@ -653,15 +653,15 @@ static void Setup459_Refresh(P<Setup459> self) {
     self->c568->enabled = 1;
     if (self->networked != 0) {
         if (self->joining != 0) goto all;
-        call_this(0x0040d170, self->c568, (s16)2);
+        Button_SetState(self->c568, (s16)2);
     } else {
         u16 mode = self->mode;
         if (mode == 8 || ((mode == 0xc || mode == 4 || mode == 2) && *P<u8>(self->game + 0x8d) == 0)) goto all;
-        call_this(0x0040d170, self->c568, (s16)1);
+        Button_SetState(self->c568, (s16)1);
     }
     if (0) {
     all:  // reached only by the two gotos above
-        call_this(0x0040d170, self->c568, (s16)3);
+        Button_SetState(self->c568, (s16)3);
     }
     call_virtual(self->c568, 0x20);
     self->c56c->enabled = (self->networked == 0 || three) ? 0 : 1;
@@ -695,24 +695,24 @@ static void Setup459_Refresh(P<Setup459> self) {
         call_virtual(self->c574, 0x20);
         if (three) {
             if (*P<u32>(self->game + 0x120) == 0) {
-                if (!call_this<bool>(0x0044dbb0, 0x004a98b0u)) {
-                    if (self->c57c->state == 3) call_this(0x0040d170, self->c57c, (s16)1);
+                if (!Group_IsFull(0x004a98b0u)) {
+                    if (self->c57c->state == 3) Button_SetState(self->c57c, (s16)1);
                 } else {
-                    call_this(0x0040d170, self->c57c, (s16)3);
+                    Button_SetState(self->c57c, (s16)3);
                 }
-                call_this(0x0040d170, self->c578, (s16)3);
-                call_this(0x0040d170, self->c580, (s16)3);
-                call_this(0x0040d170, self->c574, (s16)3);
+                Button_SetState(self->c578, (s16)3);
+                Button_SetState(self->c580, (s16)3);
+                Button_SetState(self->c574, (s16)3);
             } else {
-                call_this(0x0040d170, self->c57c, (s16)3);
+                Button_SetState(self->c57c, (s16)3);
                 if (*P<s32>(*P<u32>(self->game + 0x120) + 0x64) == 2) {
-                    if (self->c578->state == 3) call_this(0x0040d170, self->c578, (s16)1);
-                    if (self->c580->state == 3) call_this(0x0040d170, self->c580, (s16)1);
-                    if (self->c574->state == 3) call_this(0x0040d170, self->c574, (s16)1);
+                    if (self->c578->state == 3) Button_SetState(self->c578, (s16)1);
+                    if (self->c580->state == 3) Button_SetState(self->c580, (s16)1);
+                    if (self->c574->state == 3) Button_SetState(self->c574, (s16)1);
                 } else {
-                    call_this(0x0040d170, self->c578, (s16)3);
-                    call_this(0x0040d170, self->c580, (s16)3);
-                    call_this(0x0040d170, self->c574, (s16)3);
+                    Button_SetState(self->c578, (s16)3);
+                    Button_SetState(self->c580, (s16)3);
+                    Button_SetState(self->c574, (s16)3);
                 }
             }
             call_virtual(self->c57c, 0x20);
@@ -751,15 +751,15 @@ static void Setup459_Refresh(P<Setup459> self) {
 DECOMP_THISCALL(0x004597e0, Setup459_Refresh);
 
 // 00459d40: runs 00454890, then calls virtual slot 4 of the embedded object at +E0h.
-static void Panel_RefreshEmbedded(P<u8> self) {
-    call_this(0x00454890, self);
+void Panel_RefreshEmbedded(P<u8> self) {
+    Obj_MarkForRedrawWithExtras(self);
     call_virtual(self + 0xe0, 4);
 }
 DECOMP_THISCALL(0x00459d40, Panel_RefreshEmbedded);
 
 // 00459d60: is the point (x, y) inside the object, or accepted by the embedded object at +E0h (slot 8)?
-static u32 Panel_HitTest(P<u8> self, s32 x, s32 y) {
-    if (call_this<bool>(0x00436a10, self, x, y) || call_virtual<bool>(self + 0xe0, 8, x, y)) return 1;
+u32 Panel_HitTest(P<u8> self, s32 x, s32 y) {
+    if (Obj_ContainsPoint(self, x, y) || call_virtual<bool>(self + 0xe0, 8, x, y)) return 1;
     return 0;
 }
 DECOMP_THISCALL(0x00459d60, Panel_HitTest);
@@ -770,8 +770,8 @@ DECOMP_THISCALL(0x00459d60, Panel_HitTest);
 // rand() (00466150) between lo and hi, either way round. A macro in the
 // original: its arguments are read again where they're used.
 #define RANDOM_BETWEEN(lo, hi) \
-    ((hi) >= (lo) ? ((hi) - (lo) + 1 == 0 ? (lo) : (s32)rt_call(0x00466150) % ((hi) - (lo) + 1) + (lo)) \
-                  : ((lo) - (hi) + 1 == 0 ? (hi) : (s32)rt_call(0x00466150) % ((lo) - (hi) + 1) + (hi)))
+    ((hi) >= (lo) ? ((hi) - (lo) + 1 == 0 ? (lo) : (s32)(crt_rand()) % ((hi) - (lo) + 1) + (lo)) \
+                  : ((lo) - (hi) + 1 == 0 ? (hi) : (s32)(crt_rand()) % ((lo) - (hi) + 1) + (hi)))
 
 // 00459da0: the train-control window's step (004A9EF0; shown when +88h is
 // set). It closes (00459180) when its train item (+538h) isn't active. Its
@@ -788,33 +788,29 @@ DECOMP_THISCALL(0x00459d60, Panel_HitTest);
 // +4B0h, runs 0045a480 for train states 0 and 1, closes for +68h = 2, +60h
 // set or +64h = 2, and calls 0044f560(0Bh, 0). The result is what the
 // original leaves in EAX.
-static void TrainWindow_Step(P<u8> self) {
+void TrainWindow_Step(P<u8> self) {
     if (!self[0x88]) {
-        leave_eax(incoming_eax() & ~0xffu);
         return;
     }
     if (*P<u8>(*P<u32>(self + 0x538) + 0x18) != 1) {
-        call_this(0x00459180, self, 0u);
+        InfoPanel_Show(self, 0u);
         return;
     }
     u32 page = self + 0xe0;
     if (call_virtual<bool>(page, 8, G<u32>(0x00485564), G<u32>(0x00485568)) && *P<u32>(self + 0x108) != 1) {
         call_virtual(page, 0x1c, 1u);
-        call_this(0x00455840, 0x004aad08u, *P<Rect>(self + 0xe8));
+        ScreenUpdates_MarkRect(0x004aad08u, *P<Rect>(self + 0xe8));
     }
     if (!call_virtual<bool>(page, 8, G<u32>(0x00485564), G<u32>(0x00485568))) {
         u32 v = *P<u32>(self + 0x108);
-        leave_eax(v);
         if (v) {
             call_virtual(page, 0x1c, 0u);
-            call_this(0x00455840, 0x004aad08u, *P<Rect>(self + 0xe8));
+            ScreenUpdates_MarkRect(0x004aad08u, *P<Rect>(self + 0xe8));
         }
     }
-    leave_eax((incoming_eax() & ~0xffu) | self[0x44c]);
     if (self[0x44c]) {
         call_virtual(self + 0x428, 0x28);
         u32 spin = *P<u32>(self + 0x47c);
-        leave_eax(spin);
         if (spin) {
             for (u32 k = 0; k < 4; k++) {
                 u32 frames = self + 0x1a8 + k * 0x88;  // the dial's frame table (+40h)
@@ -826,7 +822,7 @@ static void TrainWindow_Step(P<u8> self) {
         call_virtual(self, 0xc, G<u32>(0x00485564) - *P<u32>(self + 0x94), G<u32>(0x00485568) - *P<u32>(self + 0x98));
         return;
     }
-    call_this<Point>(0x00436a40, self, G<u32>(0x00485564), G<u32>(0x00485568));
+    (Point)Obj_ToLocal(self, G<u32>(0x00485564), G<u32>(0x00485568));
     for (u32 e = *P<u32>(self + 0xd0); e; e = *P<u32>(e + 0x28)) call_virtual(self, 0x50, e);
     if (*P<u32>(self + 0x3e0)) {
         if (*P<u16>(self + 0x398) == 7) {
@@ -835,15 +831,13 @@ static void TrainWindow_Step(P<u8> self) {
         }
         call_virtual(self + 0x3a0, 0x28);
     } else {
-        leave_eax(0);
     }
     if (*P<u16>(self + 0x398) == 3) {
-        leave_eax(G<u32>(0x004a99b4));
         if ((s32)*P<u32>(self + 0x8c) < (s32)G<u32>(0x004a99b4) && self[0x44c] != 1) {
-            call_this(0x004597e0, self);
+            Setup459_Refresh(self);
             *P<u32>(self + 0x8c) = G<u32>(0x004a99b4);
         }
-        call_this(0x0044f560, G<u32>(0x004fd38c), 0xcu, 0u);
+        Tutorial_Start(G<u32>(0x004fd38c), 0xcu, 0u);
     }
     if (*P<u16>(self + 0x398) == 6) {
         u32 train = *P<u32>(*P<u32>(self + 0x538) + 0x44c);
@@ -853,37 +847,37 @@ static void TrainWindow_Step(P<u8> self) {
             bool moving = *P<u32>(train + 0x5c) == 2 ? true : false;
             if (moving && dir == 1) {
                 if (track == *P<u16>(train + 0x24)) {
-                    call_this(0x0040d170, *P<u32>(self + 0x5a4), 2u);
+                    Button_SetState(*P<u32>(self + 0x5a4), 2u);
                     call_virtual(self + 0x4b0, 0x1c, 1u);
                 } else {
-                    call_this(0x0040d170, *P<u32>(self + 0x5a4), 3u);
+                    Button_SetState(*P<u32>(self + 0x5a4), 3u);
                     call_virtual(self + 0x4b0, 0x1c, 0u);
                 }
             } else {
-                call_this(0x0040d170, *P<u32>(self + 0x5a4), 1u);
+                Button_SetState(*P<u32>(self + 0x5a4), 1u);
             }
             if (moving && dir == 0) {
                 if (track == *P<u16>(train + 0x24)) {
-                    call_this(0x0040d170, *P<u32>(self + 0x5ac), 2u);
+                    Button_SetState(*P<u32>(self + 0x5ac), 2u);
                     call_virtual(self + 0x4b0, 0x1c, 3u);
                 } else {
-                    call_this(0x0040d170, *P<u32>(self + 0x5ac), 3u);
+                    Button_SetState(*P<u32>(self + 0x5ac), 3u);
                     call_virtual(self + 0x4b0, 0x1c, 4u);
                 }
             } else {
-                call_this(0x0040d170, *P<u32>(self + 0x5ac), 1u);
+                Button_SetState(*P<u32>(self + 0x5ac), 1u);
             }
             if (!moving) {
-                call_this(0x0040d170, *P<u32>(self + 0x5a8), 2u);
+                Button_SetState(*P<u32>(self + 0x5a8), 2u);
                 call_virtual(self + 0x4b0, 0x1c, 2u);
             } else {
-                call_this(0x0040d170, *P<u32>(self + 0x5a8), 1u);
+                Button_SetState(*P<u32>(self + 0x5a8), 1u);
             }
             u32 s = *P<u32>(train + 0x5c);
-            if (s == 0 || s == 1) call_this(0x0045a480, self);
-            if (*P<u32>(train + 0x68) == 2 || *P<u32>(train + 0x60) || *P<u32>(train + 0x64) == 2) call_this(0x00459180, self, 0u);
+            if (s == 0 || s == 1) SlotPanel_ShowItems(self);
+            if (*P<u32>(train + 0x68) == 2 || *P<u32>(train + 0x60) || *P<u32>(train + 0x64) == 2) InfoPanel_Show(self, 0u);
         }
-        call_this(0x0044f560, G<u32>(0x004fd38c), 0xbu, 0u);
+        Tutorial_Start(G<u32>(0x004fd38c), 0xbu, 0u);
     }
 }
 DECOMP_THISCALL(0x00459da0, TrainWindow_Step);
@@ -894,10 +888,10 @@ DECOMP_THISCALL(0x00459da0, TrainWindow_Step);
 // from +168h when +44Ch is set, and the part at +4B0h. Each gets the rectangle,
 // `extra` and 0. The result (AL only, as in the original) is the last call's,
 // or the flag byte when not shown.
-static u8 Window_Draw(P<u8> self, Rect r, u32 extra) {
+u8 Window_Draw(P<u8> self, Rect r, u32 extra) {
     u8 shown = self[0x88];
     if (!shown) return shown;
-    call_this(0x00454900, self, r, extra, 0u);
+    Sprite_RedrawShaded(self, r, extra, 0u);
     call_virtual(self + 0xe0, 0x2c, r, extra, 0u);
     if (*P<u32>(self + 0x3e0) && self[0x3b8] == 1) {
         call_virtual(self + 0x3a0, 0x2c, r, extra, 0u);
@@ -929,35 +923,35 @@ struct SlotList {
     u32 prev_button;
     u32 next_button;
 };
-static void SlotList_Fill(P<SlotList> self, u32 first) {
+void SlotList_Fill(P<SlotList> self, u32 first) {
     u32 entry;
     u32 i;
-    call_this(0x00449410, 0x0048544cu);
+    Lock_Enter_449410(0x0048544cu);
     i = 0;
     do {
         entry = call_virtual(&G<u32>(0x00485494), 0x20, (u32)(i + first));
         if (entry == self->selected)
-            call_this(0x0040d170, self->button[i], 2u);
+            Button_SetState(self->button[i], 2u);
         else
-            call_this(0x0040d170, self->button[i], 1u);
+            Button_SetState(self->button[i], 1u);
         if (entry == 0 || *P<u8>(entry + 0x18) != 1)
-            call_this(0x00449070, self->button[i], 0x004851d0u);
+            Text_SetUpper(self->button[i], 0x004851d0u);
         else
-            call_this(0x00449070, self->button[i], entry + 0x7c);
+            Text_SetUpper(self->button[i], entry + 0x7c);
         call_virtual(self->button[i], 0x20);
         i++;
     } while (i < 8);
     self->first = first;
-    call_this(0x00449420, 0x0048544cu);
+    Lock_Leave_449420(0x0048544cu);
     if (self->first > 0u)
-        call_this(0x0040d170, self->prev_button, 1u);
+        Button_SetState(self->prev_button, 1u);
     else
-        call_this(0x0040d170, self->prev_button, 3u);
+        Button_SetState(self->prev_button, 3u);
     if (entry != 0) {
-        call_this(0x0040d170, self->next_button, 1u);
+        Button_SetState(self->next_button, 1u);
         return;
     }
-    call_this(0x0040d170, self->next_button, 3u);
+    Button_SetState(self->next_button, 3u);
 }
 DECOMP_THISCALL(0x0045a330, SlotList_Fill);
 
@@ -979,20 +973,20 @@ struct LabelPanel {
 // entry (table at (+538h)+90h) is set, the label is shown (mode 1) with the name at entry +7Ch, otherwise
 // hidden (mode 3) with the empty text (004851d0); then the label is redrawn (virtual slot 20h).
 // Finally the two labels at +56Ch and +570h are hidden.
-static void Labels_Refresh(P<LabelPanel> self) {
+void Labels_Refresh(P<LabelPanel> self) {
     P<LabelTable> table = self->table;
     for (u8 i = 0; i < 8; i++) {
         if (i < 5 && table->entries[i] != 0) {
-            call_this(0x0040d170, self->labels[i], 1u);
-            call_this(0x00449070, self->labels[i], table->entries[i] + 0x7c);
+            Button_SetState(self->labels[i], 1u);
+            Text_SetUpper(self->labels[i], table->entries[i] + 0x7c);
         } else {
-            call_this(0x0040d170, self->labels[i], 3u);
-            call_this(0x00449070, self->labels[i], 0x004851d0u);
+            Button_SetState(self->labels[i], 3u);
+            Text_SetUpper(self->labels[i], 0x004851d0u);
         }
         call_virtual(self->labels[i], 0x20);
     }
-    call_this(0x0040d170, self->extraA, 3u);
-    call_this(0x0040d170, self->extraB, 3u);
+    Button_SetState(self->extraA, 3u);
+    Button_SetState(self->extraB, 3u);
 }
 DECOMP_THISCALL(0x0045a400, Labels_Refresh);
 
@@ -1021,21 +1015,21 @@ struct SlotPanel {
 // with an item shows it (state 1, its name at +7Ch), an empty one is state 3 with the default name
 // 004851D0; each is then refreshed (virtual slot 20h). Finally the two objects at +56Ch and +570h
 // get state 3.
-static void SlotPanel_ShowItems(P<SlotPanel> self) {
+void SlotPanel_ShowItems(P<SlotPanel> self) {
     P<SlotTable> table = self->owner->table;
     if (table != 0u) {
         for (u32 i = 0; i < 8; i++) {
             if (table->items[i] != 0u) {
-                call_this(0x0040d170, self->slots[i], 1u);
-                call_this(0x00449070, self->slots[i], P<char>(&table->items[i]->name[0]));
+                Button_SetState(self->slots[i], 1u);
+                Text_SetUpper(self->slots[i], P<char>(&table->items[i]->name[0]));
             } else {
-                call_this(0x0040d170, self->slots[i], 3u);
-                call_this(0x00449070, self->slots[i], 0x004851d0u);
+                Button_SetState(self->slots[i], 3u);
+                Text_SetUpper(self->slots[i], 0x004851d0u);
             }
             call_virtual(self->slots[i], 0x20);
         }
-        call_this(0x0040d170, self->extra1, 3u);
-        call_this(0x0040d170, self->extra2, 3u);
+        Button_SetState(self->extra1, 3u);
+        Button_SetState(self->extra2, 3u);
     }
 }
 DECOMP_THISCALL(0x0045a480, SlotPanel_ShowItems);
@@ -1080,7 +1074,7 @@ struct Panel {  // the panel's fields used when it is moved
 
 // 0045a500: moves the panel to (x, y) kept on the screen, then moves its parts with it and, if
 // it holds the pointer, moves the pointer along.
-static void Panel_MoveTo(P<Panel> self, s32 x, s32 y) {
+void Panel_MoveTo(P<Panel> self, s32 x, s32 y) {
     s32 cy = y;
     s32 cx = x;
     if (cx < 0) cx = 0;
@@ -1089,16 +1083,16 @@ static void Panel_MoveTo(P<Panel> self, s32 x, s32 y) {
     if (cy < 0) cy = 0;
     limit = G<s32>(0x004aad10) - self->height;
     if (cy > limit) cy = limit;
-    call_this(0x00454820, self, cx, cy);
+    Obj_SetEdgeRects(self, cx, cy);
     if (self->wide_title != 0) call_virtual(self.a + 0xe0, 0xc, cx + 0x83, cy - 0xf);
     else call_virtual(self.a + 0xe0, 0xc, cx + 0x38, cy - 0xf);
     StackBuf area(16);
     if (self->icon.shown != 0 && self->icon.image != 0) {
         *P<Rect>(area.a) = self->icon.area;
         if (self->kind == 6) {
-            rt_call(0x00425a50, 0x00478538u, area.a);
+            Rect_CenterIn(0x00478538u, area.a);
         } else {
-            rt_call(0x00425a50, 0x00478538u, area.a);
+            Rect_CenterIn(0x00478538u, area.a);
         }
         call_virtual(self.a + 0x3a0, 0xc, self->x + P<Rect>(area.a)->left, self->y + P<Rect>(area.a)->top);
     }
@@ -1117,11 +1111,11 @@ static void Panel_MoveTo(P<Panel> self, s32 x, s32 y) {
         // DECOMP_EXTERN s32 0x004aad28: (as above for y)
         P<Point>(pt.a)->x = cx - G<s32>(0x004aad24) + self->pointer_x;
         P<Point>(pt.a)->y = cy - G<s32>(0x004aad28) + self->pointer_y;
-        call_import(0x00477378, *P<u32>(G<u32>(0x004aa4a0) + 8), pt.a);
-        call_import(0x00477250, P<Point>(pt.a)->x, P<Point>(pt.a)->y);
+        ClientToScreen(*P<u32>(G<u32>(0x004aa4a0) + 8), pt.a);
+        SetCursorPos(P<Point>(pt.a)->x, P<Point>(pt.a)->y);
         G<u32>(0x00485558) = ((u32)(u16)((s16)(cy - G<s32>(0x004aad28)) + (s16)self->pointer_y) << 16) | (u16)((s16)(cx - G<s32>(0x004aad24)) + (s16)self->pointer_x);
         u32 mouse = 0x004854c8u;
-        call_this(0x00410a20, mouse);
+        Obj_FinishIfReady(mouse);
     }
 }
 DECOMP_THISCALL(0x0045a500, Panel_MoveTo);
@@ -1164,7 +1158,7 @@ struct Panel45a {
 // marks the part under it (+54h = 1) and passes it on (004549e0). Returns whether it was used.
 // One 004549e0 call after the marks (VC5 copies it into the +5A4h arm) gives x and the part the
 // original's registers; a return in that arm swapped them.
-static bool Panel45a_Click(P<Panel45a> self, s32 x, s32 y) {
+bool Panel45a_Click(P<Panel45a> self, s32 x, s32 y) {
     if (self->enabled != 1) return false;
     if (self->dragging != 0) {
         self->dragging = 0;
@@ -1193,7 +1187,7 @@ static bool Panel45a_Click(P<Panel45a> self, s32 x, s32 y) {
             }
         }
     }
-    return call_this<bool>(0x004549e0, self, x, y);
+    return Container_OfferToChildren(self, x, y);
 }
 DECOMP_THISCALL(0x0045a740, Panel45a_Click);
 
@@ -1230,7 +1224,7 @@ struct EventBoard {  // the board: mode word at +398h, holder at +538h, current 
 // 0045a880: advances an item on an event: nothing for a missing or disabled item or when its
 // own handler (virtual 8) says no; otherwise by the event code of its info, moves it from state 1
 // (through 0040d170 with 2) to a result state, or marks the current item (code 2C09h).
-static bool Item_Advance(P<EventBoard> self, P<EventItem> item, s32 a, s32 b) {
+bool Item_Advance(P<EventBoard> self, P<EventItem> item, s32 a, s32 b) {
     if (item == 0 || item->enabled == 0) return false;
     if (!call_virtual<bool>(item, 8, a, b)) return false;
     switch (item->info->code) {
@@ -1245,7 +1239,7 @@ static bool Item_Advance(P<EventBoard> self, P<EventItem> item, s32 a, s32 b) {
                 self->current->marked = true;
             }
         } else if (item->state == 1) {
-            call_this(0x0040d170, item, 2u);
+            Button_SetState(item, 2u);
             item->result = 1;
             return true;
         }
@@ -1253,7 +1247,7 @@ static bool Item_Advance(P<EventBoard> self, P<EventItem> item, s32 a, s32 b) {
     case 0x2c07:
     case 0x2c08:
         if (item->state == 1) {
-            call_this(0x0040d170, item, 2u);
+            Button_SetState(item, 2u);
             item->result = 3;
             return false;
         }
@@ -1261,11 +1255,11 @@ static bool Item_Advance(P<EventBoard> self, P<EventItem> item, s32 a, s32 b) {
     case 0x3803: {
         s16 st = item->state;
         if (st == 1) {
-            call_this(0x0040d170, item, 2u);
+            Button_SetState(item, 2u);
             break;
         }
         if (st == 2) {
-            call_this(0x0040d170, item, 1u);
+            Button_SetState(item, 1u);
             item->result = 1;
             return true;
         }
@@ -1273,27 +1267,27 @@ static bool Item_Advance(P<EventBoard> self, P<EventItem> item, s32 a, s32 b) {
     }
     default:
         if (item->state == 1) {
-            call_this(0x0040d170, item, 2u);
+            Button_SetState(item, 2u);
             item->result = 6;
             return true;
         }
         return true;
     case 0x380f:
-        if (item->state == 1) call_this(0x0040d170, item, 2u);
+        if (item->state == 1) Button_SetState(item, 2u);
         break;
     case 0x380e:
     case 0x3810: {
         s16 st = item->state;
         if (st == 1) {
-            call_this(0x0040d170, item, 2u);
+            Button_SetState(item, 2u);
             break;
         }
         if (st == 2) {
-            call_this(0x0040d170, item, 3u);
+            Button_SetState(item, 3u);
             item->result = 1;
             return true;
         }
-        if (st == 3) call_this(0x0040d170, item, 2u);
+        if (st == 3) Button_SetState(item, 2u);
         break;
     }
     }
@@ -1307,7 +1301,7 @@ DECOMP_THISCALL(0x0045a880, Item_Advance);
 // music for the selected item, switches the open dialog's options (+538h's +44Ch) or redraws the panel
 // (004597E0). False while the button is still counting down, else true. One `return 1` at the end
 // (every handled path jumps there) keeps 1 in EBX for the whole switch, as a single `return r` does.
-static u8 SoundPanel_OnButton(P<u8> self, P<u8> btn) {
+u8 SoundPanel_OnButton(P<u8> self, P<u8> btn) {
     Point pa;
     Point pb;
     if (btn == 0) return 0;
@@ -1317,12 +1311,12 @@ static u8 SoundPanel_OnButton(P<u8> self, P<u8> btn) {
     switch (*P<s32>(*P<u32>(btn + 0x44) + 4)) {
     case 0x2c09:
         if (*P<s16>(btn + 0x48) == 2) {
-            call_this(0x0040d170, btn, 1u);
+            Button_SetState(btn, 1u);
             switch (*P<u16>(self + 0x398)) {
             case 7: {
                 for (u8 i = 0; i < 8; i++) {
                     if (*P<u32>(self + i * 4 + 0x544) == btn.a) {
-                        call_this(0x0042d040, 0x004852a0u, call_virtual(0x00485494u, 0x20, *P<u32>(self + 0x53c) + i));
+                        Tool42d_Start(0x004852a0u, call_virtual(0x00485494u, 0x20, *P<u32>(self + 0x53c) + i));
                         goto done;
                     }
                 }
@@ -1332,7 +1326,7 @@ static u8 SoundPanel_OnButton(P<u8> self, P<u8> btn) {
             case 4: {
                 for (u8 i = 0; i < 8; i++) {
                     if (*P<u32>(self + i * 4 + 0x544) == btn.a) {
-                        call_this(0x0042d040, 0x004852a0u, *P<u32>(*P<u32>(self + 0x538) + i * 4 + 0x90));
+                        Tool42d_Start(0x004852a0u, *P<u32>(*P<u32>(self + 0x538) + i * 4 + 0x90));
                         goto done;
                     }
                 }
@@ -1342,7 +1336,7 @@ static u8 SoundPanel_OnButton(P<u8> self, P<u8> btn) {
                 u32 list = *P<u32>(*P<u32>(self + 0x538) + 0x44c);
                 for (u8 i = 0; i < 8; i++) {
                     if (*P<u32>(self + i * 4 + 0x544) == btn.a) {
-                        call_this(0x0042d040, 0x004852a0u, *P<u32>(list + i * 4 + 0x38));
+                        Tool42d_Start(0x004852a0u, *P<u32>(list + i * 4 + 0x38));
                         goto done;
                     }
                 }
@@ -1352,13 +1346,13 @@ static u8 SoundPanel_OnButton(P<u8> self, P<u8> btn) {
         }
         break;
     case 0x2c08:
-        call_this(0x0040d170, btn, 1u);
+        Button_SetState(btn, 1u);
         if (*P<u16>(self + 0x398) == 7) {
-            call_this(0x0045a330, self, *P<s32>(self + 0x53c) + 1);
+            SlotList_Fill(self, *P<s32>(self + 0x53c) + 1);
             if (*P<s16>(btn + 0x48) == 1) {
-                pa = call_this<Point>(0x00436a40, self, G<u32>(0x00485564), G<u32>(0x00485568));
+                pa = Obj_ToLocal(self, G<u32>(0x00485564), G<u32>(0x00485568));
                 if (call_virtual<bool>(btn, 8, pa.x, pa.y) && G<u8>(0x004855ae) != 0) {
-                    call_this(0x0040d170, btn, 2u);
+                    Button_SetState(btn, 2u);
                     *P<u16>(btn + 0x54) = 6;
                     goto done;
                 }
@@ -1367,13 +1361,13 @@ static u8 SoundPanel_OnButton(P<u8> self, P<u8> btn) {
         break;
     case 0x2c07:
         if (*P<s16>(btn + 0x48) == 2) {
-            call_this(0x0040d170, btn, 1u);
+            Button_SetState(btn, 1u);
             if (*P<u16>(self + 0x398) == 7) {
-                call_this(0x0045a330, self, *P<s32>(self + 0x53c) - 1);
+                SlotList_Fill(self, *P<s32>(self + 0x53c) - 1);
                 if (*P<s16>(btn + 0x48) == 1) {
-                    pb = call_this<Point>(0x00436a40, self, G<u32>(0x00485564), G<u32>(0x00485568));
+                    pb = Obj_ToLocal(self, G<u32>(0x00485564), G<u32>(0x00485568));
                 if (call_virtual<bool>(btn, 8, pb.x, pb.y) && G<u8>(0x004855ae) != 0) {
-                        call_this(0x0040d170, btn, 2u);
+                        Button_SetState(btn, 2u);
                         *P<u16>(btn + 0x54) = 6;
                         goto done;
                     }
@@ -1383,14 +1377,14 @@ static u8 SoundPanel_OnButton(P<u8> self, P<u8> btn) {
         break;
     case 0x3802:
         if (*P<s16>(btn + 0x48) == 2) {
-            call_this(0x0040d170, btn, 1u);
+            Button_SetState(btn, 1u);
             u32 other = *P<u32>(self + 0xd4);
-            if (other != 0 && *P<s16>(other + 0x48) == 2) call_this(0x0040d170, other, 1u);
+            if (other != 0 && *P<s16>(other + 0x48) == 2) Button_SetState(other, 1u);
             if (self[0x44c] != 0) {
-                call_this(0x00459180, self, *P<u32>(self + 0x538));
+                InfoPanel_Show(self, *P<u32>(self + 0x538));
                 goto done;
             }
-            call_this(0x00459180, self, 0u);
+            InfoPanel_Show(self, 0u);
             goto done;
         }
         break;
@@ -1398,55 +1392,55 @@ static u8 SoundPanel_OnButton(P<u8> self, P<u8> btn) {
         s16 state = *P<s16>(btn + 0x48);
         if (state == 1) {
             self[0x39c] = 0;
-            call_this(0x004597e0, self);
+            Setup459_Refresh(self);
             goto done;
         }
         if (state == 2) {
             self[0x39c] = 1;
-            call_this(0x004597e0, self);
+            Setup459_Refresh(self);
             goto done;
         }
-        call_this(0x004597e0, self);
+        Setup459_Refresh(self);
         goto done;
     }
     case 0x3865: {
-        call_this(0x0040d170, btn, 1u);
+        Button_SetState(btn, 1u);
         u32 game = *P<u32>(self + 0x538);
         if (game != 0) {
             u32 train = *P<u32>(game + 0x120);
             if (train != 0) {
                 u8 kind = *P<u8>(train + 0x78);
                 u16 id = *P<u16>(train + 0x7a);
-                call_this(0x0044e800, 0x004a98b0u, train);
-                call_this(0x0044e630, 0x004a98b0u, *P<u32>(game + 0x120));
-                call_this(0x0044d8a0, 0x004a98b0u, (u32)id, (u8)kind, (u8)1);
+                Obj_FreeAttachments(0x004a98b0u, train);
+                Actor_TakeOff(0x004a98b0u, *P<u32>(game + 0x120));
+                ChildGroup_Remove(0x004a98b0u, (u32)id, (u8)kind, (u8)1);
                 *P<u8>(game + 0x128) = 1;
-                call_this(0x004597e0, self);
+                Setup459_Refresh(self);
                 goto done;
             }
         }
-        call_this(0x004597e0, self);
+        Setup459_Refresh(self);
         goto done;
     }
     case 0x3864: {
-        call_this(0x0040d170, btn, 1u);
+        Button_SetState(btn, 1u);
         u32 game = *P<u32>(self + 0x538);
         if (game != 0) {
             u32 train = *P<u32>(game + 0x120);
             if (train != 0) {
-                call_this(0x0044c170, train, game, (u8)1);
+                Panel_Activate(train, game, (u8)1);
                 if (*P<u32>(train + 8) == 0) {
-                    call_this(0x0042d040, 0x004852a0u, *P<u32>(train + 0x10));
+                    Tool42d_Start(0x004852a0u, *P<u32>(train + 0x10));
                     goto done;
                 }
-                call_this(0x0042d040, 0x004852a0u, *P<u32>(train + *P<u16>(train + 0xc) * 4 + 0xc));
+                Tool42d_Start(0x004852a0u, *P<u32>(train + *P<u16>(train + 0xc) * 4 + 0xc));
                 goto done;
             }
         }
         break;
     }
     case 0x3867:
-        call_this(0x0040d170, btn, 1u);
+        Button_SetState(btn, 1u);
         if (self[0x44c] != 0) {
             u32 codes = self.a + 0x388;
             *P<s32>(codes) = *P<s32>(self + 0x1bc) * 2 + 0x1804;
@@ -1462,18 +1456,18 @@ static u8 SoundPanel_OnButton(P<u8> self, P<u8> btn) {
             } while (--n != 0);
             u32 game = *P<u32>(self + 0x538);
             if (game != 0 && *P<u32>(game + 0x120) == 0) {
-                call_this(0x0044dc10, 0x004a98b0u, game, codes);
-                call_this(0x00459180, 0x004a9ef0u, 0u);
+                TrainSet_Add(0x004a98b0u, game, codes);
+                InfoPanel_Show(0x004a9ef0u, 0u);
                 goto done;
             }
-            call_this(0x00459180, 0x004a9ef0u, 0u);
+            InfoPanel_Show(0x004a9ef0u, 0u);
             goto done;
         }
         self[0x39d] = 1;
-        call_this(0x004597e0, self);
+        Setup459_Refresh(self);
         goto done;
     case 0x3866:
-        call_this(0x0040d170, btn, 1u);
+        Button_SetState(btn, 1u);
         if (self[0x44c] != 0) {
             u32 codes = self.a + 0x388;
             *P<s32>(codes) = *P<s32>(self + 0x1bc) * 2 + 0x1804;
@@ -1488,15 +1482,15 @@ static u8 SoundPanel_OnButton(P<u8> self, P<u8> btn) {
                 src += 0x22;
             } while (--n != 0);
             u32 game = *P<u32>(self + 0x538);
-            if (game != 0 && *P<u32>(game + 0x120) != 0) call_this(0x0044dea0, 0x004a98b0u, game, codes);
-            call_this(0x00459180, 0x004a9ef0u, 0u);
+            if (game != 0 && *P<u32>(game + 0x120) != 0) Panel_Refresh(0x004a98b0u, game, codes);
+            InfoPanel_Show(0x004a9ef0u, 0u);
             goto done;
         }
         self[0x39d] = 1;
-        call_this(0x004597e0, self);
+        Setup459_Refresh(self);
         goto done;
     case 0x3868:
-        call_this(0x0040d170, btn, 1u);
+        Button_SetState(btn, 1u);
         for (u8 i = 0; i < 4; i++) {
             if (*P<u32>(self + i * 4 + 0x584) == btn.a) {
                 P<u8> slot = self + i * 0x88;
@@ -1511,7 +1505,7 @@ static u8 SoundPanel_OnButton(P<u8> self, P<u8> btn) {
         }
         goto done;
     case 0x3869:
-        call_this(0x0040d170, btn, 1u);
+        Button_SetState(btn, 1u);
         for (u8 i = 0; i < 4; i++) {
             if (*P<u32>(self + i * 4 + 0x594) == btn.a) {
                 P<u8> slot = self + i * 0x88;
@@ -1534,35 +1528,35 @@ static u8 SoundPanel_OnButton(P<u8> self, P<u8> btn) {
         if (mode == 2) {
             if (side == 1) {
                 if (pos == *P<s16>(opt + 0x24)) {
-                    call_this(0x0044d6c0, opt, (s16)(*P<s16>(opt + 0x26)));
+                    Group_Select(opt, (s16)(*P<s16>(opt + 0x26)));
                     goto done;
                 }
                 break;
             }
             if (pos == *P<s16>(opt + 0x26)) {
-                call_this(0x0044d6c0, opt, (s16)(*P<s16>(opt + 0x24)));
+                Group_Select(opt, (s16)(*P<s16>(opt + 0x24)));
                 goto done;
             }
-            call_this(0x0044d720, opt, 0u);
+            Obj_SetState5C(opt, 0u);
             goto done;
         }
         if (mode != 1) {
-            call_this(0x0044d5e0, opt, 1u, (u8)0);
-            call_this(0x0044d6c0, opt, (s16)(*P<s16>(opt + 0x24)));
-            call_this(0x0044d720, opt, 2u);
+            Obj_RunIfChanged(opt, 1u, (u8)0);
+            Group_Select(opt, (s16)(*P<s16>(opt + 0x24)));
+            Obj_SetState5C(opt, 2u);
             break;
         }
         if (side == 1) break;
-        call_this(0x0044d720, opt, 0u);
-        call_this(0x0044d5e0, opt, 1u, (u8)0);
-        call_this(0x0044d6c0, opt, (s16)(*P<s16>(opt + 0x24)));
-        call_this(0x0044d720, opt, 2u);
+        Obj_SetState5C(opt, 0u);
+        Obj_RunIfChanged(opt, 1u, (u8)0);
+        Group_Select(opt, (s16)(*P<s16>(opt + 0x24)));
+        Obj_SetState5C(opt, 2u);
         break;
     }
     case 0x380f: {
         u32 opt = *P<u32>(*P<u32>(self + 0x538) + 0x44c);
         if (opt != 0 && (*P<s32>(opt + 0x5c) == 2 || *P<s32>(opt + 0x5c) == 1)) {
-            call_this(0x0044d720, opt, 0u);
+            Obj_SetState5C(opt, 0u);
             goto done;
         }
         break;
@@ -1576,29 +1570,29 @@ static u8 SoundPanel_OnButton(P<u8> self, P<u8> btn) {
         if (mode == 2) {
             if (side == 0) {
                 if (pos == *P<s16>(opt + 0x24)) {
-                    call_this(0x0044d6c0, opt, (s16)(*P<s16>(opt + 0x26)));
+                    Group_Select(opt, (s16)(*P<s16>(opt + 0x26)));
                     goto done;
                 }
                 break;
             }
             if (pos == *P<s16>(opt + 0x26)) {
-                call_this(0x0044d6c0, opt, (s16)(*P<s16>(opt + 0x24)));
+                Group_Select(opt, (s16)(*P<s16>(opt + 0x24)));
                 goto done;
             }
-            call_this(0x0044d720, opt, 0u);
+            Obj_SetState5C(opt, 0u);
             goto done;
         }
         if (mode != 1) {
-            call_this(0x0044d5e0, opt, 0u, (u8)0);
-            call_this(0x0044d6c0, opt, (s16)(*P<s16>(opt + 0x24)));
-            call_this(0x0044d720, opt, 2u);
+            Obj_RunIfChanged(opt, 0u, (u8)0);
+            Group_Select(opt, (s16)(*P<s16>(opt + 0x24)));
+            Obj_SetState5C(opt, 2u);
             break;
         }
         if (side == 0) break;
-        call_this(0x0044d720, opt, 0u);
-        call_this(0x0044d5e0, opt, 0u, (u8)0);
-        call_this(0x0044d6c0, opt, (s16)(*P<s16>(opt + 0x24)));
-        call_this(0x0044d720, opt, 2u);
+        Obj_SetState5C(opt, 0u);
+        Obj_RunIfChanged(opt, 0u, (u8)0);
+        Group_Select(opt, (s16)(*P<s16>(opt + 0x24)));
+        Obj_SetState5C(opt, 2u);
         break;
     }
     }
@@ -1633,47 +1627,47 @@ struct KeyView {
 // Returns the handled flag. The id call nested in call_virtual keeps the vtable in EDI/EBP across it,
 // so EBP is saved anyway and 6 (three uses) goes into it; one `return r` keeps 1 shared with r.
 // DECOMP_PLAIN
-static s8 KeyView_Key(P<KeyView> self, u32 key) {
-    s8 r = call_this<s8>(0x00454ae0, self, key);
+s8 KeyView_Key(P<KeyView> self, u32 key) {
+    s8 r = (s8)Keys_EnterEscape(self, key);
     if (r == 0) {
         switch (key) {
         case 0x26:
             r = 1;
             if (self->up != 0 && self->up->enabled != 0 && self->up->mode == 1) {
-                call_this(0x0040d170, self->up, 2u);
+                Button_SetState(self->up, 2u);
                 self->up->target = 6;
             }
             break;
         case 0x28:
             r = 1;
             if (self->down != 0 && self->down->enabled != 0 && self->down->mode == 1) {
-                call_this(0x0040d170, self->down, 2u);
+                Button_SetState(self->down, 2u);
                 self->down->target = 6;
             }
             break;
         default:
-            r = call_this<s8>(0x00449100, self->entry, key);
+            r = (s8)TextEntry_Char(self->entry, key);
             break;
         }
     }
     if (r != 0) {
         switch (self->state) {
         default:
-            call_virtual(self->target, 0x34, call_this(0x004490d0, self->entry));
+            call_virtual(self->target, 0x34, Obj_Field60(self->entry));
             break;
         case 7:
-            call_virtual(self->target, 0x34, call_this(0x004490d0, self->entry));
-            call_this(0x00434870, 0x00485448u);
-            call_this(0x0045a330, self, *P<u32>(self.a + 0x53c));
+            call_virtual(self->target, 0x34, Obj_Field60(self->entry));
+            Obj_LockedUpdate(0x00485448u);
+            SlotList_Fill(self, *P<u32>(self.a + 0x53c));
             break;
         case 6: {
             u32 t = *P<u32>(self->target + 0x44c);
-            call_virtual(*P<u32>(t + 0x10), 0x34, call_this(0x004490d0, self->entry));
+            call_virtual(*P<u32>(t + 0x10), 0x34, Obj_Field60(self->entry));
             break;
         }
         }
     } else {
-        r = call_this<s8>(0x00454ae0, 0x004852a0u, key);
+        r = (s8)Keys_EnterEscape(0x004852a0u, key);
     }
     return r;
 }
@@ -1700,15 +1694,15 @@ struct SurfaceDesc {  // DDSURFACEDESC (7Ch bytes)
 // (485274..485290), sets the source color key (magenta) and attaches a clipper for the
 // main window. Any failure is reported through 0045bbc0 and returns false. The two gray stores are
 // written in each arm, as the color key's below: VC5 sinks them to the join (one register for both).
-static bool DDraw_Init() {
-    s32 err = call_fn<s32>(0x004637cc, 0u, 0x004a9908u, 0u);
+bool DDraw_Init() {
+    s32 err = (s32)DirectDrawCreate(0u, 0x004a9908u, 0u);
     if (err != 0) {
-        rt_call(0x0045bbc0, err);
+        ErrorText(err);
         return false;
     }
     err = call_iface<s32>(G<u32>(0x004a9908), 0, 0x004785e8u, 0x00485440u);
     if (err != 0) {
-        rt_call(0x0045bbc0, err);
+        ErrorText(err);
         return false;
     }
     if (G<u32>(0x004a9918) != 1)
@@ -1716,7 +1710,7 @@ static bool DDraw_Init() {
     else
         err = call_iface<s32>(G<u32>(0x00485440), 0x50, *P<u32>(G<u32>(0x004aa4a0) + 8), 0x15u);
     if (err != 0) {
-        rt_call(0x0045bbc0, err);
+        ErrorText(err);
         return false;
     }
     StackBuf descb(0x7c);
@@ -1729,7 +1723,7 @@ static bool DDraw_Init() {
     desc->flags = 1;
     err = call_iface<s32>(G<u32>(0x00485440), 0x18, descb.a, 0x004fd3c0u, 0u);
     if (err != 0) {
-        rt_call(0x0045bbc0, err);
+        ErrorText(err);
         return false;
     }
     desc->width = G<u32>(0x004aad0c);
@@ -1738,15 +1732,15 @@ static bool DDraw_Init() {
     desc->caps = 0x840;
     err = call_iface<s32>(G<u32>(0x00485440), 0x18, descb.a, 0x004fd3c4u, 0u);
     if (err != 0) {
-        rt_call(0x0045bbc0, err);
+        ErrorText(err);
         desc->caps = 0x840;
         err = call_iface<s32>(G<u32>(0x00485440), 0x18, descb.a, 0x004fd3c4u, 0u);
         if (err != 0) {
-            rt_call(0x0045bbc0, err);
+            ErrorText(err);
             return false;
         }
     }
-    rt_call(0x004014e0, G<u32>(0x004fd3c4), sizeb.a, sizeb.a + 2);
+    Obj_QueryTwoShorts(G<u32>(0x004fd3c4), sizeb.a, sizeb.a + 2);
     call_iface(G<u32>(0x004fd3c4), 0x58, descb.a);
     u32 red = desc->redMask;
     if (red == 0x7c00) {
@@ -1794,29 +1788,29 @@ DECOMP_CDECL(0x0045b500, DDraw_Init);
 // 0045b7e0: creates the 0B8h-byte main object (constructor 00412BD0) into 004FD3BC when there is none
 // yet; it opens with 00412C50(0x10, ...) and on failure deletes it again. Then it places it
 // (004130A0) and sizes it from three [..] settings (default 4Bh, 4Bh, 4Eh) with 00413630.
-static bool Main_Create() {
+bool Main_Create() {
     if (G<u32>(0x004fd3bc)) return false;
-    u32 obj = new_object(0xb8, 0x00412bd0);
+    u32 obj = new_object(0xb8, Obj477894_Init);
     G<u32>(0x004fd3bc) = obj;
     if (!obj) return false;
-    bool ok = call_this<bool>(0x00412c50, obj, 0x10u, *P<u32>(G<u32>(0x004aa4a0) + 8));
+    bool ok = Mixer_Open(obj, 0x10u, *P<u32>(G<u32>(0x004aa4a0) + 8));
     if (!ok) {
         if (G<u32>(0x004fd3bc)) call_virtual(G<u32>(0x004fd3bc), 0, 1u);
         G<u32>(0x004fd3bc) = 0;
         return false;
     }
-    call_this(0x004130a0, G<u32>(0x004fd3bc), G<u32>(0x004aad0c), G<u32>(0x004aad10));
+    ElemArray_SetPair(G<u32>(0x004fd3bc), G<u32>(0x004aad0c), G<u32>(0x004aad10));
     u32 a, b, c;
     if (G<u32>(0x004a9eec)) {
-        a = call_this(0x00452d60, G<u32>(0x004a9eec), 0x0047e2c0u, 0x0047f164u, 0x4bu);
-        b = call_this(0x00452d60, G<u32>(0x004a9eec), 0x0047e2c0u, 0x0047f158u, 0x4bu);
-        c = call_this(0x00452d60, G<u32>(0x004a9eec), 0x0047e2c0u, 0x0047f14cu, 0x4eu);
+        a = IniFile_GetInt(G<u32>(0x004a9eec), 0x0047e2c0u, 0x0047f164u, 0x4bu);
+        b = IniFile_GetInt(G<u32>(0x004a9eec), 0x0047e2c0u, 0x0047f158u, 0x4bu);
+        c = IniFile_GetInt(G<u32>(0x004a9eec), 0x0047e2c0u, 0x0047f14cu, 0x4eu);
     } else {
         b = 0x4b;
         c = 0x4e;
         a = b;
     }
-    call_this(0x00413630, G<u32>(0x004fd3bc), a, b, c, c);
+    BoundsObj_Set(G<u32>(0x004fd3bc), a, b, c, c);
     return true;
 }
 DECOMP_CDECL(0x0045b7e0, Main_Create);
@@ -1824,7 +1818,7 @@ DECOMP_CDECL(0x0045b7e0, Main_Create);
 // 0045b940: asks the surface object (004FD3C0) for a new one (slot 3Ch); if that answers
 // 88760238 it creates one through 00485440 (slot 10h), else slot 70h with 0. Then the new
 // object (slot 20h) takes arg, the old one's slot 70h gets it, and it is released (slot 8).
-static void Surface_Swap(u32 arg) {
+void Surface_Swap(u32 arg) {
     u32 surf = 0;
     if (call_iface(G<u32>(0x004fd3c0), 0x3c, &surf) == 0x88760238u) {
         call_iface(G<u32>(0x00485440), 0x10, 0u, &surf, 0u);
@@ -1841,7 +1835,7 @@ DECOMP_CDECL(0x0045b940, Surface_Swap);
 // `query` is set, stores the color layout in 00485274..00485290: the 555 values (red mask 7C00 at +58h)
 // or the 565 ones, the masks at +58h/+5Ch/+60h of the description, and the same
 // 16-bit constant twice (00485280, 00485284).
-static void Pixel_FormatNote(u32 surf, P<u8> desc, s8 query) {
+void Pixel_FormatNote(u32 surf, P<u8> desc, s8 query) {
     call_iface(surf, 0x58, desc.a);
     if (query != 0) {
         u32 bits;
@@ -1868,7 +1862,7 @@ DECOMP_CDECL(0x0045b9b0, Pixel_FormatNote);
 // 0045ba50: sets the color key of the surface `surf` (cdecl): after its method 58h with `arg`, the
 // key (low and high) is 7C1Fh when the display mode (00485274) is 22Bh, F81Fh when it is 235h
 // (otherwise it stays unset); then method 74h with 8 and the key.
-static void Surface_SetColorKey(u32 surf, u32 arg) {
+void Surface_SetColorKey(u32 surf, u32 arg) {
     StackBuf key(8);
     u32 color;
     call_iface(surf, 0x58, arg);
@@ -1888,7 +1882,7 @@ DECOMP_CDECL(0x0045ba50, Surface_SetColorKey);
 // 0045baa0: shuts down the sound system objects: releases (virtual slot 8) the objects held in
 // 004FD3C0 and 004FD3C4, runs 0045c970, stops (slot 50h with 0, 8) and releases the one in
 // 00485440, then releases the main one in 004A9908. Each global is cleared.
-static void Audio_Shutdown() {
+void Audio_Shutdown() {
     if (G<u32>(0x004a9908) != 0) {
         if (G<u32>(0x004fd3c0) != 0) {
             call_iface(G<u32>(0x004fd3c0), 8);
@@ -1898,7 +1892,7 @@ static void Audio_Shutdown() {
             call_iface(G<u32>(0x004fd3c4), 8);
             G<u32>(0x004fd3c4) = 0;
         }
-        rt_call(0x0045c970);
+        Sound_ReleaseObjects();
         if (G<u32>(0x00485440) != 0) {
             call_iface(G<u32>(0x00485440), 0x50, 0u, 8u);
             call_iface(G<u32>(0x00485440), 8);
@@ -1913,14 +1907,14 @@ DECOMP_CDECL(0x0045baa0, Audio_Shutdown);
 // 0045bb20: saves the three volume settings (Sound/VolumeLow, VolumeMed, VolumeHigh) from the
 // object in 004FD3BC to the ini 004A9EEC (when there is one), runs 00412ee0 with the field at
 // +8 of 004AA4A0, deletes the object and clears the global.
-static void Volumes_SaveAndFree() {
+void Volumes_SaveAndFree() {
     if (G<u32>(0x004fd3bc) != 0) {
         if (G<u32>(0x004a9eec) != 0) {
-            call_this(0x00452db0, G<u32>(0x004a9eec), 0x0047e2c0u, 0x0047f164u, *P<u32>(G<u32>(0x004fd3bc) + 0x10));
-            call_this(0x00452db0, G<u32>(0x004a9eec), 0x0047e2c0u, 0x0047f158u, *P<u32>(G<u32>(0x004fd3bc) + 0xc));
-            call_this(0x00452db0, G<u32>(0x004a9eec), 0x0047e2c0u, 0x0047f14cu, *P<u32>(G<u32>(0x004fd3bc) + 8));
+            IniFile_WriteInt(G<u32>(0x004a9eec), 0x0047e2c0u, 0x0047f164u, *P<u32>(G<u32>(0x004fd3bc) + 0x10));
+            IniFile_WriteInt(G<u32>(0x004a9eec), 0x0047e2c0u, 0x0047f158u, *P<u32>(G<u32>(0x004fd3bc) + 0xc));
+            IniFile_WriteInt(G<u32>(0x004a9eec), 0x0047e2c0u, 0x0047f14cu, *P<u32>(G<u32>(0x004fd3bc) + 8));
         }
-        call_this(0x00412ee0, G<u32>(0x004fd3bc), *P<u32>(G<u32>(0x004aa4a0) + 8));
+        Holder_Free(G<u32>(0x004fd3bc), *P<u32>(G<u32>(0x004aa4a0) + 8));
         if (G<u32>(0x004fd3bc) != 0) call_virtual(G<u32>(0x004fd3bc), 0, 1u);
         G<u32>(0x004fd3bc) = 0;
     }
@@ -1929,7 +1923,7 @@ DECOMP_CDECL(0x0045bb20, Volumes_SaveAndFree);
 
 // 0045bbc0: DirectDraw / Direct3D error code to its message text (address of the string).
 // Cases are listed by descending string address, which is the order the original's block layout follows.
-static u32 ErrorText(s32 code) {
+u32 ErrorText(s32 code) {
     switch (code) {
     case (s32)0x80004001u: return 0x00480f7c;
     case (s32)0x80004005u: return 0x00480f68;
@@ -2067,7 +2061,7 @@ static u32 ErrorText(s32 code) {
 DECOMP_CDECL(0x0045bbc0, ErrorText);
 
 // 0045c2e0: the text for a DirectSound result code ("Channel error DSERR_...").
-static char* Sound_ErrorText(s32 code) {
+char* Sound_ErrorText(s32 code) {
     switch (code) {
     case (s32)0x80004001: return str_ptr(0x00481110);
     case (s32)0x80004002: return str_ptr(0x00481130);

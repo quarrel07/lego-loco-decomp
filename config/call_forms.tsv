@@ -1,0 +1,9 @@
+function	name	form
+00401540	Screen_DarkenRect	call_fn
+00412710	DayTime_InSpan	call_fn
+0042a5f0	FreeGlobalBuffer	call_fn
+0042cf90	Kind_IsSpecial	call_fn
+0045b500	DDraw_Init	call_fn
+0045c7a0	DistanceSquared	call_fn
+0045c7c0	PointOnSegment	call_fn
+0045c8a0	ThumbPalette_Load	call_fn
